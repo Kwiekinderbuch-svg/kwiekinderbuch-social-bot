@@ -12,6 +12,26 @@ GRAPH_BASE = "https://graph.facebook.com/v21.0"
 PINTEREST_BASE = "https://api.pinterest.com/v5"
 
 
+def _wait_public_urls(urls: List[str], timeout_s: int = 90) -> None:
+    """Wartet kurz, bis GitHub Pages neu gepushte Medien mit HTTP 200 ausliefert."""
+    deadline = time.time() + timeout_s
+    pending = list(urls)
+    while pending and time.time() < deadline:
+        still_waiting = []
+        for u in pending:
+            try:
+                r = requests.head(u, allow_redirects=True, timeout=10)
+                if r.status_code != 200:
+                    still_waiting.append(u)
+            except Exception:
+                still_waiting.append(u)
+        pending = still_waiting
+        if pending:
+            time.sleep(5)
+    if pending:
+        raise TimeoutError(f"Medien-URL(s) noch nicht über GitHub Pages erreichbar: {pending}")
+
+
 def _wait_ig_container(ig_user_id: str, container_id: str, access_token: str, timeout_s: int = 180) -> None:
     deadline = time.time() + timeout_s
     while time.time() < deadline:
@@ -36,6 +56,7 @@ def publish_instagram_single(
     image_url: str,
     caption: str,
 ) -> Dict[str, Any]:
+    _wait_public_urls([image_url])
     c = requests.post(
         f"{GRAPH_BASE}/{ig_user_id}/media",
         data={"image_url": image_url, "caption": caption, "access_token": access_token},
@@ -60,6 +81,7 @@ def publish_instagram_carousel(
     image_urls: List[str],
     caption: str,
 ) -> Dict[str, Any]:
+    _wait_public_urls(image_urls)
     child_ids: List[str] = []
     for url in image_urls:
         r = requests.post(
@@ -102,6 +124,7 @@ def publish_instagram_reel(
     video_url: str,
     caption: str,
 ) -> Dict[str, Any]:
+    _wait_public_urls([video_url])
     c = requests.post(
         f"{GRAPH_BASE}/{ig_user_id}/media",
         data={
