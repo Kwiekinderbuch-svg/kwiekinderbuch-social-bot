@@ -62,18 +62,58 @@ def _download_telegram_file(token: str, file_id: str, dst_dir: str, idx: int = 0
     return local_path
 
 
-def _pick_archive_asset(tmp_dir: str) -> str:
+FORMAT_LABELS = {
+    "carousel": "Mehrere Bilder zum Wischen (Karussell)",
+    "single": "Einzelnes Beitrags-Bild",
+    "reel": "Geschnittenes Video-Reel",
+}
+BOOK_LABELS = {
+    "tiere": "Band 1: Tiere (11,99 €)",
+    "berufe": "Band 2: Berufe (11,99 €)",
+    "both": "Beide Bücher (Tiere & Berufe)",
+}
+FOCUS_LABELS = {
+    "peek": "Blick ins Buch & Rätselfrage",
+    "grammar": "3-Satz-Prinzip & Grammatik",
+    "story": "Über Kevin & Jan (Geschichte)",
+    "buy": "Geschenk-Idee & Kaufen",
+}
+STATUS_LABELS = {
+    "published": "Veröffentlicht",
+    "scheduled": "Eingeplant (19:45 Uhr)",
+    "pending_approval": "Wartet auf deine Freigabe",
+}
+STORY_MODE_LABELS = {
+    "erklären": "Erklären (3-Satz-Prinzip)",
+    "vorstellen": "Über die Autoren (Kevin & Jan)",
+    "einblick": "Blick ins Buch",
+    "mitmachen": "Mitmach-Rätsel",
+    "anwerben": "Geschenk- & Kauftipp",
+}
+STORY_LAYOUT_LABELS = {
+    "arc": "Bogen-Design",
+    "polaroid": "Polaroid-Look",
+    "mint": "Mint-Karte",
+    "clean": "Klassisches Design",
+}
+
+
+def _pick_archive_asset(tmp_dir: str, book_key: str = "") -> str:
     archive_dir = os.path.join(REPO_ROOT, "archive_pool")
     if not os.path.exists(archive_dir):
         raise RuntimeError("Kein Archiv-Pool vorhanden. Bitte sende direkt ein Foto oder Video an den Bot.")
-    candidates = [
+    all_candidates = [
         os.path.join(archive_dir, f)
         for f in os.listdir(archive_dir)
-        if f.lower().endswith((".jpg", ".jpeg", ".png", ".heic", ".mp4", ".mov"))
+        if f.lower().endswith((".jpg", ".jpeg", ".png", ".mp4", ".mov"))
     ]
-    if not candidates:
+    if not all_candidates:
         raise RuntimeError("Archiv-Pool ist leer. Bitte sende direkt ein Foto oder Video an den Bot.")
-    chosen = random.choice(candidates)
+    bk = (book_key or "").lower()
+    matched = [p for p in all_candidates if bk and bk in ("tiere", "berufe") and bk in os.path.basename(p).lower()]
+    if not matched and bk == "berufe":
+        matched = [p for p in all_candidates if "autoren" in os.path.basename(p).lower()]
+    chosen = random.choice(matched or all_candidates)
     os.makedirs(tmp_dir, exist_ok=True)
     dst = os.path.join(tmp_dir, os.path.basename(chosen))
     shutil.copy2(chosen, dst)
@@ -121,7 +161,7 @@ def cmd_render(args: argparse.Namespace) -> None:
     src_paths: List[str] = []
     for idx, fid in enumerate(file_ids):
         if fid == "ARCHIVE":
-            src_paths.append(_pick_archive_asset(work_dir))
+            src_paths.append(_pick_archive_asset(work_dir, book_key=args.book_key))
         else:
             src_paths.append(_download_telegram_file(tg_token, fid, work_dir, idx=idx))
 
@@ -331,26 +371,27 @@ def cmd_render(args: argparse.Namespace) -> None:
             for fh in opened:
                 fh.close()
 
-    cut_line = f"✂️ <b>Schnitt:</b> {html.escape(cut_summary)}\n" if cut_summary else ""
+    cut_line = f"✂️ <b>Video-Schnitt:</b> {html.escape(cut_summary)}\n" if cut_summary else ""
     summary_text = (
-        f"✨ <b>Entwurf bereit (<code>{html.escape(draft_id)}</code> · {html.escape(chosen_layout)})</b>\n"
+        f"✨ <b>Dein Entwurf ist fertig – schau mal drüber!</b>\n\n"
         f"📚 <b>Buch:</b> {html.escape(book['title'])} ({html.escape(book['price_eur'])})\n"
         f"{cut_line}"
-        f"📌 <b>Pinterest Board:</b> {html.escape(book['pinterest_board_name'])}\n\n"
-        f"📝 <b>Instagram Caption:</b>\n{html.escape(copy['ig_caption'])}\n\n"
-        f"📌 <b>Pinterest Titel:</b> {html.escape(copy['pin_title'])}\n"
-        f"🔗 <b>Amazon Ziel-Link:</b> {html.escape(book['amazon_url'])}"
+        f"📌 <b>Pinterest-Pinnwand:</b> {html.escape(book['pinterest_board_name'])}\n\n"
+        f"📝 <b>Text für Instagram:</b>\n{html.escape(copy['ig_caption'])}\n\n"
+        f"📌 <b>Titel für Pinterest:</b> {html.escape(copy['pin_title'])}\n"
+        f"🔗 <b>Amazon-Link:</b> {html.escape(book['amazon_url'])}\n\n"
+        f"👇 <b>Was möchtest du jetzt tun?</b>"
     )
     keyboard = {
         "inline_keyboard": [
-            [{"text": "✅ Jetzt auf IG + Pinterest posten", "callback_data": f"pub_now:{draft_id}:both"}],
-            [{"text": "📅 Für nächsten Abend-Slot einplanen", "callback_data": f"pub_slot:{draft_id}"}],
+            [{"text": "📅 Für heute Abend (19:45 Uhr) einplanen", "callback_data": f"pub_slot:{draft_id}"}],
+            [{"text": "🚀 Jetzt sofort posten (IG + Pinterest)", "callback_data": f"pub_now:{draft_id}:both"}],
             [
-                {"text": "📷 Nur Instagram", "callback_data": f"pub_now:{draft_id}:ig"},
+                {"text": "📷 Nur sofort auf Instagram", "callback_data": f"pub_now:{draft_id}:ig"},
                 {"text": "📌 Nur Pinterest", "callback_data": f"pub_now:{draft_id}:pin"},
             ],
             [
-                {"text": "🔄 Neu kombinieren", "callback_data": f"regen:{draft_id}"},
+                {"text": "🔄 Anderes Design testen", "callback_data": f"regen:{draft_id}"},
                 {"text": "❌ Verwerfen", "callback_data": f"reject:{draft_id}"},
             ],
         ]
@@ -402,17 +443,20 @@ def cmd_publish(args: argparse.Namespace) -> None:
                 results.append(f"⚠️ Begleit-Story fehlgeschlagen: {e}")
 
     if platforms in ("both", "pin"):
-        pin_token = os.environ["PINTEREST_ACCESS_TOKEN"].strip()
-        board_id = resolve_pinterest_board_id(pin_token, book["pinterest_board_name"])
-        res_pin = publish_pinterest_image_pin(
-            access_token=pin_token,
-            board_id=board_id,
-            title=copy["pin_title"],
-            description=copy["pin_description"],
-            link=book["amazon_url"],
-            image_url=draft["pin_url"],
-        )
-        results.append(f"✅ Pinterest Pin veröffentlicht (Pin-ID: `{res_pin.get('id')}`)")
+        pin_token = os.environ.get("PINTEREST_ACCESS_TOKEN", "").strip()
+        if not pin_token:
+            results.append("ℹ️ Pinterest übersprungen: Der Pinterest-Zugang wartet noch auf die App-Freigabe durch Pinterest.")
+        else:
+            board_id = resolve_pinterest_board_id(pin_token, book["pinterest_board_name"])
+            res_pin = publish_pinterest_image_pin(
+                access_token=pin_token,
+                board_id=board_id,
+                title=copy["pin_title"],
+                description=copy["pin_description"],
+                link=book["amazon_url"],
+                image_url=draft["pin_url"],
+            )
+            results.append(f"✅ Pinterest Pin veröffentlicht (Pin-ID: `{res_pin.get('id')}`)")
 
     draft["status"] = "published"
     with open(draft_path, "w", encoding="utf-8") as f:
@@ -577,17 +621,18 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
             data={
                 "chat_id": chat_id,
                 "caption": (
-                    f"📌 <b>Täglicher Story-Entwurf (<code>{html.escape(story_id)}</code>)</b>\n"
-                    f"🎭 <b>Typ:</b> {html.escape(story_mode.capitalize())} ({html.escape(chosen_story_layout)})\n"
-                    f"📚 <b>Buch:</b> {html.escape(book['title'])}\n"
-                    f"🖼️ <b>Quelle:</b> {html.escape(meta.get('permalink') or meta['source_id'])}"
+                    f"📱 <b>Dein täglicher Story-Vorschlag</b>\n\n"
+                    f"🎭 <b>Stil:</b> {html.escape(STORY_MODE_LABELS.get(story_mode, story_mode.capitalize()))}\n"
+                    f"🎨 <b>Design:</b> {html.escape(STORY_LAYOUT_LABELS.get(chosen_story_layout, chosen_story_layout))}\n"
+                    f"📚 <b>Buch:</b> {html.escape(book['title'])}\n\n"
+                    f"👇 <b>Gefällt dir die Story?</b>"
                 ),
                 "parse_mode": "HTML",
                 "reply_markup": json.dumps({
                     "inline_keyboard": [
-                        [{"text": "✅ Story jetzt veröffentlichen", "callback_data": f"story_pub:{story_id}"}],
+                        [{"text": "✅ Story jetzt auf Instagram posten", "callback_data": f"story_pub:{story_id}"}],
                         [
-                            {"text": "🔄 Andere Story vorschlagen", "callback_data": "story_regen"},
+                            {"text": "🔄 Anderen Vorschlag erstellen", "callback_data": "story_regen"},
                             {"text": "❌ Verwerfen", "callback_data": f"reject:{story_id}"},
                         ],
                     ]
@@ -642,29 +687,29 @@ def cmd_post_reminder(args: argparse.Namespace) -> None:
 
     if last:
         last_fmt = last.get("format", "carousel")
-        last_lay = last.get("layout", "arc")
         last_book = last.get("book_key", "tiere")
         last_focus = last.get("focus", "peek")
         last_head = (last.get("copy") or {}).get("headline", "-")
-        last_state = "veröffentlicht" if last.get("status") == "published" else last.get("status", "Entwurf")
+        last_status = last.get("status", "pending_approval")
         last_block = (
-            f"📌 <b>Letzter Beitrag ({html.escape(last_state)}):</b>\n"
-            f"• <b>Format:</b> {html.escape(last_fmt)} | <b>Layout:</b> {html.escape(last_lay)}\n"
-            f"• <b>Buch:</b> {html.escape(last_book)} | <b>Fokus:</b> {html.escape(last_focus)}\n"
+            f"📌 <b>Dein letzter Beitrag ({html.escape(STATUS_LABELS.get(last_status, last_status))}):</b>\n"
+            f"• <b>Art:</b> {html.escape(FORMAT_LABELS.get(last_fmt, last_fmt))}\n"
+            f"• <b>Buch:</b> {html.escape(BOOK_LABELS.get(last_book, last_book))}\n"
+            f"• <b>Thema:</b> {html.escape(FOCUS_LABELS.get(last_focus, last_focus))}\n"
             f"• <b>Titel:</b> „{html.escape(last_head)}“"
         )
-        alt_fmt = "Reel (Video)" if last_fmt != "reel" else "Karussell (4 Slides)"
+        alt_fmt = "Video-Reel schneiden" if last_fmt != "reel" else "Bilder-Karussell (4 Slides)"
         alt_book = "Band 2: Berufe" if last_book == "tiere" else "Band 1: Tiere"
         alt_focus_map = {
             "peek": "3-Satz-Prinzip & Grammatik",
-            "grammar": "Über Kevin & Jan / Story",
-            "story": "Kauf-Impuls / Geschenkidee",
-            "buy": "Blick ins Buch & Mitmach-Frage",
+            "grammar": "Über Kevin & Jan (eure Geschichte)",
+            "story": "Geschenk-Idee & Kaufen",
+            "buy": "Blick ins Buch & Rätselfrage",
         }
         alt_focus = alt_focus_map.get(last_focus, "3-Satz-Prinzip & Grammatik")
     else:
-        last_block = "📌 <b>Letzter Beitrag:</b> Noch kein Bot-Beitrag in diesem Repo erstellt."
-        alt_fmt = "Karussell oder Reel"
+        last_block = "📌 <b>Dein letzter Beitrag:</b> Noch kein Beitrag über den Bot erstellt."
+        alt_fmt = "Bilder-Karussell oder Video-Reel"
         alt_book = "Band 1: Tiere oder Band 2: Berufe"
         alt_focus = "Blick ins Buch oder 3-Satz-Prinzip"
 
@@ -672,17 +717,18 @@ def cmd_post_reminder(args: argparse.Namespace) -> None:
     season_txt = f"\n🎁 <b>Aktueller Anlass:</b> {html.escape(season['name'])} ({html.escape(season['caption_hint'])})\n" if season else "\n"
 
     msg = (
-        f"⏰ <b>Erinnerung: Zeit für einen neuen Beitrag!</b>\n"
-        f"<i>Optimaler Eltern-Slot heute Abend: ca. 19:45 Uhr</i>\n\n"
+        f"⏰ <b>Erinnerung & Abwechslungs-Tipp</b>\n"
+        f"<i>Beste Eltern-Postingzeit: dienstags & sonntags um 19:45 Uhr (alternativ mittags 12:30–14:30 Uhr)</i>\n\n"
         f"{last_block}\n{season_txt}"
-        f"💡 <b>Vorschlag für Abwechslung heute:</b>\n"
-        f"Wähle diesmal am besten ein anderes Format/Design: <b>{html.escape(alt_fmt)}</b> zu <b>{html.escape(alt_book)}</b> "
-        f"(Fokus: <b>{html.escape(alt_focus)}</b>).\n\n"
-        f"👉 Sende mir einfach <b>1 oder mehrere Fotos/Videos</b> (oder nutze das Archiv):"
+        f"💡 <b>Empfehlung für heute:</b>\n"
+        f"Damit dein Feed abwechslungsreich bleibt, wähle diesmal am besten: <b>{html.escape(alt_fmt)}</b> zu <b>{html.escape(alt_book)}</b> "
+        f"(Thema: <b>{html.escape(alt_focus)}</b>).\n\n"
+        f"👉 <b>So startest du:</b> Schicke mir einfach <b>Fotos oder Videos</b> direkt hier in den Chat – oder tippe unten auf einen Button:"
     )
     keyboard = {
         "inline_keyboard": [
-            [{"text": "🎲 Archiv-Vorschlag starten", "callback_data": "reminder:vorschlag"}],
+            [{"text": "🎲 Vorschlag aus Bild-Archiv starten", "callback_data": "reminder:vorschlag"}],
+            [{"text": "📱 Lieber eine Instagram Story erstellen", "callback_data": "menu:story"}],
         ]
     }
     resp = _tg_call(

@@ -3,6 +3,8 @@ name: Twice-Weekly Post Reminder (Tue & Sun 17:00 CET)
 on:
   schedule:
     - cron: "0 16 * * 2,0"
+  repository_dispatch:
+    types: [post_reminder]
   workflow_dispatch:
 
 jobs:
@@ -22,4 +24,4 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_ALLOWED_USER_ID: ${{ secrets.TELEGRAM_ALLOWED_USER_ID }}
-        run: python -m src.pipeline post-reminder
+        run: python -m src.pipeline post-reminder --chat-id "${{ github.event.client_payload.chat_id }}"

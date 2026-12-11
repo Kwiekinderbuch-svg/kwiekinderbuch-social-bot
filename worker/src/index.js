@@ -46,24 +46,123 @@ function makeDraftId() {
   return `d_${now}_${rand}`;
 }
 
+const MAIN_KEYBOARD = {
+  keyboard: [
+    [{ text: "✨ Neuen Beitrag erstellen" }],
+    [{ text: "📱 Instagram Story" }, { text: "🎲 Archiv-Vorschlag" }],
+    [{ text: "📊 Letzter Beitrag" }, { text: "❓ Hilfe & Ablauf" }],
+  ],
+  resize_keyboard: true,
+  is_persistent: true,
+};
+
+async function sendMainMenu(env, chatId) {
+  await tgApi(env, "sendMessage", {
+    chat_id: chatId,
+    text:
+      "👋 *Willkommen bei deinem K-wie-Kinderbuch-Assistenten!*\n\n" +
+      "Du musst dir keine Befehle merken — tippe einfach unten auf eine der *großen Tasten*, klicke hier auf einen Button oder sende mir direkt ein *Foto oder Video*:",
+    parse_mode: "Markdown",
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "🎲 Fertigen Beitrag aus Bild-Archiv erstellen", callback_data: "reminder:vorschlag" }],
+        [{ text: "📱 Tägliche Instagram Story vorschlagen", callback_data: "menu:story" }],
+        [{ text: "📸 Eigene Fotos / Videos senden (So geht's)", callback_data: "menu:upload_hint" }],
+        [{ text: "📊 Letzter Beitrag & beste Zeiten", callback_data: "menu:last" }],
+        [{ text: "❓ Kurze Schritt-für-Schritt-Anleitung", callback_data: "menu:help" }],
+      ],
+    },
+  });
+  await tgApi(env, "sendMessage", {
+    chat_id: chatId,
+    text: "👇 Über die Schnell-Tasten ganz unten kannst du jederzeit alles mit *1 Klick* starten:",
+    parse_mode: "Markdown",
+    reply_markup: MAIN_KEYBOARD,
+  });
+}
+
+async function sendHelp(env, chatId) {
+  await tgApi(env, "sendMessage", {
+    chat_id: chatId,
+    text:
+      "📖 *So einfach bedienst du den Bot:*\n\n" +
+      "1️⃣ *Material schicken oder Archiv wählen*\n" +
+      "• Schicke einfach 1 oder mehrere *Fotos oder Videos* hier in den Chat (du kannst danach optional noch einen kurzen Wunsch-Text schreiben) — *oder* tippe auf *🎲 Archiv-Vorschlag*.\n\n" +
+      "2️⃣ *3 kurze Fragen anklicken*\n" +
+      "• Format wählen (z. B. Karussell oder Video-Reel)\n" +
+      "• Buch wählen (Tiere, Berufe oder beide)\n" +
+      "• Thema wählen (Blick ins Buch, 3-Satz-Prinzip, eure Geschichte oder Kaufen)\n\n" +
+      "3️⃣ *Vorschau prüfen & freigeben*\n" +
+      "• Nach ca. 45–90 Sekunden kommen die fertigen Bilder + Texte zurück.\n" +
+      "• Mit *1 Klick* kannst du sofort posten, für *19:45 Uhr* einplanen oder ein neues Design testen.\n\n" +
+      "4️⃣ *Automatische Extras*\n" +
+      "• *Jeden Morgen 09:30 Uhr:* Neuer Story-Vorschlag zur Prüfung.\n" +
+      "• *Dienstag & Sonntag 17:00 Uhr:* Erinnerung mit Tipp, was du als Nächstes posten kannst.\n" +
+      "• *Kommentar-Automatik:* Wer *TIERE* oder *BERUFE* kommentiert, bekommt automatisch den Amazon-Link per Instagram-DM.",
+    parse_mode: "Markdown",
+    reply_markup: MAIN_KEYBOARD,
+  });
+}
+
 async function sendFormatStep(env, chatId, sess) {
   const hasVideo = (sess.media_types || []).includes("video") || sess.media_type === "video";
   const count = (sess.file_ids || []).length || 1;
   const formatButtons = hasVideo
     ? [
-        [{ text: `🎬 Smart-Reel schneiden (${count} Clip${count > 1 ? "s" : ""}) + Pin`, callback_data: "fmt:reel" }],
-        [{ text: "📚 Karussell aus Video-Frame + Pin", callback_data: "fmt:carousel" }],
+        [{ text: `🎬 Video-Reel schneiden (${count} Video${count > 1 ? "s" : ""}) + Pinterest`, callback_data: "fmt:reel" }],
+        [{ text: "📚 Bilder-Karussell aus Video + Pinterest", callback_data: "fmt:carousel" }],
+        [{ text: "❌ Abbrechen", callback_data: "wizard:cancel" }],
       ]
     : [
-        [{ text: `📚 Karussell (${count} Foto${count > 1 ? "s" : ""} → 4 Slides + Pin)`, callback_data: "fmt:carousel" }],
-        [{ text: "🖼️ Einzelbild (4:5 + Pin)", callback_data: "fmt:single" }],
+        [{ text: `📚 Mehrere Bilder zum Wischen (${count} Foto${count > 1 ? "s" : ""} → Karussell)`, callback_data: "fmt:carousel" }],
+        [{ text: "🖼️ 1 einzelnes Beitrags-Bild (+ Pinterest)", callback_data: "fmt:single" }],
+        [{ text: "❌ Abbrechen", callback_data: "wizard:cancel" }],
       ];
 
   await tgApi(env, "sendMessage", {
     chat_id: chatId,
-    text: "1/3 🎨 *Was soll aus deinem Material erstellt werden?*",
+    text: "Schritt 1 von 3 🎨 *Welches Format möchtest du erstellen?*",
     parse_mode: "Markdown",
     reply_markup: { inline_keyboard: formatButtons },
+  });
+}
+
+async function sendBookStep(env, chatId) {
+  await tgApi(env, "sendMessage", {
+    chat_id: chatId,
+    text: "Schritt 2 von 3 📚 *Welches Buch soll beworben werden?*",
+    parse_mode: "Markdown",
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "🐾 Band 1: Tiere (11,99 €)", callback_data: "book:tiere" }],
+        [{ text: "🚒 Band 2: Berufe (11,99 €)", callback_data: "book:berufe" }],
+        [{ text: "📚 Beide Bücher zusammen", callback_data: "book:both" }],
+        [
+          { text: "⬅️ Zurück", callback_data: "back:fmt" },
+          { text: "❌ Abbrechen", callback_data: "wizard:cancel" },
+        ],
+      ],
+    },
+  });
+}
+
+async function sendFocusStep(env, chatId) {
+  await tgApi(env, "sendMessage", {
+    chat_id: chatId,
+    text: "Schritt 3 von 3 🎯 *Worum soll es im Beitrag hauptsächlich gehen?*",
+    parse_mode: "Markdown",
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "👀 Blick ins Buch & Rätselfrage", callback_data: "focus:peek" }],
+        [{ text: "✍️ Wie das 3-Satz-Prinzip hilft", callback_data: "focus:grammar" }],
+        [{ text: "👨‍👦 Über Kevin & Jan (eure Geschichte)", callback_data: "focus:story" }],
+        [{ text: "🎁 Geschenk-Idee & Kaufen", callback_data: "focus:buy" }],
+        [
+          { text: "⬅️ Zurück", callback_data: "back:book" },
+          { text: "❌ Abbrechen", callback_data: "wizard:cancel" },
+        ],
+      ],
+    },
   });
 }
 
@@ -86,6 +185,54 @@ async function handleTelegram(request, env) {
     const sessRaw = await env.STATE_KV.get(`wizard:${chatId}`);
     const sess = sessRaw ? JSON.parse(sessRaw) : {};
 
+    if (data === "wizard:cancel" || data === "collect:clear") {
+      await env.STATE_KV.delete(`wizard:${chatId}`);
+      await tgApi(env, "sendMessage", {
+        chat_id: chatId,
+        text: "🗑️ Alles abgebrochen. Du kannst einfach neu starten, indem du unten eine Taste tippst oder ein Foto/Video schickst.",
+        reply_markup: MAIN_KEYBOARD,
+      });
+      return new Response("OK");
+    }
+
+    if (data === "menu:upload_hint") {
+      await tgApi(env, "sendMessage", {
+        chat_id: chatId,
+        text:
+          "📸 *Eigene Fotos oder Videos nutzen:*\n\n" +
+          "Tippe unten links auf die *Büroklammer 📎*, wähle *1 oder mehrere Fotos/Videos* aus und schicke sie einfach ab.\n" +
+          "Danach fragt dich der Assistent automatisch Schritt für Schritt nach Format, Buch und Thema!",
+        parse_mode: "Markdown",
+        reply_markup: MAIN_KEYBOARD,
+      });
+      return new Response("OK");
+    }
+
+    if (data === "menu:help") {
+      await sendHelp(env, chatId);
+      return new Response("OK");
+    }
+
+    if (data === "menu:story") {
+      await tgApi(env, "sendMessage", {
+        chat_id: chatId,
+        text: "⏳ Ich suche ein passendes Bild aus euren Instagram-Beiträgen und erstelle einen neuen Story-Vorschlag (dauert ca. 20–30 Sekunden)…",
+        reply_markup: MAIN_KEYBOARD,
+      });
+      await triggerGitHub(env, "daily_story_draft", { chat_id: chatId });
+      return new Response("OK");
+    }
+
+    if (data === "menu:last") {
+      await tgApi(env, "sendMessage", {
+        chat_id: chatId,
+        text: "⏳ Ich schaue kurz nach deinem letzten Beitrag und den besten Zeiten (dauert ca. 20 Sekunden)…",
+        reply_markup: MAIN_KEYBOARD,
+      });
+      await triggerGitHub(env, "post_reminder", { chat_id: chatId });
+      return new Response("OK");
+    }
+
     if (data === "reminder:vorschlag") {
       const archSess = { file_ids: ["ARCHIVE"], media_types: ["photo"], user_note: "" };
       await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(archSess), { expirationTtl: 86400 });
@@ -93,16 +240,15 @@ async function handleTelegram(request, env) {
       return new Response("OK");
     }
 
-    if (data === "collect:go") {
+    if (data === "collect:go" || data === "back:fmt") {
       sess.collecting = false;
       await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(sess), { expirationTtl: 86400 });
       await sendFormatStep(env, chatId, sess);
       return new Response("OK");
     }
 
-    if (data === "collect:clear") {
-      await env.STATE_KV.delete(`wizard:${chatId}`);
-      await tgApi(env, "sendMessage", { chat_id: chatId, text: "🗑️ Auswahl geleert. Sende einfach ein neues Foto oder Video." });
+    if (data === "back:book") {
+      await sendBookStep(env, chatId);
       return new Response("OK");
     }
 
@@ -110,37 +256,14 @@ async function handleTelegram(request, env) {
       sess.format = data.split(":")[1];
       sess.collecting = false;
       await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(sess), { expirationTtl: 86400 });
-      await tgApi(env, "sendMessage", {
-        chat_id: chatId,
-        text: "2/3 📚 *Welches Buch soll beworben werden?*",
-        parse_mode: "Markdown",
-        reply_markup: {
-          inline_keyboard: [
-            [{ text: "🐾 Band 1: Tiere (11,99 €)", callback_data: "book:tiere" }],
-            [{ text: "🚒 Band 2: Berufe (11,99 €)", callback_data: "book:berufe" }],
-            [{ text: "📚 Beide / Reihe allgemein", callback_data: "book:both" }],
-          ],
-        },
-      });
+      await sendBookStep(env, chatId);
       return new Response("OK");
     }
 
     if (data.startsWith("book:")) {
       sess.book_key = data.split(":")[1];
       await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(sess), { expirationTtl: 86400 });
-      await tgApi(env, "sendMessage", {
-        chat_id: chatId,
-        text: "3/3 🎯 *Welcher Themen-Fokus passt am besten?*",
-        parse_mode: "Markdown",
-        reply_markup: {
-          inline_keyboard: [
-            [{ text: "👀 Blick ins Buch & Mitmach-Frage", callback_data: "focus:peek" }],
-            [{ text: "✍️ 3-Satz-Prinzip & Grammatik", callback_data: "focus:grammar" }],
-            [{ text: "👨‍👦 Über Kevin & Jan / Story", callback_data: "focus:story" }],
-            [{ text: "🛒 Kauf-Impuls / Geschenkidee", callback_data: "focus:buy" }],
-          ],
-        },
-      });
+      await sendFocusStep(env, chatId);
       return new Response("OK");
     }
 
@@ -154,8 +277,9 @@ async function handleTelegram(request, env) {
         chat_id: chatId,
         text:
           sess.format === "reel"
-            ? "⏳ Alles klar! Gemini analysiert jetzt dein(e) Video(s) Sekunde für Sekunde, schneidet die besten Szenen zusammen und erstellt dein Reel + Pinterest-Pin…"
-            : "⏳ Alles klar! Ich prüfe dein Material, wähle ein frisches Flyer-Layout und schicke dir gleich die Vorschau…",
+            ? "⏳ Alles klar! Dein Video wird jetzt Sekunde für Sekunde analysiert, schön geschnitten und für Instagram & Pinterest vorbereitet (dauert ca. 60–90 Sekunden)…"
+            : "⏳ Alles klar! Ich gestalte jetzt dein Design, prüfe alle Texte und schicke dir gleich die Vorschau zur Freigabe (dauert ca. 45–60 Sekunden)…",
+        reply_markup: MAIN_KEYBOARD,
       });
       const ok = await triggerGitHub(env, "render_draft", {
         draft_id: draftId,
@@ -170,7 +294,7 @@ async function handleTelegram(request, env) {
       if (!ok) {
         await tgApi(env, "sendMessage", {
           chat_id: chatId,
-          text: "❌ Konnte den GitHub-Render-Workflow nicht starten (GITHUB_PAT prüfen).",
+          text: "❌ Hoppla, der Erstellungs-Auftrag konnte nicht gestartet werden. Bitte gleich noch einmal versuchen.",
         });
       }
       return new Response("OK");
@@ -178,10 +302,13 @@ async function handleTelegram(request, env) {
 
     if (data.startsWith("pub_now:")) {
       const [, draftId, platforms] = data.split(":");
+      const platLabel =
+        platforms === "both" ? "Instagram + Pinterest" : platforms === "ig" ? "Instagram" : "Pinterest";
       await tgApi(env, "sendMessage", {
         chat_id: chatId,
-        text: `🚀 Starte Veröffentlichung (${platforms}) für \`${draftId}\`…`,
+        text: `🚀 Alles klar! Dein Beitrag wird jetzt auf *${platLabel}* veröffentlicht (Bestätigung folgt gleich)…`,
         parse_mode: "Markdown",
+        reply_markup: MAIN_KEYBOARD,
       });
       await triggerGitHub(env, "publish_draft", { draft_id: draftId, platforms });
       return new Response("OK");
@@ -192,8 +319,9 @@ async function handleTelegram(request, env) {
       await triggerGitHub(env, "schedule_draft", { draft_id: draftId, chat_id: chatId });
       await tgApi(env, "sendMessage", {
         chat_id: chatId,
-        text: `📅 Entwurf \`${draftId}\` ist für den nächsten Abend-Slot (19:00 Uhr) eingeplant!`,
+        text: "📅 Perfekt! Dein Beitrag ist eingeplant und erscheint automatisch um *19:45 Uhr MEZ*!",
         parse_mode: "Markdown",
+        reply_markup: MAIN_KEYBOARD,
       });
       return new Response("OK");
     }
@@ -202,14 +330,21 @@ async function handleTelegram(request, env) {
       const oldDraftId = data.split(":")[1];
       const oldRaw = await env.STATE_KV.get(`draft:${oldDraftId}`);
       if (!oldRaw) {
-        await tgApi(env, "sendMessage", { chat_id: chatId, text: "⚠️ Entwurfs-Sitzung abgelaufen. Bitte Bild/Video erneut senden." });
+        await tgApi(env, "sendMessage", {
+          chat_id: chatId,
+          text: "⚠️ Dieser Entwurf ist älter als 7 Tage. Bitte starte einfach einen neuen Beitrag.",
+          reply_markup: MAIN_KEYBOARD,
+        });
         return new Response("OK");
       }
       const old = JSON.parse(oldRaw);
       const newDraftId = makeDraftId();
       old.draft_id = newDraftId;
       await env.STATE_KV.put(`draft:${newDraftId}`, JSON.stringify(old), { expirationTtl: 604800 });
-      await tgApi(env, "sendMessage", { chat_id: chatId, text: "🔄 Erstelle eine frische Variante mit neuem Layout…" });
+      await tgApi(env, "sendMessage", {
+        chat_id: chatId,
+        text: "🔄 Alles klar! Ich erstelle eine neue Variante mit einem frischen Design…",
+      });
       await triggerGitHub(env, "render_draft", {
         draft_id: newDraftId,
         chat_id: chatId,
@@ -227,8 +362,8 @@ async function handleTelegram(request, env) {
       const storyId = data.split(":")[1];
       await tgApi(env, "sendMessage", {
         chat_id: chatId,
-        text: `🚀 Veröffentliche Story \`${storyId}\` auf Instagram…`,
-        parse_mode: "Markdown",
+        text: "🚀 Alles klar! Deine Story wird jetzt auf Instagram hochgeladen (Bestätigung folgt gleich)…",
+        reply_markup: MAIN_KEYBOARD,
       });
       await triggerGitHub(env, "publish_story", { story_id: storyId });
       return new Response("OK");
@@ -237,7 +372,7 @@ async function handleTelegram(request, env) {
     if (data === "story_regen") {
       await tgApi(env, "sendMessage", {
         chat_id: chatId,
-        text: "🔄 Suche einen anderen Beitrag und erstelle einen neuen Story-Entwurf…",
+        text: "🔄 Ich suche ein anderes Foto aus euren Beiträgen und bastle eine neue Story…",
       });
       await triggerGitHub(env, "daily_story_draft", { chat_id: chatId });
       return new Response("OK");
@@ -246,7 +381,11 @@ async function handleTelegram(request, env) {
     if (data.startsWith("reject:")) {
       const draftId = data.split(":")[1];
       await env.STATE_KV.delete(`draft:${draftId}`);
-      await tgApi(env, "sendMessage", { chat_id: chatId, text: "❌ Entwurf verworfen." });
+      await tgApi(env, "sendMessage", {
+        chat_id: chatId,
+        text: "❌ Verworfen. Unten kannst du jederzeit etwas Neues starten!",
+        reply_markup: MAIN_KEYBOARD,
+      });
       return new Response("OK");
     }
     return new Response("OK");
@@ -258,6 +397,7 @@ async function handleTelegram(request, env) {
   if (allowedId && fromId !== allowedId) return new Response("Ignored", { status: 200 });
   const chatId = String(msg.chat.id);
   const text = (msg.text || msg.caption || "").trim();
+  const cmd = text.split("@")[0].toLowerCase();
 
   let fileId = null;
   let mediaType = null;
@@ -276,24 +416,77 @@ async function handleTelegram(request, env) {
       fileId = msg.document.file_id;
       mediaType = "video";
     }
-  } else if (text === "/vorschlag") {
-    fileId = "ARCHIVE";
-    mediaType = "photo";
-  } else if (text === "/story") {
+  } else if (cmd === "/start" || cmd === "/menu") {
+    await sendMainMenu(env, chatId);
+    return new Response("OK");
+  } else if (cmd === "/hilfe" || text === "❓ Hilfe & Ablauf") {
+    await sendHelp(env, chatId);
+    return new Response("OK");
+  } else if (cmd === "/abbrechen") {
+    await env.STATE_KV.delete(`wizard:${chatId}`);
     await tgApi(env, "sendMessage", {
       chat_id: chatId,
-      text: "⏳ Erstelle einen neuen Story-Entwurf aus deinen bisherigen Instagram-Beiträgen…",
+      text: "🗑️ Aktueller Vorgang abgebrochen.",
+      reply_markup: MAIN_KEYBOARD,
+    });
+    return new Response("OK");
+  } else if (cmd === "/beitrag" || text === "✨ Neuen Beitrag erstellen") {
+    await tgApi(env, "sendMessage", {
+      chat_id: chatId,
+      text: "✨ *Neuen Beitrag erstellen* — wie möchtest du starten?",
+      parse_mode: "Markdown",
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: "🎲 Fertigen Vorschlag aus Bild-Archiv nutzen", callback_data: "reminder:vorschlag" }],
+          [{ text: "📸 Eigene Fotos / Videos senden (Anleitung)", callback_data: "menu:upload_hint" }],
+        ],
+      },
+    });
+    return new Response("OK");
+  } else if (cmd === "/vorschlag" || text === "🎲 Archiv-Vorschlag") {
+    fileId = "ARCHIVE";
+    mediaType = "photo";
+  } else if (cmd === "/story" || text === "📱 Instagram Story") {
+    await tgApi(env, "sendMessage", {
+      chat_id: chatId,
+      text: "⏳ Ich erstelle dir einen neuen Story-Vorschlag aus euren bisherigen Instagram-Beiträgen (ca. 20–30 Sekunden)…",
+      reply_markup: MAIN_KEYBOARD,
     });
     await triggerGitHub(env, "daily_story_draft", { chat_id: chatId });
+    return new Response("OK");
+  } else if (cmd === "/letzter" || text === "📊 Letzter Beitrag") {
+    await tgApi(env, "sendMessage", {
+      chat_id: chatId,
+      text: "⏳ Ich lade deinen letzten Beitrag und den aktuellen Abwechslungs-Tipp (ca. 20 Sekunden)…",
+      reply_markup: MAIN_KEYBOARD,
+    });
+    await triggerGitHub(env, "post_reminder", { chat_id: chatId });
     return new Response("OK");
   }
 
   if (!fileId) {
-    await tgApi(env, "sendMessage", {
-      chat_id: chatId,
-      text: "👋 Hallo Kevin!\n\nSende mir **ein oder mehrere Fotos/Videos** vom Buch (gerne auch mehrere Clips für ein geschnittenes Reel!) – oder tippe `/vorschlag`.",
-      parse_mode: "Markdown",
-    });
+    // Falls Nutzer waehrend Foto-Sammlung noch einen Text-Wunsch schreibt, einfach speichern!
+    const activeRaw = await env.STATE_KV.get(`wizard:${chatId}`);
+    const active = activeRaw ? JSON.parse(activeRaw) : null;
+    if (active && active.collecting === true && Array.isArray(active.file_ids) && text) {
+      active.user_note = [active.user_note, text].filter(Boolean).join(" | ");
+      await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(active), { expirationTtl: 86400 });
+      const n = active.file_ids.length;
+      await tgApi(env, "sendMessage", {
+        chat_id: chatId,
+        text: `📝 *Text-Wunsch gespeichert:* „${text.replace(/[*_`[\]]/g, "")}“\nDu kannst noch mehr Fotos/Videos schicken oder jetzt fortfahren:`,
+        parse_mode: "Markdown",
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: `✅ Weiter mit ${n} Datei${n > 1 ? "en" : ""} →`, callback_data: "collect:go" }],
+            [{ text: "🗑️ Verwerfen", callback_data: "collect:clear" }],
+          ],
+        },
+      });
+      return new Response("OK");
+    }
+
+    await sendMainMenu(env, chatId);
     return new Response("OK");
   }
 
@@ -327,12 +520,15 @@ async function handleTelegram(request, env) {
   const n = sess.file_ids.length;
   await tgApi(env, "sendMessage", {
     chat_id: chatId,
-    text: `📥 *Material #${n} gespeichert!* (${mediaType === "video" ? "Video" : "Foto"})\nDu kannst jetzt einfach **noch weitere Videos/Fotos senden** (z. B. für einen gemeinsamen Reel-Schnitt oder Multi-Foto-Karussell) – oder direkt auf **Weiter** klicken.`,
+    text:
+      `📥 *${mediaType === "video" ? "Video" : "Foto"} #${n} gespeichert!*\n\n` +
+      `Möchtest du noch *weitere Fotos/Videos* schicken (oder einen kurzen Wunschtext eintippen)?\n` +
+      `Sonst tippe einfach direkt auf *Weiter*:`,
     parse_mode: "Markdown",
     reply_markup: {
       inline_keyboard: [
-        [{ text: `➡️ Weiter mit ${n} Datei${n > 1 ? "en" : ""}`, callback_data: "collect:go" }],
-        [{ text: "🗑️ Auswahl verwerfen", callback_data: "collect:clear" }],
+        [{ text: `✅ Weiter mit ${n} Datei${n > 1 ? "en" : ""} →`, callback_data: "collect:go" }],
+        [{ text: "🗑️ Verwerfen & abbrechen", callback_data: "collect:clear" }],
       ],
     },
   });
