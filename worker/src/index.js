@@ -86,6 +86,13 @@ async function handleTelegram(request, env) {
     const sessRaw = await env.STATE_KV.get(`wizard:${chatId}`);
     const sess = sessRaw ? JSON.parse(sessRaw) : {};
 
+    if (data === "reminder:vorschlag") {
+      const archSess = { file_ids: ["ARCHIVE"], media_types: ["photo"], user_note: "" };
+      await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(archSess), { expirationTtl: 86400 });
+      await sendFormatStep(env, chatId, archSess);
+      return new Response("OK");
+    }
+
     if (data === "collect:go") {
       sess.collecting = false;
       await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(sess), { expirationTtl: 86400 });

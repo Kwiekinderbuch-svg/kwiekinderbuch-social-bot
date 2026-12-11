@@ -1,0 +1,25 @@
+name: Twice-Weekly Post Reminder (Tue & Sun 17:00 CET)
+
+on:
+  schedule:
+    - cron: "0 16 * * 2,0"
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Send Telegram Reminder with Last Post Info
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ALLOWED_USER_ID: ${{ secrets.TELEGRAM_ALLOWED_USER_ID }}
+        run: python -m src.pipeline post-reminder

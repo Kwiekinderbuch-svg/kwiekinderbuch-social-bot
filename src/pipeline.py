@@ -619,6 +619,82 @@ def cmd_publish_story(args: argparse.Namespace) -> None:
     )
 
 
+def cmd_post_reminder(args: argparse.Namespace) -> None:
+    tg_token = os.environ["TELEGRAM_BOT_TOKEN"].strip()
+    chat_id = (args.chat_id or os.environ.get("TELEGRAM_ALLOWED_USER_ID", "")).strip()
+    if not chat_id:
+        raise RuntimeError("TELEGRAM_ALLOWED_USER_ID fehlt fuer die Beitrags-Erinnerung.")
+
+    drafts_dir = os.path.join(REPO_ROOT, "drafts")
+    post_drafts = []
+    if os.path.exists(drafts_dir):
+        for fp in sorted(glob.glob(os.path.join(drafts_dir, "*.json"))):
+            try:
+                with open(fp, "r", encoding="utf-8") as f:
+                    d = json.load(f)
+                if d.get("type") != "daily_story" and d.get("status") != "rejected":
+                    post_drafts.append(d)
+            except Exception:
+                pass
+
+    published = [d for d in post_drafts if d.get("status") == "published"]
+    last = (published[-1] if published else (post_drafts[-1] if post_drafts else None))
+
+    if last:
+        last_fmt = last.get("format", "carousel")
+        last_lay = last.get("layout", "arc")
+        last_book = last.get("book_key", "tiere")
+        last_focus = last.get("focus", "peek")
+        last_head = (last.get("copy") or {}).get("headline", "-")
+        last_state = "veröffentlicht" if last.get("status") == "published" else last.get("status", "Entwurf")
+        last_block = (
+            f"📌 <b>Letzter Beitrag ({html.escape(last_state)}):</b>\n"
+            f"• <b>Format:</b> {html.escape(last_fmt)} | <b>Layout:</b> {html.escape(last_lay)}\n"
+            f"• <b>Buch:</b> {html.escape(last_book)} | <b>Fokus:</b> {html.escape(last_focus)}\n"
+            f"• <b>Titel:</b> „{html.escape(last_head)}“"
+        )
+        alt_fmt = "Reel (Video)" if last_fmt != "reel" else "Karussell (4 Slides)"
+        alt_book = "Band 2: Berufe" if last_book == "tiere" else "Band 1: Tiere"
+        alt_focus_map = {
+            "peek": "3-Satz-Prinzip & Grammatik",
+            "grammar": "Über Kevin & Jan / Story",
+            "story": "Kauf-Impuls / Geschenkidee",
+            "buy": "Blick ins Buch & Mitmach-Frage",
+        }
+        alt_focus = alt_focus_map.get(last_focus, "3-Satz-Prinzip & Grammatik")
+    else:
+        last_block = "📌 <b>Letzter Beitrag:</b> Noch kein Bot-Beitrag in diesem Repo erstellt."
+        alt_fmt = "Karussell oder Reel"
+        alt_book = "Band 1: Tiere oder Band 2: Berufe"
+        alt_focus = "Blick ins Buch oder 3-Satz-Prinzip"
+
+    season = get_active_seasonal_event()
+    season_txt = f"\n🎁 <b>Aktueller Anlass:</b> {html.escape(season['name'])} ({html.escape(season['caption_hint'])})\n" if season else "\n"
+
+    msg = (
+        f"⏰ <b>Erinnerung: Zeit für einen neuen Beitrag!</b>\n"
+        f"<i>Optimaler Eltern-Slot heute Abend: ca. 19:45 Uhr</i>\n\n"
+        f"{last_block}\n{season_txt}"
+        f"💡 <b>Vorschlag für Abwechslung heute:</b>\n"
+        f"Wähle diesmal am besten ein anderes Format/Design: <b>{html.escape(alt_fmt)}</b> zu <b>{html.escape(alt_book)}</b> "
+        f"(Fokus: <b>{html.escape(alt_focus)}</b>).\n\n"
+        f"👉 Sende mir einfach <b>1 oder mehrere Fotos/Videos</b> (oder nutze das Archiv):"
+    )
+    keyboard = {
+        "inline_keyboard": [
+            [{"text": "🎲 Archiv-Vorschlag starten", "callback_data": "reminder:vorschlag"}],
+        ]
+    }
+    resp = _tg_call(
+        tg_token,
+        "sendMessage",
+        {"chat_id": chat_id, "text": msg, "parse_mode": "HTML", "reply_markup": json.dumps(keyboard)},
+    )
+    if not resp.get("ok"):
+        raise RuntimeError(f"Telegram Erinnerung fehlgeschlagen: {resp}")
+    print("Sent post creation reminder to Telegram.")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -643,6 +719,9 @@ def main() -> None:
     ps = sub.add_parser("publish-story")
     ps.add_argument("--story-id", required=True)
 
+    rem = sub.add_parser("post-reminder")
+    rem.add_argument("--chat-id", default="")
+
     args = p.parse_args()
     if args.cmd == "render":
         cmd_render(args)
@@ -652,6 +731,8 @@ def main() -> None:
         cmd_daily_story_draft(args)
     elif args.cmd == "publish-story":
         cmd_publish_story(args)
+    elif args.cmd == "post-reminder":
+        cmd_post_reminder(args)
 
 
 if __name__ == "__main__":
