@@ -1,0 +1,45 @@
+{
+  "draft_id": "d_20261211100713_r0on",
+  "chat_id": "9090186025",
+  "format": "single",
+  "book_key": "both",
+  "focus": "grammar",
+  "file_id": "AgACAgIAAxkBAAMXaxvLSF-HCuO7ZUf2nuzw-50CpvsAAokgaxs11eBIl0Ml_0OgQk8BAAMCAAN5AAM9BA",
+  "user_note": "",
+  "book": {
+    "band": "1 & 2",
+    "title": "K wie Kinderbuch – Mein erstes ABC (Tiere & Berufe)",
+    "short_name": "Tiere & Berufe",
+    "status": "live",
+    "amazon_url": "https://www.amazon.de/stores/author/B0HB59SM6R",
+    "price_eur": "11,99 €",
+    "dm_keyword": "TIERE oder BERUFE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "Sprachförderung · Ab 3 Jahren",
+    "headline": "Warum Kinder unsere 3-Satz-Struktur lieben",
+    "subline": "Spielerisch Artikel, Pronomen und Plural entdecken",
+    "ig_caption": "Kinder lieben Wiederholung – auch in ihren Büchern. 📖✨\n\nIn „K wie Kinderbuch – Mein erstes ABC (Tiere & Berufe)“ entdecken Kinder ab 3 Jahren spielerisch das ABC, neue Wörter und erste Grammatik-Impulse:\n🔤 Große farbige Buchstaben\n📖 Gleichbleibende 3-Satz-Struktur (gibt Sicherheit beim Lesen & Vorlesen)\n🙋 Mitmach-Fragen auf den Seiten zum gemeinsamen Entdecken\n\n👉 Kommentiere TIERE oder BERUFE für den direkten Amazon-Link per Nachricht – alle Bände findest du auch über den Link in unserer Bio 🔗.\nEure Kevin und Jan ☺️\n\n#kinderbuch #struktur #sprachförderung #grammatik #lernenmitspaß",
+    "pin_title": "K wie Kinderbuch – Mein erstes ABC (Tiere & Berufe) | ABC lernen ab 3 Jahren (11,99 €)",
+    "pin_description": "Spielerisch das Alphabet, neue Wörter und erste Grammatik (Artikel, Pronomen, Singular & Plural) entdecken – mit großen Buchstaben, bunten Illustrationen und Mitmach-Fragen. Ideal für Kinder von 3–7 Jahren, Kindergarten und Vorschule. Jetzt bei Amazon ansehen!",
+    "pin_bullets": [
+      "Große Buchstaben & bunte Bilder",
+      "Gleichbleibende 3-Satz-Grammatik",
+      "Mitmach-Fragen zum Entdecken"
+    ],
+    "abc_sample": {
+      "letter": "C",
+      "word": "Chamäleon",
+      "text": "Das Chamäleon kann seine Farbe ändern. Es kann dadurch die Körpertemperatur regeln. Chamäleons zeigen dadurch auch ihre Gefühle.",
+      "task": "Wie viele Farben siehst du auf dem Chamäleon?"
+    },
+    "source": "deterministic_knowledge"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211100713_r0on/ig_single.jpg"
+  ],
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211100713_r0on/pinterest_pin.jpg",
+  "status": "pending_approval"
+}
