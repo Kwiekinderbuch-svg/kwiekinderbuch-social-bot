@@ -42,7 +42,7 @@ def _call_gemini(prompt: str, image_path: Optional[str] = None, api_key: Optiona
         "contents": [{"parts": parts}],
         "generationConfig": {"temperature": 0.55, "responseMimeType": "application/json"},
     }
-    for model in ("gemini-2.5-flash", "gemini-2.0-flash"):
+    for model in ("gemini-3.8-flash", "gemini-3.5-flash-lite"):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
         try:
             r = requests.post(url, json=payload, timeout=35)
