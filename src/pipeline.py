@@ -6,6 +6,7 @@ GitHub Actions Runner:
 - `publish`: Veroeffentlicht einen genehmigten Entwurf auf Instagram und/oder Pinterest.
 """
 import argparse
+import html
 import json
 import os
 import random
@@ -244,12 +245,12 @@ def cmd_render(args: argparse.Namespace) -> None:
                 fh.close()
 
     summary_text = (
-        f"✨ *Entwurf bereit (`{draft_id}`)*\n"
-        f"📚 *Buch:* {book['title']} ({book['price_eur']})\n"
-        f"📌 *Pinterest Board:* {book['pinterest_board_name']}\n\n"
-        f"📝 *Instagram Caption:*\n{copy['ig_caption']}\n\n"
-        f"📌 *Pinterest Titel:* {copy['pin_title']}\n"
-        f"🔗 *Amazon Ziel-Link:* {book['amazon_url']}"
+        f"✨ <b>Entwurf bereit (<code>{html.escape(draft_id)}</code>)</b>\n"
+        f"📚 <b>Buch:</b> {html.escape(book['title'])} ({html.escape(book['price_eur'])})\n"
+        f"📌 <b>Pinterest Board:</b> {html.escape(book['pinterest_board_name'])}\n\n"
+        f"📝 <b>Instagram Caption:</b>\n{html.escape(copy['ig_caption'])}\n\n"
+        f"📌 <b>Pinterest Titel:</b> {html.escape(copy['pin_title'])}\n"
+        f"🔗 <b>Amazon Ziel-Link:</b> {html.escape(book['amazon_url'])}"
     )
     keyboard = {
         "inline_keyboard": [
@@ -265,16 +266,18 @@ def cmd_render(args: argparse.Namespace) -> None:
             ],
         ]
     }
-    _tg_call(
+    resp = _tg_call(
         tg_token,
         "sendMessage",
         {
             "chat_id": chat_id,
             "text": summary_text[:4000],
-            "parse_mode": "Markdown",
+            "parse_mode": "HTML",
             "reply_markup": json.dumps(keyboard),
         },
     )
+    if not resp.get("ok"):
+        raise RuntimeError(f"Telegram Vorschau-Sendung fehlgeschlagen: {resp}")
 
 
 def cmd_publish(args: argparse.Namespace) -> None:

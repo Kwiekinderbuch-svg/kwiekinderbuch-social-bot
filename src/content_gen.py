@@ -154,6 +154,11 @@ Gib exakt dieses JSON zurück:
             for k in ["badge", "headline", "subline", "ig_caption", "pin_title", "pin_description", "pin_bullets"]:
                 if parsed.get(k):
                     result[k] = parsed[k]
+            # Sicherstellen, dass das DM-Keyword-CTA nie verloren geht
+            dm_kw = (book.get("dm_keyword") or "").lower()
+            cap_low = (result.get("ig_caption") or "").lower()
+            if ("tiere" in dm_kw and "tiere" not in cap_low) or ("berufe" in dm_kw and "berufe" not in cap_low):
+                result["ig_caption"] = f"{result['ig_caption'].rstrip()}\n\n{cta}"
             result["source"] = "gemini_knowledge_remix"
         except Exception:
             pass

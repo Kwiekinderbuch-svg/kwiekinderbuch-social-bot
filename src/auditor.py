@@ -7,7 +7,7 @@
 import json
 import os
 import re
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from PIL import Image, ImageFilter, ImageOps, ImageStat
 
 from .content_gen import _call_gemini
