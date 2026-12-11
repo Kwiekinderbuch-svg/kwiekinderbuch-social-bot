@@ -1,8 +1,11 @@
 name = "kwiekinderbuch-social-worker"
 main = "src/index.js"
-compatibility_date = "2025-12-01"
+compatibility_date = "2026-12-01"
 
-# KV Namespace ID wird beim ersten Deploy automatisch angelegt oder hier eingetragen
+[observability]
+enabled = true
+
+# KV Namespace ID
 [[kv_namespaces]]
 binding = "STATE_KV"
 id = "46a022f25e3e428b98f6b3538dd1ae87"
