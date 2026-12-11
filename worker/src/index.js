@@ -216,6 +216,26 @@ async function handleTelegram(request, env) {
       return new Response("OK");
     }
 
+    if (data.startsWith("story_pub:")) {
+      const storyId = data.split(":")[1];
+      await tgApi(env, "sendMessage", {
+        chat_id: chatId,
+        text: `🚀 Veröffentliche Story \`${storyId}\` auf Instagram…`,
+        parse_mode: "Markdown",
+      });
+      await triggerGitHub(env, "publish_story", { story_id: storyId });
+      return new Response("OK");
+    }
+
+    if (data === "story_regen") {
+      await tgApi(env, "sendMessage", {
+        chat_id: chatId,
+        text: "🔄 Suche einen anderen Beitrag und erstelle einen neuen Story-Entwurf…",
+      });
+      await triggerGitHub(env, "daily_story_draft", { chat_id: chatId });
+      return new Response("OK");
+    }
+
     if (data.startsWith("reject:")) {
       const draftId = data.split(":")[1];
       await env.STATE_KV.delete(`draft:${draftId}`);
@@ -252,6 +272,13 @@ async function handleTelegram(request, env) {
   } else if (text === "/vorschlag") {
     fileId = "ARCHIVE";
     mediaType = "photo";
+  } else if (text === "/story") {
+    await tgApi(env, "sendMessage", {
+      chat_id: chatId,
+      text: "⏳ Erstelle einen neuen Story-Entwurf aus deinen bisherigen Instagram-Beiträgen…",
+    });
+    await triggerGitHub(env, "daily_story_draft", { chat_id: chatId });
+    return new Response("OK");
   }
 
   if (!fileId) {

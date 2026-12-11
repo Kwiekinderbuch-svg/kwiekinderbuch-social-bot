@@ -1,15 +1,17 @@
-name: Daily Auto Story (from Existing IG Posts)
+name: Daily Story Draft to Telegram
 
 on:
   schedule:
-    - cron: "30 9 * * *"
+    - cron: "30 8 * * *"
+  repository_dispatch:
+    types: [daily_story_draft]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  daily_story:
+  daily_story_draft:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,24 +23,20 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
-      - name: Prepare 9:16 Flyer Story from existing Instagram post
-        env:
-          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
-          META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
-        run: python -m src.pipeline daily-story-prepare
-
-      - name: Commit Story image & history for GitHub Pages
-        run: |
-          git config user.name "K wie Kinderbuch Bot"
-          git config user.email "kwiekinderbuch@gmx.de"
-          git add docs/media/daily_story config/story_history.json
-          git diff --cached --quiet || git commit -m "chore(story): daily story render"
-          git push
-
-      - name: Publish Story to Instagram
+      - name: Generate Story Draft from existing IG Post & send to Telegram
         env:
           META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
           META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_ALLOWED_USER_ID: ${{ secrets.TELEGRAM_ALLOWED_USER_ID }}
-        run: python -m src.pipeline daily-story-publish
+        run: |
+          python -m src.pipeline daily-story-draft \
+            --chat-id "${{ github.event.client_payload.chat_id }}"
+
+      - name: Commit Story draft & history for GitHub Pages
+        run: |
+          git config user.name "K wie Kinderbuch Bot"
+          git config user.email "kwiekinderbuch@gmx.de"
+          git add docs/media/daily_story drafts config/story_history.json
+          git diff --cached --quiet || git commit -m "chore(story): daily story draft"
+          git push

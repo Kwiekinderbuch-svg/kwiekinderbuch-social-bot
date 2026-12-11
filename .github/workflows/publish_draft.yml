@@ -2,7 +2,7 @@ name: Publish Approved Draft
 
 on:
   repository_dispatch:
-    types: [publish_draft, schedule_draft]
+    types: [publish_draft, schedule_draft, publish_story]
 
 permissions:
   contents: write
@@ -19,6 +19,16 @@ jobs:
 
       - name: Install Python dependencies
         run: pip install -r requirements.txt
+
+      - name: Publish approved Story
+        if: github.event.action == 'publish_story'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
+        run: |
+          python -m src.pipeline publish-story \
+            --story-id "${{ github.event.client_payload.story_id }}"
 
       - name: Mark draft as scheduled
         if: github.event.action == 'schedule_draft'

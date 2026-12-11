@@ -319,6 +319,10 @@ def cmd_render(args: argparse.Namespace) -> None:
             pfh = open(pin_file, "rb")
             opened.append(pfh)
             media_group.append(("pin0", pfh, {"type": "photo", "media": "attach://pin0"}))
+            if os.path.exists(os.path.join(media_out_dir, "ig_story.jpg")):
+                sfh = open(os.path.join(media_out_dir, "ig_story.jpg"), "rb")
+                opened.append(sfh)
+                media_group.append(("st0", sfh, {"type": "photo", "media": "attach://st0"}))
 
             files_payload = {name: fh for name, fh, _ in media_group}
             media_json = json.dumps([item for _, _, item in media_group])
@@ -421,18 +425,13 @@ def cmd_publish(args: argparse.Namespace) -> None:
     )
 
 
-def _detect_book_from_caption(caption: str) -> str:
-    low = (caption or "").lower()
-    if any(w in low for w in ("beruf", "notarzt", "hebamme", "erzieher", "feuerwehr", "apotheker")):
-        return "berufe"
-    if any(w in low for w in ("tier", "affe", "bär", "löwe", "qualle", "xenopus", "zebra", "otter")):
-        return "tiere"
-    return random.choice(["tiere", "berufe", "both"])
-
-
-def cmd_daily_story_prepare(_args: argparse.Namespace) -> None:
+def cmd_daily_story_draft(args: argparse.Namespace) -> None:
     ig_token = os.environ["META_ACCESS_TOKEN"].strip()
     ig_user_id = os.environ["META_IG_USER_ID"].strip()
+    tg_token = os.environ["TELEGRAM_BOT_TOKEN"].strip()
+    chat_id = (args.chat_id or os.environ.get("TELEGRAM_ALLOWED_USER_ID", "")).strip()
+    if not chat_id:
+        raise RuntimeError("TELEGRAM_ALLOWED_USER_ID fehlt fuer den Story-Entwurf in Telegram.")
 
     hist_path = os.path.join(REPO_ROOT, "config", "story_history.json")
     if os.path.exists(hist_path):
@@ -443,7 +442,6 @@ def cmd_daily_story_prepare(_args: argparse.Namespace) -> None:
     used = list(hist.get("used_ids", []))
 
     media_list = fetch_instagram_recent_media(ig_user_id, ig_token, limit=50)
-    # Filtern: keine unveroeffentlichten Themen / alte Marktstand-Termine, und moeglichst ungenutzte IDs
     blocked_words = ("fahrzeuge", "marktstand", "fest", "1.000", "1000", "österreich", "rifflsee")
     candidates = []
     for m in media_list:
@@ -456,12 +454,13 @@ def cmd_daily_story_prepare(_args: argparse.Namespace) -> None:
         candidates.append((m, img_url))
 
     if not candidates:
-        raise RuntimeError("Keine passenden vorhandenen Instagram-Beiträge für die tägliche Story gefunden.")
+        raise RuntimeError("Keine passenden vorhandenen Instagram-Beiträge für den Story-Entwurf gefunden.")
 
     fresh = [c for c in candidates if c[0]["id"] not in used[-20:]]
     chosen_item, src_url = random.choice(fresh or candidates)
 
-    work_dir = os.path.join(REPO_ROOT, "tmp", "daily_story")
+    story_id = f"st_{chosen_item['id'][-6:]}_{random.randint(100,999)}"
+    work_dir = os.path.join(REPO_ROOT, "tmp", story_id)
     out_dir = os.path.join(REPO_ROOT, "docs", "media", "daily_story")
     os.makedirs(work_dir, exist_ok=True)
     os.makedirs(out_dir, exist_ok=True)
@@ -488,7 +487,8 @@ def cmd_daily_story_prepare(_args: argparse.Namespace) -> None:
     else:
         badge = random.choice(["Schon gesehen?", "Aus unserem ABC-Buch", "Vorlesetipp · Ab 3 J."])
 
-    story_out = os.path.join(out_dir, "story.jpg")
+    story_filename = f"{story_id}.jpg"
+    story_out = os.path.join(out_dir, story_filename)
     render_ig_story(
         photo_path=src_jpg,
         out_path=story_out,
@@ -502,40 +502,63 @@ def cmd_daily_story_prepare(_args: argparse.Namespace) -> None:
     with open(hist_path, "w", encoding="utf-8") as f:
         json.dump(hist, f, ensure_ascii=False, indent=2)
 
+    drafts_dir = os.path.join(REPO_ROOT, "drafts")
+    os.makedirs(drafts_dir, exist_ok=True)
     meta = {
+        "draft_id": story_id,
+        "chat_id": chat_id,
+        "type": "daily_story",
         "source_id": chosen_item["id"],
         "permalink": chosen_item.get("permalink", ""),
         "book_title": book["title"],
-        "story_url": f"{PAGES_BASE_URL}/media/daily_story/story.jpg",
+        "story_url": f"{PAGES_BASE_URL}/media/daily_story/{story_filename}",
+        "status": "pending_approval",
     }
-    with open(os.path.join(work_dir, "meta.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(drafts_dir, f"{story_id}.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
-    print("Prepared daily story from IG post:", meta["source_id"])
+
+    with open(story_out, "rb") as sf:
+        _tg_call(
+            tg_token,
+            "sendPhoto",
+            data={
+                "chat_id": chat_id,
+                "caption": f"📌 <b>Täglicher Story-Entwurf (<code>{html.escape(story_id)}</code>)</b>\n📚 <b>Buch:</b> {html.escape(book['title'])}\n🖼️ <b>Quelle:</b> {html.escape(meta.get('permalink') or meta['source_id'])}",
+                "parse_mode": "HTML",
+                "reply_markup": json.dumps({
+                    "inline_keyboard": [
+                        [{"text": "✅ Story jetzt veröffentlichen", "callback_data": f"story_pub:{story_id}"}],
+                        [
+                            {"text": "🔄 Andere Story vorschlagen", "callback_data": "story_regen"},
+                            {"text": "❌ Verwerfen", "callback_data": f"reject:{story_id}"},
+                        ],
+                    ]
+                }),
+            },
+            files={"photo": sf},
+        )
+    print("Sent daily story draft to Telegram:", story_id)
 
 
-def cmd_daily_story_publish(args: argparse.Namespace) -> None:
+def cmd_publish_story(args: argparse.Namespace) -> None:
     ig_token = os.environ["META_ACCESS_TOKEN"].strip()
     ig_user_id = os.environ["META_IG_USER_ID"].strip()
-    tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-    chat_id = (args.chat_id or os.environ.get("TELEGRAM_ALLOWED_USER_ID", "")).strip()
+    tg_token = os.environ["TELEGRAM_BOT_TOKEN"].strip()
 
-    meta_path = os.path.join(REPO_ROOT, "tmp", "daily_story", "meta.json")
-    with open(meta_path, "r", encoding="utf-8") as f:
+    draft_path = os.path.join(REPO_ROOT, "drafts", f"{args.story_id}.json")
+    with open(draft_path, "r", encoding="utf-8") as f:
         meta = json.load(f)
 
     res = publish_instagram_story(ig_user_id, ig_token, image_url=meta["story_url"])
-    print("Published daily story:", res)
-    if tg_token and chat_id:
-        _tg_call(
-            tg_token,
-            "sendMessage",
-            {
-                "chat_id": chat_id,
-                "disable_notification": True,
-                "text": f"📌 Tägliche Story automatisch veröffentlicht (ID: `{res.get('id')}`)\n📚 Buch: {meta['book_title']}\n🖼️ Basis: {meta.get('permalink') or meta['source_id']}",
-                "parse_mode": "Markdown",
-            },
-        )
+    meta["status"] = "published"
+    with open(draft_path, "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=2)
+
+    _tg_call(
+        tg_token,
+        "sendMessage",
+        {"chat_id": meta["chat_id"], "text": f"✅ Story veröffentlicht (ID: `{res.get('id')}`)", "parse_mode": "Markdown"},
+    )
 
 
 def main() -> None:
@@ -556,19 +579,21 @@ def main() -> None:
     pub.add_argument("--draft-id", required=True)
     pub.add_argument("--platforms", default="both", choices=["both", "ig", "pin"])
 
-    sub.add_parser("daily-story-prepare")
-    dsp = sub.add_parser("daily-story-publish")
-    dsp.add_argument("--chat-id", default="")
+    dsd = sub.add_parser("daily-story-draft")
+    dsd.add_argument("--chat-id", default="")
+
+    ps = sub.add_parser("publish-story")
+    ps.add_argument("--story-id", required=True)
 
     args = p.parse_args()
     if args.cmd == "render":
         cmd_render(args)
     elif args.cmd == "publish":
         cmd_publish(args)
-    elif args.cmd == "daily-story-prepare":
-        cmd_daily_story_prepare(args)
-    elif args.cmd == "daily-story-publish":
-        cmd_daily_story_publish(args)
+    elif args.cmd == "daily-story-draft":
+        cmd_daily_story_draft(args)
+    elif args.cmd == "publish-story":
+        cmd_publish_story(args)
 
 
 if __name__ == "__main__":
