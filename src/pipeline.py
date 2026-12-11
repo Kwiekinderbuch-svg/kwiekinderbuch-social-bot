@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """
 GitHub Actions Runner:
-- `render`: Laedt Telegram-Upload (oder Archiv-Asset), prueft Qualitaet, rendert IG + Pinterest,
+- `render`: Laedt 1 oder mehrere Telegram-Medien (oder Archiv-Asset), analysiert Video/Bild mit Gemini,
+            schneidet Multi-Clip Reels intelligent bzw. rendert wechselnde Flyer-Layouts (IG + Pinterest),
             speichert Entwurf unter docs/media/<draft_id>/ & drafts/<draft_id>.json, sendet Vorschau in Telegram.
 - `publish`: Veroeffentlicht einen genehmigten Entwurf auf Instagram und/oder Pinterest.
 """
 import argparse
+import glob
 import html
 import json
 import os
@@ -29,7 +31,7 @@ from src.publishers import (
     resolve_pinterest_board_id,
 )
 from src.renderer import render_ig_carousel, render_ig_single, render_pinterest_pin
-from src.video_proc import convert_to_reel_mp4, extract_preview_frame
+from src.video_proc import analyze_clips_with_gemini, build_smart_reel_mp4, extract_preview_frame
 
 PAGES_BASE_URL = "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot"
 
@@ -40,14 +42,14 @@ def _tg_call(token: str, method: str, data: Dict[str, Any] = None, files: Any = 
     return r.json()
 
 
-def _download_telegram_file(token: str, file_id: str, dst_dir: str) -> str:
+def _download_telegram_file(token: str, file_id: str, dst_dir: str, idx: int = 0) -> str:
     info = requests.get(f"https://api.telegram.org/bot{token}/getFile", params={"file_id": file_id}, timeout=20).json()
     if not info.get("ok"):
         raise RuntimeError(f"Telegram getFile Fehler: {info}")
     rel_path = info["result"]["file_path"]
     ext = os.path.splitext(rel_path)[1] or ".bin"
     os.makedirs(dst_dir, exist_ok=True)
-    local_path = os.path.join(dst_dir, f"input{ext}")
+    local_path = os.path.join(dst_dir, f"input_{idx}{ext}")
     dl_url = f"https://api.telegram.org/file/bot{token}/{rel_path}"
     with requests.get(dl_url, stream=True, timeout=60) as resp:
         resp.raise_for_status()
@@ -75,6 +77,20 @@ def _pick_archive_asset(tmp_dir: str) -> str:
     return dst
 
 
+def _recent_layouts(drafts_dir: str, limit: int = 3) -> List[str]:
+    files = sorted(glob.glob(os.path.join(drafts_dir, "*.json")))[-limit:]
+    used: List[str] = []
+    for fp in files:
+        try:
+            with open(fp, "r", encoding="utf-8") as f:
+                lay = json.load(f).get("layout")
+                if lay:
+                    used.append(lay)
+        except Exception:
+            pass
+    return used
+
+
 def cmd_render(args: argparse.Namespace) -> None:
     tg_token = os.environ["TELEGRAM_BOT_TOKEN"].strip()
     chat_id = args.chat_id
@@ -87,23 +103,44 @@ def cmd_render(args: argparse.Namespace) -> None:
     os.makedirs(media_out_dir, exist_ok=True)
     os.makedirs(drafts_dir, exist_ok=True)
 
-    # 1. Input beschaffen
-    if args.file_id and args.file_id != "ARCHIVE":
-        src_path = _download_telegram_file(tg_token, args.file_id, work_dir)
-    else:
-        src_path = _pick_archive_asset(work_dir)
+    # 1. Input-Dateien (1 oder mehrere) laden
+    file_ids: List[str] = []
+    if args.file_ids_json:
+        try:
+            parsed_ids = json.loads(args.file_ids_json)
+            if isinstance(parsed_ids, list):
+                file_ids = [str(x) for x in parsed_ids if x]
+        except Exception:
+            pass
+    if not file_ids and args.file_id:
+        file_ids = [args.file_id]
 
-    is_video = src_path.lower().endswith((".mp4", ".mov", ".m4v"))
-    preview_img_for_audit = src_path
-    if is_video:
-        frame = extract_preview_frame(src_path, os.path.join(work_dir, "frame.jpg"))
-        if not frame:
-            _tg_call(tg_token, "sendMessage", {"chat_id": chat_id, "text": "❌ Video konnte nicht gelesen werden. Bitte als MP4/MOV neu senden."})
-            sys.exit(1)
-        preview_img_for_audit = frame
+    src_paths: List[str] = []
+    for idx, fid in enumerate(file_ids):
+        if fid == "ARCHIVE":
+            src_paths.append(_pick_archive_asset(work_dir))
+        else:
+            src_paths.append(_download_telegram_file(tg_token, fid, work_dir, idx=idx))
 
-    # 2. Stufe 1 Audit (Relevanz & Bildqualitaet)
-    ok_in, msg_in = audit_input_image(preview_img_for_audit, use_vision=True)
+    if not src_paths:
+        raise RuntimeError("Keine Eingangsdateien gefunden.")
+
+    video_exts = (".mp4", ".mov", ".m4v")
+    video_paths = [p for p in src_paths if p.lower().endswith(video_exts)]
+    photo_paths = [p for p in src_paths if not p.lower().endswith(video_exts)]
+
+    # Fuer Videos Preview-Frames ziehen, fuer Fotos auditieren
+    for idx, vp in enumerate(video_paths):
+        fr = extract_preview_frame(vp, os.path.join(work_dir, f"frame_{idx}.jpg"))
+        if fr:
+            photo_paths.append(fr)
+
+    if not photo_paths:
+        _tg_call(tg_token, "sendMessage", {"chat_id": chat_id, "text": "❌ Konnte kein verwertbares Bild/Video-Frame lesen."})
+        sys.exit(1)
+
+    primary_photo = photo_paths[0]
+    ok_in, msg_in = audit_input_image(primary_photo, use_vision=(len(video_paths) == 0))
     if not ok_in:
         _tg_call(
             tg_token,
@@ -113,74 +150,96 @@ def cmd_render(args: argparse.Namespace) -> None:
         sys.exit(0)
 
     book = get_book_or_series(args.book_key)
-    copy = build_post_copy(
-        book_key=args.book_key,
-        focus=args.focus,
-        user_note=args.user_note or "",
-        image_path=preview_img_for_audit,
-    )
-    pillars = get_verified_assets()
+    exclude_layouts = _recent_layouts(drafts_dir, limit=3)
 
     ig_files: List[str] = []
     ig_urls: List[str] = []
     pin_file: str = ""
     pin_url: str = ""
+    chosen_layout = "reel_smart"
+    cut_summary = ""
 
-    # 3. Rendering im Flyer-Design
-    if args.format == "reel" and is_video:
+    # 2. Wenn Video-Reel gewuenscht & Videos vorhanden -> intelligente Gemini Video-Analyse + Schnitt!
+    if args.format == "reel" and video_paths:
+        cut_plan = analyze_clips_with_gemini(video_paths, book, args.user_note or "")
+        if cut_plan.get("approved") is False:
+            reason = cut_plan.get("reject_reason") or "Clip passt inhaltlich nicht zur Kinderbuch-Werbung."
+            _tg_call(tg_token, "sendMessage", {"chat_id": chat_id, "text": f"⚠️ Video-Prüfung abgelehnt:\n{reason}"})
+            sys.exit(0)
+
+        cut_summary = cut_plan.get("summary", "")
         mp4_path = os.path.join(media_out_dir, "reel.mp4")
-        if not convert_to_reel_mp4(src_path, mp4_path):
-            _tg_call(tg_token, "sendMessage", {"chat_id": chat_id, "text": "❌ Video-Konvertierung fehlgeschlagen."})
+        built = build_smart_reel_mp4(
+            video_paths=video_paths,
+            plan=cut_plan,
+            book=book,
+            out_mp4=mp4_path,
+            work_dir=os.path.join(work_dir, "reel_cuts"),
+        )
+        if not built:
+            _tg_call(tg_token, "sendMessage", {"chat_id": chat_id, "text": "❌ Video-Schnitt fehlgeschlagen."})
             sys.exit(1)
+
+        # Besten Frame aus dem fertigen Reel fuer Audit & Pinterest Pin ziehen
+        best_frame = extract_preview_frame(mp4_path, os.path.join(work_dir, "reel_best.jpg"), timestamp="00:00:02") or primary_photo
+        copy = build_post_copy(
+            book_key=args.book_key,
+            focus=args.focus,
+            user_note=f"{args.user_note or ''} | Video-Inhalt: {cut_summary}".strip(" |"),
+            image_path=best_frame,
+        )
         ig_files = [mp4_path]
         ig_urls = [f"{PAGES_BASE_URL}/media/{draft_id}/reel.mp4"]
-        # Pinterest bekommt aus dem Video-Frame trotzdem einen sauberen 2:3 Pin
         pin_file = render_pinterest_pin(
-            photo_path=preview_img_for_audit,
+            photo_path=best_frame,
             out_path=os.path.join(media_out_dir, "pinterest_pin.jpg"),
             book=book,
-            headline=copy["headline"],
-            bullet_points=copy["pin_bullets"],
-        )
-        pin_url = f"{PAGES_BASE_URL}/media/{draft_id}/pinterest_pin.jpg"
-    elif args.format == "single":
-        cta_pill = f"Kommentiere {book.get('dm_keyword', 'TIERE')} für den Link"
-        single_path = render_ig_single(
-            photo_path=preview_img_for_audit,
-            out_path=os.path.join(media_out_dir, "ig_single.jpg"),
-            badge=copy["badge"],
-            headline=copy["headline"],
-            subline=copy["subline"],
-            cta_pill=cta_pill,
-            book=book,
-        )
-        ig_files = [single_path]
-        ig_urls = [f"{PAGES_BASE_URL}/media/{draft_id}/ig_single.jpg"]
-        pin_file = render_pinterest_pin(
-            photo_path=preview_img_for_audit,
-            out_path=os.path.join(media_out_dir, "pinterest_pin.jpg"),
-            book=book,
-            headline=copy["headline"],
+            headline=cut_plan.get("hook_text") or copy["headline"],
             bullet_points=copy["pin_bullets"],
         )
         pin_url = f"{PAGES_BASE_URL}/media/{draft_id}/pinterest_pin.jpg"
     else:
-        # Standard: 4-Slide-Karussell (auch aus 1 Foto!) + 2:3 Pinterest Pin
-        ig_files = render_ig_carousel(
-            photo_path=preview_img_for_audit,
-            out_dir=media_out_dir,
-            prefix="ig",
-            book=book,
-            badge=copy["badge"],
-            headline=copy["headline"],
-            subline=copy["subline"],
-            pillars=pillars,
-            abc_sample=copy["abc_sample"],
+        copy = build_post_copy(
+            book_key=args.book_key,
             focus=args.focus,
+            user_note=args.user_note or "",
+            image_path=primary_photo,
         )
-        ig_urls = [f"{PAGES_BASE_URL}/media/{draft_id}/{os.path.basename(p)}" for p in ig_files]
+        pillars = get_verified_assets()
+
+        if args.format == "single":
+            cta_pill = f"Kommentiere {book.get('dm_keyword', 'TIERE')} für den Link"
+            single_path, chosen_layout = render_ig_single(
+                photo_path=primary_photo,
+                out_path=os.path.join(media_out_dir, "ig_single.jpg"),
+                badge=copy["badge"],
+                headline=copy["headline"],
+                subline=copy["subline"],
+                cta_pill=cta_pill,
+                book=book,
+                exclude_layouts=exclude_layouts,
+            )
+            ig_files = [single_path]
+            ig_urls = [f"{PAGES_BASE_URL}/media/{draft_id}/ig_single.jpg"]
+        else:
+            ig_files, chosen_layout = render_ig_carousel(
+                photo_path=primary_photo,
+                out_dir=media_out_dir,
+                prefix="ig",
+                book=book,
+                badge=copy["badge"],
+                headline=copy["headline"],
+                subline=copy["subline"],
+                pillars=pillars,
+                abc_sample=copy["abc_sample"],
+                focus=args.focus,
+                exclude_layouts=exclude_layouts,
+                extra_photos=photo_paths,
+            )
+            ig_urls = [f"{PAGES_BASE_URL}/media/{draft_id}/{os.path.basename(p)}" for p in ig_files]
+
         pin_file = render_pinterest_pin(
-            photo_path=preview_img_for_audit,
+            photo_path=primary_photo,
             out_path=os.path.join(media_out_dir, "pinterest_pin.jpg"),
             book=book,
             headline=copy["headline"],
@@ -188,7 +247,7 @@ def cmd_render(args: argparse.Namespace) -> None:
         )
         pin_url = f"{PAGES_BASE_URL}/media/{draft_id}/pinterest_pin.jpg"
 
-    # 4. Stufe 2 Audit (Fakten & Masse)
+    # 3. Stufe 2 Audit (Fakten & Masse)
     ok_out, issues = audit_generated_post(copy, book, ig_files, pin_file)
     if not ok_out:
         _tg_call(
@@ -198,15 +257,18 @@ def cmd_render(args: argparse.Namespace) -> None:
         )
         sys.exit(1)
 
-    # 5. Draft-Metadaten speichern
+    # 4. Draft-Metadaten speichern
     draft_meta = {
         "draft_id": draft_id,
         "chat_id": chat_id,
-        "format": "reel" if (args.format == "reel" and is_video) else ("single" if args.format == "single" else "carousel"),
+        "format": "reel" if (args.format == "reel" and video_paths) else ("single" if args.format == "single" else "carousel"),
+        "layout": chosen_layout,
         "book_key": args.book_key,
         "focus": args.focus,
-        "file_id": args.file_id,
+        "file_ids": file_ids,
+        "file_id": file_ids[0],
         "user_note": args.user_note or "",
+        "cut_summary": cut_summary,
         "book": book,
         "copy": copy,
         "ig_urls": ig_urls,
@@ -216,10 +278,10 @@ def cmd_render(args: argparse.Namespace) -> None:
     with open(os.path.join(drafts_dir, f"{draft_id}.json"), "w", encoding="utf-8") as f:
         json.dump(draft_meta, f, ensure_ascii=False, indent=2)
 
-    # 6. Vorschau in Telegram senden
+    # 5. Vorschau in Telegram senden
     if ig_files[0].endswith(".mp4"):
         with open(ig_files[0], "rb") as vf:
-            _tg_call(tg_token, "sendVideo", data={"chat_id": chat_id, "caption": "🎬 Instagram Reel Vorschau"}, files={"video": vf})
+            _tg_call(tg_token, "sendVideo", data={"chat_id": chat_id, "caption": f"🎬 Smart-Cut Reel Vorschau ({len(video_paths)} Clip(s))"}, files={"video": vf})
         with open(pin_file, "rb") as pf:
             _tg_call(tg_token, "sendPhoto", data={"chat_id": chat_id, "caption": "📌 Pinterest 2:3 Pin Vorschau"}, files={"photo": pf})
     else:
@@ -232,7 +294,7 @@ def cmd_render(args: argparse.Namespace) -> None:
                 attach_name = f"ig{idx}"
                 item = {"type": "photo", "media": f"attach://{attach_name}"}
                 if idx == 0:
-                    item["caption"] = f"📷 Instagram Vorschau ({len(ig_files)} Slide{'s' if len(ig_files) > 1 else ''})"
+                    item["caption"] = f"📷 Instagram Vorschau ({len(ig_files)} Slide{'s' if len(ig_files) > 1 else ''} · Layout: {chosen_layout})"
                 media_group.append((attach_name, fh, item))
             pfh = open(pin_file, "rb")
             opened.append(pfh)
@@ -245,9 +307,11 @@ def cmd_render(args: argparse.Namespace) -> None:
             for fh in opened:
                 fh.close()
 
+    cut_line = f"✂️ <b>Schnitt:</b> {html.escape(cut_summary)}\n" if cut_summary else ""
     summary_text = (
-        f"✨ <b>Entwurf bereit (<code>{html.escape(draft_id)}</code>)</b>\n"
+        f"✨ <b>Entwurf bereit (<code>{html.escape(draft_id)}</code> · {html.escape(chosen_layout)})</b>\n"
         f"📚 <b>Buch:</b> {html.escape(book['title'])} ({html.escape(book['price_eur'])})\n"
+        f"{cut_line}"
         f"📌 <b>Pinterest Board:</b> {html.escape(book['pinterest_board_name'])}\n\n"
         f"📝 <b>Instagram Caption:</b>\n{html.escape(copy['ig_caption'])}\n\n"
         f"📌 <b>Pinterest Titel:</b> {html.escape(copy['pin_title'])}\n"
@@ -339,6 +403,7 @@ def main() -> None:
     r.add_argument("--draft-id", required=True)
     r.add_argument("--chat-id", required=True)
     r.add_argument("--file-id", default="ARCHIVE")
+    r.add_argument("--file-ids-json", default="")
     r.add_argument("--format", default="carousel", choices=["carousel", "single", "reel"])
     r.add_argument("--book-key", default="tiere")
     r.add_argument("--focus", default="peek")

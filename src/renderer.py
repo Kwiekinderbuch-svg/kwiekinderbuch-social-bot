@@ -29,7 +29,7 @@ WHITE = (255, 255, 255)
 TEXT_DARK = (31, 58, 55)    # #1F3A37
 TEXT_MUTED = (85, 112, 109)
 
-LAYOUT_VARIANTS = ("arc", "editorial", "polaroid", "split", "cover_badge")
+LAYOUT_VARIANTS = ("arc", "editorial", "polaroid", "split", "cover_badge", "magazine", "collage_dual")
 
 LETTER_RGB = {
     "A": (254, 0, 0), "B": (0, 117, 254), "C": (212, 175, 0), "D": (55, 117, 28),
@@ -41,10 +41,13 @@ LETTER_RGB = {
 }
 
 
-def pick_layout(layout: Optional[str] = None) -> str:
+def pick_layout(layout: Optional[str] = None, exclude: Optional[List[str]] = None) -> str:
     if layout in LAYOUT_VARIANTS:
         return layout
-    return random.choice(LAYOUT_VARIANTS)
+    pool = [l for l in LAYOUT_VARIANTS if l not in (exclude or [])]
+    if not pool:
+        pool = list(LAYOUT_VARIANTS)
+    return random.choice(pool)
 
 
 def _cover_path_for_book(book: Optional[Dict]) -> str:
@@ -375,6 +378,57 @@ def _render_hero_slide(
         _draw_footer_brand(canvas, W, H, page_label)
         return canvas
 
+    if layout == "magazine":
+        # Redaktioneller Weiss/Creme-Header mit linker Mint-Akzentlinie + randbetontes Grossfoto
+        canvas = Image.new("RGBA", (W, H), WHITE + (255,))
+        d = ImageDraw.Draw(canvas)
+        d.rectangle((56, 56, 74, 295), fill=MINT + (255,))
+        f_badge = _load_font("body", 25, "ExtraBold")
+        d.text((100, 62), badge.upper(), font=f_badge, fill=MINT_DARK + (255,))
+        f_head = _load_font("display", 52, "Bold")
+        y = 112
+        for ln in _wrap_text(d, headline, f_head, W - 160)[:2]:
+            d.text((100, y), ln, font=f_head, fill=TEXT_DARK + (255,))
+            y += 62
+        f_sub = _load_font("body", 26, "SemiBold")
+        d.text((100, y + 8), subline[:52], font=f_sub, fill=TEXT_MUTED + (255,))
+        _paste_photo_rounded(canvas, photo_path, (56, 330, W - 56, H - 155), radius=26)
+        if cta_pill:
+            _draw_pill(canvas, W // 2, H - 135, cta_pill, fill=YELLOW, text_color=TEXT_DARK, font_size=24)
+        _draw_footer_brand(canvas, W, H, page_label)
+        return canvas
+
+    if layout == "collage_dual":
+        # Mint-Vollflaeche + Foto links gekippt + Original-Cover rechts gekippt
+        canvas = _draw_flyer_bg(W, H, mode="mint_full")
+        d = ImageDraw.Draw(canvas)
+        y = _draw_pill(canvas, W // 2, 46, badge, fill=YELLOW, text_color=TEXT_DARK, font_size=25) + 18
+        f_head = _load_font("display", 50, "Bold")
+        for ln in _wrap_text(d, headline, f_head, W - 110)[:2]:
+            tb = d.textbbox((0, 0), ln, font=f_head)
+            d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_head, fill=WHITE + (255,))
+            y += 60
+        _paste_tilted_card_image(
+            canvas, photo_path, center=(430, 690), img_size=(590, 630),
+            angle=-3.2, border=20, bottom_extra=24, radius=20,
+        )
+        cov_p = _cover_path_for_book(book)
+        if os.path.exists(cov_p):
+            _paste_tilted_card_image(
+                canvas, cov_p, center=(795, 810), img_size=(340, 340),
+                angle=4.5, border=16, bottom_extra=0, radius=18,
+            )
+        f_sub = _load_font("body", 27, "Bold")
+        sy = 1135
+        for ln in _wrap_text(d, subline, f_sub, W - 120)[:2]:
+            tb = d.textbbox((0, 0), ln, font=f_sub)
+            d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_sub, fill=WHITE + (255,))
+            sy += 36
+        if cta_pill:
+            _draw_pill(canvas, W // 2, sy + 8, cta_pill, fill=YELLOW, text_color=TEXT_DARK, font_size=24)
+        _draw_footer_brand(canvas, W, H, page_label, light_text=True)
+        return canvas
+
     # Standard / "arc" (Flyer-Bogen)
     canvas = _draw_flyer_bg(W, H, mode="mint_arc")
     d = ImageDraw.Draw(canvas)
@@ -411,8 +465,9 @@ def render_ig_single(
     cta_pill: str,
     book: Optional[Dict] = None,
     layout: Optional[str] = None,
-) -> str:
-    chosen = pick_layout(layout)
+    exclude_layouts: Optional[List[str]] = None,
+) -> Tuple[str, str]:
+    chosen = pick_layout(layout, exclude=exclude_layouts)
     canvas = _render_hero_slide(
         photo_path=photo_path,
         layout=chosen,
@@ -425,7 +480,7 @@ def render_ig_single(
     )
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
-    return out_path
+    return out_path, chosen
 
 
 def render_ig_carousel(
@@ -440,14 +495,16 @@ def render_ig_carousel(
     abc_sample: Dict[str, str],
     focus: str = "grammar",
     layout: Optional[str] = None,
-) -> List[str]:
+    exclude_layouts: Optional[List[str]] = None,
+    extra_photos: Optional[List[str]] = None,
+) -> Tuple[List[str], str]:
     """
-    Erzeugt aus bereits 1 Eingangs-Foto ein vollwertiges 4-Slide-Karussell (1080x1350)
-    mit wechselnder Layout-Familie in den Flyer-Farben.
+    Erzeugt aus 1 oder mehreren Eingangs-Fotos ein vollwertiges 4-Slide-Karussell (1080x1350)
+    mit konsequent wechselnden Layouts auf allen Slides.
     """
     W, H = 1080, 1350
     os.makedirs(out_dir, exist_ok=True)
-    chosen = pick_layout(layout)
+    chosen = pick_layout(layout, exclude=exclude_layouts)
     paths: List[str] = []
 
     # --- SLIDE 1: Hero Slide in gewaehltem Layout ---
@@ -525,8 +582,9 @@ def render_ig_carousel(
     c2.convert("RGB").save(p2, "JPEG", quality=92, optimize=True)
     paths.append(p2)
 
-    # --- SLIDE 3: Mehrwert oder Kevin & Jan Story ---
-    s3_mode = "visitenkarte" if chosen in ("polaroid", "cover_badge") else "cream_dots"
+    # --- SLIDE 3: Mehrwert (als vertikale Liste ODER 2x2-Raster) oder Kevin & Jan Story ---
+    s3_mode = "visitenkarte" if chosen in ("polaroid", "cover_badge") else ("mint_full" if chosen == "magazine" else "cream_dots")
+    mint_s3 = s3_mode == "mint_full"
     c3 = _draw_flyer_bg(W, H, mode=s3_mode)
     d3 = ImageDraw.Draw(c3)
     y3 = _draw_pill(c3, W // 2, 54, "Warum Eltern & Kitas es lieben", fill=YELLOW, text_color=TEXT_DARK, font_size=26) + 28
@@ -534,7 +592,7 @@ def render_ig_carousel(
     if focus == "story" and os.path.exists(os.path.join(ASSETS_DIR, "founders_cutout.png")):
         title3 = "Hallo, wir sind Kevin & Jan!"
         tb3 = d3.textbbox((0, 0), title3, font=f_h2)
-        d3.text(((W - (tb3[2] - tb3[0])) // 2, y3), title3, font=f_h2, fill=TEXT_DARK + (255,))
+        d3.text(((W - (tb3[2] - tb3[0])) // 2, y3), title3, font=f_h2, fill=(WHITE if mint_s3 else TEXT_DARK) + (255,))
         y3 += 85
         _draw_rounded_card(c3, (64, y3, W - 64, y3 + 600), radius=34, fill=WHITE)
         fc = Image.open(os.path.join(ASSETS_DIR, "founders_cutout.png")).convert("RGBA")
@@ -543,7 +601,7 @@ def render_ig_carousel(
             fc = fc.crop(bbox_fc)
         fc.thumbnail((880, 565), Image.Resampling.LANCZOS)
         c3.alpha_composite(fc, ((W - fc.width) // 2, y3 + 600 - fc.height))
-        _draw_rounded_card(c3, (64, y3 + 630, W - 64, H - 125), radius=30, fill=MINT_LIGHT, shadow=False)
+        _draw_rounded_card(c3, (64, y3 + 630, W - 64, H - 125), radius=30, fill=CREAM if mint_s3 else MINT_LIGHT, shadow=False)
         f_st_b = _load_font("body", 27, "ExtraBold")
         f_st = _load_font("body", 25, "SemiBold")
         d3.text((100, y3 + 658), "Warum wir K wie Kinderbuch machen:", font=f_st_b, fill=MINT_DARK + (255,))
@@ -558,11 +616,50 @@ def render_ig_carousel(
                 d3.text((100, sy3), ln, font=f_st, fill=TEXT_DARK + (255,))
                 sy3 += 35
             sy3 += 8
+    elif extra_photos and len(extra_photos) > 1 and os.path.exists(extra_photos[1]):
+        # Zweites eingesandtes Foto gross in Slide 3 einbauen!
+        title3 = "Noch mehr Einblicke ins Buch"
+        tb3 = d3.textbbox((0, 0), title3, font=f_h2)
+        d3.text(((W - (tb3[2] - tb3[0])) // 2, y3), title3, font=f_h2, fill=(WHITE if mint_s3 else TEXT_DARK) + (255,))
+        y3 += 82
+        _draw_rounded_card(c3, (64, y3, W - 64, y3 + 700), radius=34, fill=WHITE)
+        _paste_photo_rounded(c3, extra_photos[1], (84, y3 + 20, W - 84, y3 + 680), radius=24)
+        _draw_rounded_card(c3, (64, y3 + 725, W - 64, H - 125), radius=28, fill=CREAM if mint_s3 else MINT_LIGHT, shadow=False)
+        f_pt = _load_font("body", 27, "Bold")
+        pt = pillars[0] if pillars else "Spielerisch das ABC & erste Grammatik entdecken"
+        d3.text((100, y3 + 762), pt[:58], font=f_pt, fill=TEXT_DARK + (255,))
+    elif chosen in ("editorial", "magazine", "collage_dual"):
+        # 2x2 Karten-Raster statt vertikaler Balken
+        title3 = "Was unsere ABC-Bücher besonders macht"
+        for ln in _wrap_text(d3, title3, f_h2, W - 120):
+            tb3 = d3.textbbox((0, 0), ln, font=f_h2)
+            d3.text(((W - (tb3[2] - tb3[0])) // 2, y3), ln, font=f_h2, fill=(WHITE if mint_s3 else TEXT_DARK) + (255,))
+            y3 += 58
+        y3 += 32
+        f_num = _load_font("display", 38, "Bold")
+        f_pt = _load_font("body", 26, "Bold")
+        cell_w, cell_h, gap = 456, 365, 32
+        positions = [
+            (68, y3), (68 + cell_w + gap, y3),
+            (68, y3 + cell_h + gap), (68 + cell_w + gap, y3 + cell_h + gap),
+        ]
+        for idx, pt in enumerate(pillars[:4], 1):
+            cx, cy = positions[idx - 1]
+            _draw_rounded_card(c3, (cx, cy, cx + cell_w, cy + cell_h), radius=30, fill=WHITE)
+            badge_col = MINT if idx in (1, 4) else YELLOW
+            num_col = WHITE if idx in (1, 4) else TEXT_DARK
+            d3.ellipse((cx + 32, cy + 32, cx + 104, cy + 104), fill=badge_col + (255,))
+            nb = d3.textbbox((0, 0), str(idx), font=f_num)
+            d3.text((cx + 68 - (nb[2] - nb[0]) // 2, cy + 45), str(idx), font=f_num, fill=num_col + (255,))
+            py = cy + 128
+            for ln in _wrap_text(d3, pt, f_pt, cell_w - 64)[:5]:
+                d3.text((cx + 32, py), ln, font=f_pt, fill=TEXT_DARK + (255,))
+                py += 38
     else:
         title3 = "Was unsere ABC-Bücher besonders macht"
         for ln in _wrap_text(d3, title3, f_h2, W - 120):
             tb3 = d3.textbbox((0, 0), ln, font=f_h2)
-            d3.text(((W - (tb3[2] - tb3[0])) // 2, y3), ln, font=f_h2, fill=TEXT_DARK + (255,))
+            d3.text(((W - (tb3[2] - tb3[0])) // 2, y3), ln, font=f_h2, fill=(WHITE if mint_s3 else TEXT_DARK) + (255,))
             y3 += 58
         y3 += 26
         f_num = _load_font("display", 34, "Bold")
@@ -582,19 +679,25 @@ def render_ig_carousel(
                 py += 38
             y3 += card_h + 24
 
-    _draw_footer_brand(c3, W, H, "3 / 4  >")
+    _draw_footer_brand(c3, W, H, "3 / 4  >", light_text=mint_s3)
     p3 = os.path.join(out_dir, f"{prefix}_slide3.jpg")
     c3.convert("RGB").save(p3, "JPEG", quality=92, optimize=True)
     paths.append(p3)
 
-    # --- SLIDE 4: Produkt-Showcase & Amazon-CTA ---
-    c4 = _draw_flyer_bg(W, H, mode="mint_arc")
+    # --- SLIDE 4: Produkt-Showcase & Amazon-CTA (Hintergrund variiert zwischen mint_arc und visitenkarte) ---
+    s4_visit = chosen in ("polaroid", "magazine")
+    c4 = _draw_flyer_bg(W, H, mode="visitenkarte" if s4_visit else "mint_arc")
     d4 = ImageDraw.Draw(c4)
-    y4 = _draw_pill(c4, W // 2, 48, f"Ab 3 Jahren · {book.get('price_eur', '11,99 €')} bei Amazon", fill=YELLOW, text_color=TEXT_DARK, font_size=26) + 24
+    y4 = _draw_pill(
+        c4, W // 2, 48, f"Ab 3 Jahren · {book.get('price_eur', '11,99 €')} bei Amazon",
+        fill=MINT if s4_visit else YELLOW,
+        text_color=WHITE if s4_visit else TEXT_DARK,
+        font_size=26,
+    ) + 24
     f_h4 = _load_font("display", 48, "Bold")
     for ln in _wrap_text(d4, book.get("title", "K wie Kinderbuch"), f_h4, W - 120)[:2]:
         tb4 = d4.textbbox((0, 0), ln, font=f_h4)
-        d4.text(((W - (tb4[2] - tb4[0])) // 2, y4), ln, font=f_h4, fill=WHITE + (255,))
+        d4.text(((W - (tb4[2] - tb4[0])) // 2, y4), ln, font=f_h4, fill=(TEXT_DARK if s4_visit else WHITE) + (255,))
         y4 += (tb4[3] - tb4[1]) + 10
 
     c_tiere = os.path.join(ASSETS_DIR, "cover_tiere.jpg")
@@ -634,7 +737,7 @@ def render_ig_carousel(
     p4 = os.path.join(out_dir, f"{prefix}_slide4.jpg")
     c4.convert("RGB").save(p4, "JPEG", quality=92, optimize=True)
     paths.append(p4)
-    return paths
+    return paths, chosen
 
 
 def render_pinterest_pin(

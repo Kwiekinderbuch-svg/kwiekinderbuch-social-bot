@@ -1,6 +1,6 @@
 /**
  * Cloudflare Worker fuer K wie Kinderbuch:
- * - POST /telegram : Gefuehrter Telegram-Wizard + Freigabe-Buttons
+ * - POST /telegram : Gefuehrter Telegram-Wizard (inkl. Multi-Clip/Multi-Foto Sammlung) + Freigabe-Buttons
  * - GET/POST /meta : Meta Webhook Verifizierung + Kommentar-zu-DM (TIERE / BERUFE)
  */
 
@@ -46,23 +46,39 @@ function makeDraftId() {
   return `d_${now}_${rand}`;
 }
 
+async function sendFormatStep(env, chatId, sess) {
+  const hasVideo = (sess.media_types || []).includes("video") || sess.media_type === "video";
+  const count = (sess.file_ids || []).length || 1;
+  const formatButtons = hasVideo
+    ? [
+        [{ text: `🎬 Smart-Reel schneiden (${count} Clip${count > 1 ? "s" : ""}) + Pin`, callback_data: "fmt:reel" }],
+        [{ text: "📚 Karussell aus Video-Frame + Pin", callback_data: "fmt:carousel" }],
+      ]
+    : [
+        [{ text: `📚 Karussell (${count} Foto${count > 1 ? "s" : ""} → 4 Slides + Pin)`, callback_data: "fmt:carousel" }],
+        [{ text: "🖼️ Einzelbild (4:5 + Pin)", callback_data: "fmt:single" }],
+      ];
+
+  await tgApi(env, "sendMessage", {
+    chat_id: chatId,
+    text: "1/3 🎨 *Was soll aus deinem Material erstellt werden?*",
+    parse_mode: "Markdown",
+    reply_markup: { inline_keyboard: formatButtons },
+  });
+}
+
 async function handleTelegram(request, env) {
-  // Optionales Telegram Secret-Header-Check
   const secretHdr = request.headers.get("X-Telegram-Bot-Api-Secret-Token");
   if (env.TELEGRAM_WEBHOOK_SECRET && secretHdr !== env.TELEGRAM_WEBHOOK_SECRET) {
     return new Response("Forbidden", { status: 403 });
   }
-
   const update = await request.json();
   const allowedId = String(env.TELEGRAM_ALLOWED_USER_ID || "").trim();
 
-  // 1. Callback-Buttons
   if (update.callback_query) {
     const cq = update.callback_query;
     const fromId = String(cq.from?.id || "");
-    if (allowedId && fromId !== allowedId) {
-      return new Response("Ignored", { status: 200 });
-    }
+    if (allowedId && fromId !== allowedId) return new Response("Ignored", { status: 200 });
     const chatId = String(cq.message?.chat?.id || fromId);
     const data = cq.data || "";
     await tgApi(env, "answerCallbackQuery", { callback_query_id: cq.id });
@@ -70,9 +86,22 @@ async function handleTelegram(request, env) {
     const sessRaw = await env.STATE_KV.get(`wizard:${chatId}`);
     const sess = sessRaw ? JSON.parse(sessRaw) : {};
 
-    // Wizard Schritt 1 -> Format gewaehlt -> Buch abfragen
+    if (data === "collect:go") {
+      sess.collecting = false;
+      await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(sess), { expirationTtl: 86400 });
+      await sendFormatStep(env, chatId, sess);
+      return new Response("OK");
+    }
+
+    if (data === "collect:clear") {
+      await env.STATE_KV.delete(`wizard:${chatId}`);
+      await tgApi(env, "sendMessage", { chat_id: chatId, text: "🗑️ Auswahl geleert. Sende einfach ein neues Foto oder Video." });
+      return new Response("OK");
+    }
+
     if (data.startsWith("fmt:")) {
       sess.format = data.split(":")[1];
+      sess.collecting = false;
       await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(sess), { expirationTtl: 86400 });
       await tgApi(env, "sendMessage", {
         chat_id: chatId,
@@ -89,7 +118,6 @@ async function handleTelegram(request, env) {
       return new Response("OK");
     }
 
-    // Wizard Schritt 2 -> Buch gewaehlt -> Fokus abfragen
     if (data.startsWith("book:")) {
       sess.book_key = data.split(":")[1];
       await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(sess), { expirationTtl: 86400 });
@@ -109,22 +137,24 @@ async function handleTelegram(request, env) {
       return new Response("OK");
     }
 
-    // Wizard Schritt 3 -> Render-Job auf GitHub Actions starten
     if (data.startsWith("focus:")) {
       sess.focus = data.split(":")[1];
       const draftId = makeDraftId();
       sess.draft_id = draftId;
       await env.STATE_KV.put(`draft:${draftId}`, JSON.stringify(sess), { expirationTtl: 604800 });
-
+      await env.STATE_KV.delete(`wizard:${chatId}`);
       await tgApi(env, "sendMessage", {
         chat_id: chatId,
-        text: "⏳ Alles klar! Ich prüfe dein Material, baue die Flyer-Grafiken (Instagram + Pinterest) und schicke dir gleich die Vorschau zur Freigabe…",
+        text:
+          sess.format === "reel"
+            ? "⏳ Alles klar! Gemini analysiert jetzt dein(e) Video(s) Sekunde für Sekunde, schneidet die besten Szenen zusammen und erstellt dein Reel + Pinterest-Pin…"
+            : "⏳ Alles klar! Ich prüfe dein Material, wähle ein frisches Flyer-Layout und schicke dir gleich die Vorschau…",
       });
-
       const ok = await triggerGitHub(env, "render_draft", {
         draft_id: draftId,
         chat_id: chatId,
-        file_id: sess.file_id || "ARCHIVE",
+        file_id: (sess.file_ids && sess.file_ids[0]) || sess.file_id || "ARCHIVE",
+        file_ids: sess.file_ids || [sess.file_id || "ARCHIVE"],
         format: sess.format || "carousel",
         book_key: sess.book_key || "tiere",
         focus: sess.focus || "peek",
@@ -139,7 +169,6 @@ async function handleTelegram(request, env) {
       return new Response("OK");
     }
 
-    // Freigabe: Sofort posten
     if (data.startsWith("pub_now:")) {
       const [, draftId, platforms] = data.split(":");
       await tgApi(env, "sendMessage", {
@@ -151,7 +180,6 @@ async function handleTelegram(request, env) {
       return new Response("OK");
     }
 
-    // Freigabe: Fuer Abend-Slot einplanen
     if (data.startsWith("pub_slot:")) {
       const draftId = data.split(":")[1];
       await triggerGitHub(env, "schedule_draft", { draft_id: draftId, chat_id: chatId });
@@ -163,23 +191,23 @@ async function handleTelegram(request, env) {
       return new Response("OK");
     }
 
-    // Neu kombinieren
     if (data.startsWith("regen:")) {
       const oldDraftId = data.split(":")[1];
       const oldRaw = await env.STATE_KV.get(`draft:${oldDraftId}`);
       if (!oldRaw) {
-        await tgApi(env, "sendMessage", { chat_id: chatId, text: "⚠️ Entwurfs-Sitzung abgelaufen. Bitte Bild erneut senden." });
+        await tgApi(env, "sendMessage", { chat_id: chatId, text: "⚠️ Entwurfs-Sitzung abgelaufen. Bitte Bild/Video erneut senden." });
         return new Response("OK");
       }
       const old = JSON.parse(oldRaw);
       const newDraftId = makeDraftId();
       old.draft_id = newDraftId;
       await env.STATE_KV.put(`draft:${newDraftId}`, JSON.stringify(old), { expirationTtl: 604800 });
-      await tgApi(env, "sendMessage", { chat_id: chatId, text: "🔄 Erstelle eine frische Variante…" });
+      await tgApi(env, "sendMessage", { chat_id: chatId, text: "🔄 Erstelle eine frische Variante mit neuem Layout…" });
       await triggerGitHub(env, "render_draft", {
         draft_id: newDraftId,
         chat_id: chatId,
-        file_id: old.file_id || "ARCHIVE",
+        file_id: (old.file_ids && old.file_ids[0]) || old.file_id || "ARCHIVE",
+        file_ids: old.file_ids || [old.file_id || "ARCHIVE"],
         format: old.format || "carousel",
         book_key: old.book_key || "tiere",
         focus: old.focus || "peek",
@@ -188,30 +216,24 @@ async function handleTelegram(request, env) {
       return new Response("OK");
     }
 
-    // Verwerfen
     if (data.startsWith("reject:")) {
       const draftId = data.split(":")[1];
       await env.STATE_KV.delete(`draft:${draftId}`);
       await tgApi(env, "sendMessage", { chat_id: chatId, text: "❌ Entwurf verworfen." });
       return new Response("OK");
     }
-
     return new Response("OK");
   }
 
-  // 2. Eingehende Nachrichten (Foto, Video, Dokument oder /vorschlag)
   const msg = update.message;
   if (!msg) return new Response("OK");
   const fromId = String(msg.from?.id || "");
-  if (allowedId && fromId !== allowedId) {
-    return new Response("Ignored", { status: 200 });
-  }
+  if (allowedId && fromId !== allowedId) return new Response("Ignored", { status: 200 });
   const chatId = String(msg.chat.id);
   const text = (msg.text || msg.caption || "").trim();
 
   let fileId = null;
   let mediaType = null;
-
   if (msg.photo && msg.photo.length > 0) {
     fileId = msg.photo[msg.photo.length - 1].file_id;
     mediaType = "photo";
@@ -235,32 +257,50 @@ async function handleTelegram(request, env) {
   if (!fileId) {
     await tgApi(env, "sendMessage", {
       chat_id: chatId,
-      text:
-        "👋 Hallo Kevin!\n\nSende mir einfach **ein Foto oder Video** vom Buch (gerne mit 1 Satz Kontext als Bildunterschrift) – oder tippe `/vorschlag`, um einen geführten Beitrag zu erstellen.",
+      text: "👋 Hallo Kevin!\n\nSende mir **ein oder mehrere Fotos/Videos** vom Buch (gerne auch mehrere Clips für ein geschnittenes Reel!) – oder tippe `/vorschlag`.",
       parse_mode: "Markdown",
     });
     return new Response("OK");
   }
 
-  const sess = { file_id: fileId, media_type: mediaType, user_note: text === "/vorschlag" ? "" : text };
+  if (fileId === "ARCHIVE") {
+    const sess = { file_ids: ["ARCHIVE"], media_types: ["photo"], user_note: "" };
+    await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(sess), { expirationTtl: 86400 });
+    await sendFormatStep(env, chatId, sess);
+    return new Response("OK");
+  }
+
+  // Mehrere Fotos/Videos einsammeln oder direkt weitergehen
+  const prevRaw = await env.STATE_KV.get(`wizard:${chatId}`);
+  const prev = prevRaw ? JSON.parse(prevRaw) : null;
+  const isAdding = prev && prev.collecting === true && Array.isArray(prev.file_ids);
+
+  const sess = isAdding
+    ? {
+        file_ids: [...prev.file_ids, fileId],
+        media_types: [...(prev.media_types || []), mediaType],
+        user_note: [prev.user_note, text].filter(Boolean).join(" | "),
+        collecting: true,
+      }
+    : {
+        file_ids: [fileId],
+        media_types: [mediaType],
+        user_note: text,
+        collecting: true,
+      };
+
   await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(sess), { expirationTtl: 86400 });
-
-  const formatButtons =
-    mediaType === "video"
-      ? [
-          [{ text: "🎬 Reel + Pinterest Video/Pin", callback_data: "fmt:reel" }],
-          [{ text: "📚 Karussell aus Video-Frame", callback_data: "fmt:carousel" }],
-        ]
-      : [
-          [{ text: "📚 Karussell (4 Slides + Pin)", callback_data: "fmt:carousel" }],
-          [{ text: "🖼️ Einzelbild (4:5 + Pin)", callback_data: "fmt:single" }],
-        ];
-
+  const n = sess.file_ids.length;
   await tgApi(env, "sendMessage", {
     chat_id: chatId,
-    text: "1/3 🎨 *Was soll aus deinem Material erstellt werden?*",
+    text: `📥 *Material #${n} gespeichert!* (${mediaType === "video" ? "Video" : "Foto"})\nDu kannst jetzt einfach **noch weitere Videos/Fotos senden** (z. B. für einen gemeinsamen Reel-Schnitt oder Multi-Foto-Karussell) – oder direkt auf **Weiter** klicken.`,
     parse_mode: "Markdown",
-    reply_markup: { inline_keyboard: formatButtons },
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: `➡️ Weiter mit ${n} Datei${n > 1 ? "en" : ""}`, callback_data: "collect:go" }],
+        [{ text: "🗑️ Auswahl verwerfen", callback_data: "collect:clear" }],
+      ],
+    },
   });
   return new Response("OK");
 }
@@ -276,10 +316,8 @@ async function handleMetaWebhook(request, env) {
     }
     return new Response("Forbidden", { status: 403 });
   }
-
   const body = await request.json();
   if (body.object !== "instagram") return new Response("OK");
-
   for (const entry of body.entry || []) {
     for (const ch of entry.changes || []) {
       if (ch.field !== "comments") continue;
@@ -287,8 +325,6 @@ async function handleMetaWebhook(request, env) {
       const commentId = v.id;
       const text = (v.text || "").toUpperCase();
       if (!commentId || !text) continue;
-
-      // Keine Endlosschleife auf eigene Antworten
       if (v.from?.id && String(v.from.id) === String(env.META_IG_USER_ID)) continue;
 
       let matchedBook = null;
@@ -327,12 +363,8 @@ async function handleMetaWebhook(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/telegram" && request.method === "POST") {
-      return handleTelegram(request, env);
-    }
-    if (url.pathname === "/meta") {
-      return handleMetaWebhook(request, env);
-    }
+    if (url.pathname === "/telegram" && request.method === "POST") return handleTelegram(request, env);
+    if (url.pathname === "/meta") return handleMetaWebhook(request, env);
     return new Response("K wie Kinderbuch Social Worker is running.", { status: 200 });
   },
 };

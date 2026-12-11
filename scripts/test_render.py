@@ -27,7 +27,7 @@ def main() -> None:
     copy = build_post_copy(book_key=book_key, focus="peek", image_path=None, letter_hint="Q")
     pillars = get_verified_assets()
 
-    ig_slides = render_ig_carousel(
+    ig_slides, chosen_layout = render_ig_carousel(
         photo_path=sample_photo,
         out_dir=out_dir,
         prefix="demo_tiere",
@@ -39,6 +39,7 @@ def main() -> None:
         abc_sample=copy["abc_sample"],
         focus="peek",
     )
+    print("Chosen layout:", chosen_layout)
     pin_path = render_pinterest_pin(
         photo_path=sample_photo,
         out_path=os.path.join(out_dir, "demo_tiere_pin.jpg"),

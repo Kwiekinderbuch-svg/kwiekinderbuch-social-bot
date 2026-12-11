@@ -31,6 +31,7 @@ jobs:
             --draft-id "${{ github.event.client_payload.draft_id }}" \
             --chat-id "${{ github.event.client_payload.chat_id }}" \
             --file-id "${{ github.event.client_payload.file_id }}" \
+            --file-ids-json '${{ toJson(github.event.client_payload.file_ids) }}' \
             --format "${{ github.event.client_payload.format }}" \
             --book-key "${{ github.event.client_payload.book_key }}" \
             --focus "${{ github.event.client_payload.focus }}" \
