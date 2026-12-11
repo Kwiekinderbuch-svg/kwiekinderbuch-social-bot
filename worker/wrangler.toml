@@ -9,3 +9,6 @@ enabled = true
 [[kv_namespaces]]
 binding = "STATE_KV"
 id = "46a022f25e3e428b98f6b3538dd1ae87"
+
+[vars]
+META_PAGE_ID = "1331102686752657"

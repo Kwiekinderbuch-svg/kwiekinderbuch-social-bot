@@ -535,6 +535,42 @@ async function handleTelegram(request, env) {
   return new Response("OK");
 }
 
+function matchBookKeyword(rawText) {
+  const text = (rawText || "").toUpperCase();
+  if (/\bTIERE\b/.test(text)) return "TIERE";
+  if (/\bBERUFE\b/.test(text)) return "BERUFE";
+  return null;
+}
+
+function buildDmText(matchedBook) {
+  const link = BOOK_LINKS[matchedBook];
+  return matchedBook === "TIERE"
+    ? `Hallo! 🐾 Schön, dass dir unser Tier-ABC gefällt! Hier ist der direkte Amazon-Link zu „K wie Kinderbuch: Tiere“ (11,99 €): ${link} 📚✨`
+    : `Hallo! 🚒 Schön, dass dir unser Berufe-ABC gefällt! Hier ist der direkte Amazon-Link zu „K wie Kinderbuch: Berufe“ (11,99 €): ${link} 📚✨`;
+}
+
+async function sendIgReply(env, recipientObj, msgText) {
+  if (!env.META_ACCESS_TOKEN || !env.META_IG_USER_ID) {
+    return { ok: false, status: 0, body: "Missing META_ACCESS_TOKEN or META_IG_USER_ID" };
+  }
+  const endpoints = [
+    `https://graph.facebook.com/v21.0/${env.META_IG_USER_ID}/messages`,
+    ...(env.META_PAGE_ID ? [`https://graph.facebook.com/v21.0/${env.META_PAGE_ID}/messages`] : []),
+  ];
+  let lastResult = null;
+  for (const base of endpoints) {
+    const res = await fetch(`${base}?access_token=${encodeURIComponent(env.META_ACCESS_TOKEN)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recipient: recipientObj, message: { text: msgText } }),
+    });
+    const bodyText = await res.text();
+    lastResult = { ok: res.ok, status: res.status, endpoint: base, body: bodyText.slice(0, 400) };
+    if (res.ok) return lastResult;
+  }
+  return lastResult;
+}
+
 async function handleMetaWebhook(request, env) {
   const url = new URL(request.url);
   if (request.method === "GET") {
@@ -547,46 +583,73 @@ async function handleMetaWebhook(request, env) {
     return new Response("Forbidden", { status: 403 });
   }
   const body = await request.json();
-  if (body.object !== "instagram") return new Response("OK");
+  const debugLog = {
+    ts: new Date().toISOString(),
+    object: body.object || "",
+    events: [],
+  };
+
+  if (body.object !== "instagram") {
+    await env.STATE_KV.put("meta_last_debug", JSON.stringify(debugLog), { expirationTtl: 604800 });
+    return new Response("OK");
+  }
+
   for (const entry of body.entry || []) {
+    // 1. Kommentare (entry[].changes[] mit field === "comments")
     for (const ch of entry.changes || []) {
-      if (ch.field !== "comments") continue;
-      const v = ch.value || {};
-      const commentId = v.id;
-      const text = (v.text || "").toUpperCase();
-      if (!commentId || !text) continue;
-      if (v.from?.id && String(v.from.id) === String(env.META_IG_USER_ID)) continue;
-
-      let matchedBook = null;
-      if (/\bTIERE\b/.test(text)) matchedBook = "TIERE";
-      else if (/\bBERUFE\b/.test(text)) matchedBook = "BERUFE";
-      if (!matchedBook) continue;
-
-      const dedupKey = `dm_sent:${commentId}`;
-      if (await env.STATE_KV.get(dedupKey)) continue;
-      await env.STATE_KV.put(dedupKey, "1", { expirationTtl: 2592000 });
-
-      const link = BOOK_LINKS[matchedBook];
-      const msgText =
-        matchedBook === "TIERE"
-          ? `Hallo! 🐾 Schön, dass dir unser Tier-ABC gefällt! Hier ist der direkte Amazon-Link zu „K wie Kinderbuch: Tiere“ (11,99 €): ${link} 📚✨`
-          : `Hallo! 🚒 Schön, dass dir unser Berufe-ABC gefällt! Hier ist der direkte Amazon-Link zu „K wie Kinderbuch: Berufe“ (11,99 €): ${link} 📚✨`;
-
-      if (env.META_ACCESS_TOKEN && env.META_IG_USER_ID) {
-        await fetch(
-          `https://graph.facebook.com/v21.0/${env.META_IG_USER_ID}/messages?access_token=${encodeURIComponent(env.META_ACCESS_TOKEN)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              recipient: { comment_id: commentId },
-              message: { text: msgText },
-            }),
-          }
-        );
+      if (ch.field === "comments") {
+        const v = ch.value || {};
+        const commentId = v.id;
+        const matchedBook = matchBookKeyword(v.text);
+        const isSelf = v.from?.id && String(v.from.id) === String(env.META_IG_USER_ID);
+        if (!commentId || isSelf || !matchedBook) {
+          debugLog.events.push({ type: "comment_skip", commentId, isSelf, matchedBook });
+          continue;
+        }
+        const dedupKey = `dm_sent:c:${commentId}`;
+        if (await env.STATE_KV.get(dedupKey)) continue;
+        await env.STATE_KV.put(dedupKey, "1", { expirationTtl: 2592000 });
+        const apiRes = await sendIgReply(env, { comment_id: commentId }, buildDmText(matchedBook));
+        debugLog.events.push({ type: "comment_dm", commentId, matchedBook, apiRes });
+      } else if (ch.field === "messages") {
+        const v = ch.value || {};
+        const msgId = v.message?.mid;
+        const senderId = v.sender?.id;
+        const isEcho = Boolean(v.message?.is_echo);
+        const matchedBook = matchBookKeyword(v.message?.text);
+        const isSelf = senderId && String(senderId) === String(env.META_IG_USER_ID);
+        if (!senderId || isEcho || isSelf || !matchedBook) {
+          debugLog.events.push({ type: "change_msg_skip", isEcho, isSelf, matchedBook });
+          continue;
+        }
+        const dedupKey = `dm_sent:m:${msgId || `${senderId}:${matchedBook}`}`;
+        if (await env.STATE_KV.get(dedupKey)) continue;
+        await env.STATE_KV.put(dedupKey, "1", { expirationTtl: 3600 });
+        const apiRes = await sendIgReply(env, { id: senderId }, buildDmText(matchedBook));
+        debugLog.events.push({ type: "change_msg_dm", matchedBook, apiRes });
       }
     }
+
+    // 2. Direktnachrichten (entry[].messaging[])
+    for (const m of entry.messaging || []) {
+      const msgId = m.message?.mid;
+      const senderId = m.sender?.id;
+      const isEcho = Boolean(m.message?.is_echo);
+      const matchedBook = matchBookKeyword(m.message?.text);
+      const isSelf = senderId && String(senderId) === String(env.META_IG_USER_ID);
+      if (!senderId || isEcho || isSelf || !matchedBook) {
+        debugLog.events.push({ type: "messaging_skip", isEcho, isSelf, matchedBook });
+        continue;
+      }
+      const dedupKey = `dm_sent:m:${msgId || `${senderId}:${matchedBook}`}`;
+      if (await env.STATE_KV.get(dedupKey)) continue;
+      await env.STATE_KV.put(dedupKey, "1", { expirationTtl: 3600 });
+      const apiRes = await sendIgReply(env, { id: senderId }, buildDmText(matchedBook));
+      debugLog.events.push({ type: "messaging_dm", matchedBook, apiRes });
+    }
   }
+
+  await env.STATE_KV.put("meta_last_debug", JSON.stringify(debugLog), { expirationTtl: 604800 });
   return new Response("OK");
 }
 
