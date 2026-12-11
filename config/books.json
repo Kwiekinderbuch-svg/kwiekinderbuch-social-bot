@@ -1,0 +1,55 @@
+{
+  "author_store_url": "https://www.amazon.de/stores/author/B0HB59SM6R",
+  "instagram_handle": "k_wie_kinderbuch",
+  "pinterest_handle": "kwiekinderbuch",
+  "books": {
+    "tiere": {
+      "band": 1,
+      "title": "K wie Kinderbuch: Tiere – Mein erstes Tier-ABC",
+      "short_name": "Tiere",
+      "status": "live",
+      "asin": "B0GF2NWJ3S",
+      "amazon_url": "https://www.amazon.de/dp/B0GF2NWJ3S",
+      "short_url": "https://amzn.eu/d/08SrSyJ9",
+      "price_eur": "11,99 €",
+      "dm_keyword": "TIERE",
+      "pinterest_board_name": "Tier-ABC für Kinder – Tiere entdecken",
+      "pinterest_board_slug": "tier-abc-für-kinder-tiere-entdecken"
+    },
+    "berufe": {
+      "band": 2,
+      "title": "K wie Kinderbuch: Berufe – Mein erstes Berufe-ABC",
+      "short_name": "Berufe",
+      "status": "live",
+      "asin": "B0GW5CTX6R",
+      "amazon_url": "https://www.amazon.de/dp/B0GW5CTX6R",
+      "short_url": "https://amzn.eu/d/0bg7vFih",
+      "price_eur": "11,99 €",
+      "dm_keyword": "BERUFE",
+      "pinterest_board_name": "Berufe-ABC für Kinder – Berufe spielerisch lernen",
+      "pinterest_board_slug": "berufe-abc-für-kinder-berufe-spielerisch-lernen"
+    },
+    "fahrzeuge": {
+      "band": 3,
+      "title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+      "short_name": "Fahrzeuge",
+      "status": "draft",
+      "asin": "B0HGQF4626",
+      "amazon_url": "https://www.amazon.de/dp/B0HGQF4626",
+      "price_eur": "11,99 €",
+      "dm_keyword": "FAHRZEUGE",
+      "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+      "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+    }
+  },
+  "general_boards": {
+    "main": {
+      "name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+      "slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+    },
+    "pedagogy": {
+      "name": "Sprachförderung & Vorlesen im Alltag",
+      "slug": "sprachförderung-vorlesen-im-alltag"
+    }
+  }
+}
