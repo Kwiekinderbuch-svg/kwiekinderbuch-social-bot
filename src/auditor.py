@@ -1,0 +1,111 @@
+# -*- coding: utf-8 -*-
+"""
+2-Stufen Qualitaets- & Relevanz-Audit:
+1) Rohmaterial-Pruefung (Aufloesung, Helligkeit, Schaerfe + optional Gemini Vision-Check)
+2) Fertig-Post-Audit (Masse, keine Halluzinations-Preise/Draft-Buecher, CTA & Hashtag-Check)
+"""
+import json
+import os
+import re
+from typing import Any, Dict, List, Tuple
+from PIL import Image, ImageFilter, ImageOps, ImageStat
+
+from .content_gen import _call_gemini
+
+
+def audit_input_image(image_path: str, use_vision: bool = True) -> Tuple[bool, str]:
+    if not os.path.exists(image_path):
+        return False, "Bilddatei existiert nicht."
+    try:
+        im = Image.open(image_path)
+        im = ImageOps.exif_transpose(im).convert("RGB")
+    except Exception as e:
+        return False, f"Bild konnte nicht geöffnet werden: {e}"
+
+    w, h = im.size
+    if min(w, h) < 400:
+        return False, f"Auflösung zu gering ({w}x{h} px, min. 400 px erforderlich)."
+
+    gray = im.convert("L")
+    mean_luma = ImageStat.Stat(gray).mean[0]
+    if mean_luma < 28:
+        return False, f"Bild ist viel zu dunkel (Helligkeit {mean_luma:.0f}/255)."
+    if mean_luma > 245:
+        return False, f"Bild ist komplett überbelichtet (Helligkeit {mean_luma:.0f}/255)."
+
+    # Einfacher Schaerfe-Indikator ueber Kanten-Standardabweichung
+    edges = gray.filter(ImageFilter.FIND_EDGES)
+    edge_std = ImageStat.Stat(edges).stddev[0]
+    if edge_std < 8.0:
+        return False, f"Bild wirkt extrem unscharf oder einfarbig (Kantenwert {edge_std:.1f})."
+
+    if use_vision and os.environ.get("GEMINI_API_KEY", "").strip():
+        vprompt = (
+            "Prüfe dieses Bild für Instagram/Pinterest-Werbung der Kinderbuchreihe 'K wie Kinderbuch' "
+            "(ABC-Kinderbücher Tiere/Berufe für Kinder von 3–7 Jahren). "
+            "Antworte als JSON: {\"approved\": true/false, \"reason\": \"kurze deutsche Begründung\", "
+            "\"detected_book\": \"tiere\"|\"berufe\"|\"unknown\"}. "
+            "Setze approved=false nur, wenn das Bild offensichtlich unpassend ist (z. B. internes Meeting, "
+            "Rechnung, privates Chaos ohne Buch-/Kinder-/Autorenbezug, unleserlicher Screenshot)."
+        )
+        raw = _call_gemini(vprompt, image_path=image_path)
+        if raw:
+            try:
+                res = json.loads(raw)
+                if res.get("approved") is False:
+                    return False, f"Vision-Filter: {res.get('reason', 'Nicht geeignet für Kinderbuch-Werbung.')}"
+            except Exception:
+                pass
+
+    return True, f"OK ({w}x{h}, Helligkeit {mean_luma:.0f}, Schärfe {edge_std:.1f})"
+
+
+def audit_generated_post(
+    post_copy: Dict[str, Any],
+    book: Dict[str, Any],
+    ig_files: List[str],
+    pin_file: Optional[str] = None,
+) -> Tuple[bool, List[str]]:
+    issues: List[str] = []
+    caption = (post_copy.get("ig_caption") or "").strip()
+    pin_desc = (post_copy.get("pin_description") or "").strip()
+    combined = f"{caption}\n{post_copy.get('pin_title', '')}\n{pin_desc}".lower()
+
+    # 1. Keine unveroeffentlichten Buecher als kaufbar nennen
+    if "fahrzeuge" in combined and book.get("short_name", "").lower() != "fahrzeuge":
+        issues.append("Unveröffentlichter Titel 'Fahrzeuge' wird im Text erwähnt.")
+
+    # 2. Keine alten falschen Preise
+    if any(bad in combined for bad in ["12,99", "12.99", "13 €", "13€", "13,00"]):
+        issues.append("Veralteter Preis (12,99 € / 13 €) gefunden – aktueller Amazon-Preis ist 11,99 €.")
+
+    # 3. Hashtags pruefen (genau 5 empfohlen, mind. 3)
+    tags = re.findall(r"#\w+", caption)
+    if len(tags) < 3 or len(tags) > 7:
+        issues.append(f"Unerwartete Hashtag-Anzahl ({len(tags)} gefunden, Ziel: 5).")
+
+    # 4. DM-Keyword im CTA pruefen
+    kw = (book.get("dm_keyword") or "").lower()
+    if kw and "tiere" in kw and "tiere" not in caption.lower():
+        issues.append("Instagram-Caption enthält kein TIERE-Keyword im CTA.")
+    if kw and "berufe" in kw and "berufe" not in caption.lower():
+        issues.append("Instagram-Caption enthält kein BERUFE-Keyword im CTA.")
+
+    # 5. Gerenderte Dateien pruefen
+    for fp in ig_files:
+        if not os.path.exists(fp) or os.path.getsize(fp) < 10_000:
+            issues.append(f"Instagram-Datei fehlt oder zu klein: {fp}")
+        elif fp.lower().endswith((".jpg", ".jpeg", ".png")):
+            with Image.open(fp) as im:
+                if im.size != (1080, 1350):
+                    issues.append(f"Falsches Instagram-Format {im.size} bei {fp} (erwartet 1080x1350).")
+
+    if pin_file:
+        if not os.path.exists(pin_file) or os.path.getsize(pin_file) < 10_000:
+            issues.append(f"Pinterest-Datei fehlt oder zu klein: {pin_file}")
+        elif pin_file.lower().endswith((".jpg", ".jpeg", ".png")):
+            with Image.open(pin_file) as im:
+                if im.size != (1000, 1500):
+                    issues.append(f"Falsches Pinterest-Format {im.size} bei {pin_file} (erwartet 1000x1500).")
+
+    return (len(issues) == 0), issues

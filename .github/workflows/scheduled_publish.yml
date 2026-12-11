@@ -1,0 +1,48 @@
+name: Evening Scheduled Publish (19:00 CET)
+
+on:
+  schedule:
+    - cron: "0 18 * * 1,3,5,0"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish_next:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Publish next scheduled draft
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
+          PINTEREST_ACCESS_TOKEN: ${{ secrets.PINTEREST_ACCESS_TOKEN }}
+        run: |
+          python - << 'EOF'
+          import glob, json, subprocess
+          files = sorted(glob.glob("drafts/*.json"))
+          for fp in files:
+              with open(fp, "r", encoding="utf-8") as f:
+                  d = json.load(f)
+              if d.get("status") == "scheduled":
+                  subprocess.run(["python", "-m", "src.pipeline", "publish", "--draft-id", d["draft_id"], "--platforms", "both"], check=True)
+                  break
+          EOF
+
+      - name: Commit published status
+        run: |
+          git config user.name "K wie Kinderbuch Bot"
+          git config user.email "kwiekinderbuch@gmx.de"
+          git add drafts
+          git diff --cached --quiet || git commit -m "chore(cron): publish scheduled draft"
+          git push

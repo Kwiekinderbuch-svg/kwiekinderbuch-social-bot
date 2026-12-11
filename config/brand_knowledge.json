@@ -1,0 +1,339 @@
+{
+  "brand": {
+    "name": "K wie Kinderbuch",
+    "tagline": "Kinderbücher mit Herz",
+    "authors": "Kevin und Jan",
+    "authors_full": "Kevin Müllerschön & Jan Frenz",
+    "instagram": "@k_wie_kinderbuch",
+    "pinterest": "@kwiekinderbuch",
+    "email": "kwiekinderbuch@gmx.de",
+    "target_age": "ca. 3–7 Jahre (Kindergarten & Vorschule)",
+    "origin_story": "Kevin und Jan (beide Anfang 30, gelernte Kfz-Mechatroniker und Ingenieure in der Automobilindustrie) sind seit ihrer Ausbildung unzertrennliche Freunde. Mit ihren Hündinnen Lucie und Skadi sammeln sie auf Spaziergängen Geschichten. Als Jan Papa wurde, entstand im gemeinsamen Kroatien-Urlaub die Idee für eine eigene ABC-Kinderbuchreihe."
+  },
+  "pedagogy": {
+    "core_pillars": [
+      "Große farbige Buchstaben – gut erkennbar für kleine Kinderaugen",
+      "Farbenfrohe, klare Illustrationen – Wort und Bild gehören immer zusammen",
+      "Gleichbleibende 3-Satz-Struktur – gibt Kindern Sicherheit beim Lesen und Vorlesen",
+      "Mitmach-Frage bzw. Zählaufgabe auf der Seite – Lesen, Denken und Sprechen verbinden",
+      "Wiederkehrender Aufbau als Reihe – verschiedene Themen von A bis Z entdecken"
+    ],
+    "three_sentence_rule_tiere": [
+      "Satz 1: Artikel (der/die/das) + Tier im Singular + einfache Beschreibung",
+      "Satz 2: Pronomen (er/sie/es oder sein/ihr) + weitere Eigenschaft",
+      "Satz 3: Tier im Plural + Besonderheit"
+    ],
+    "three_sentence_rule_berufe": [
+      "Satz 1: Beruf im Plural + typische Tätigkeit",
+      "Satz 2: Pronomen (Sie) + weitere Beschreibung",
+      "Satz 3: Arbeitsort, an dem der Beruf ausgeübt wird"
+    ],
+    "goal": "Kindern Sicherheit beim Entdecken geben und spielerisch erste Sprach- und Grammatikgrundlagen (Artikel, Pronomen, Singular/Plural) wecken – ohne dass es sich nach Schule anfühlt."
+  },
+  "visual_style": {
+    "palette": {
+      "flyer_mint": "#5DA89F",
+      "flyer_mint_light": "#E9F4F2",
+      "cream_bg": "#FAF3E3",
+      "soft_yellow": "#FBE99D",
+      "card_white": "#FFFFFF",
+      "text_dark": "#1F3A37",
+      "text_muted": "#55706D"
+    },
+    "layout_notes": [
+      "Warme Creme- (#FAF3E3) und Flyer-Mint-Töne (#5DA89F) mit Sanftgelb-Akzenten (#FBE99D)",
+      "Abgerundete weiße Karten für echte Fotos oder Buchseiten",
+      "Große, gut lesbare Überschrift + Logo von K wie Kinderbuch",
+      "Instagram Feed/Karussell in 4:5 (1080x1350 px), Pinterest Pin in 2:3 (1000x1500 px)"
+    ]
+  },
+  "voice_and_caption_rules": {
+    "greeting_options": [
+      "Hi ihr Lieben,",
+      "Hallo ihr Lieben,",
+      "Hi ihr Lieben 💛📚"
+    ],
+    "pronouns": "Wir-Perspektive (wir/uns, signiert mit 'Eure Kevin und Jan'), Leser mit 'ihr'/'euer' ansprechen",
+    "tone": "Herzlich, nahbar, authentisch, bodenständig, eltern- und kita-freundlich – niemals reißerisch",
+    "strict_rules": [
+      "KEINE neuen Buchfakten, Preise oder Fantasie-Eigenschaften erfinden",
+      "Preise immer exakt nennen (11,99 € Taschenbuch auf Amazon)",
+      "Nur Live-Bücher bewerben (Band 1: Tiere, Band 2: Berufe)",
+      "Genau 5 passende deutsche Hashtags am Ende"
+    ],
+    "hashtag_sets": {
+      "general_books": [
+        "#kinderbuch",
+        "#abclernen",
+        "#vorlesen",
+        "#lesenmitkindern",
+        "#vorschule"
+      ],
+      "pedagogy_grammar": [
+        "#kinderbuch",
+        "#struktur",
+        "#sprachförderung",
+        "#grammatik",
+        "#lernenmitspaß"
+      ],
+      "tiere": [
+        "#kinderbuch",
+        "#tiereentdecken",
+        "#abclernen",
+        "#vorlesen",
+        "#frühförderung"
+      ],
+      "berufe": [
+        "#kinderbuch",
+        "#berufe",
+        "#lernenmitspaß",
+        "#vorlesen",
+        "#elternundkinder"
+      ],
+      "founders_story": [
+        "#kinderbuch",
+        "#kinderbuchautoren",
+        "#vorlesen",
+        "#papaalltag",
+        "#herzensprojekt"
+      ],
+      "pinterest_seo": [
+        "ABC Kinderbuch ab 3 Jahren",
+        "Kinderbuch Sprachförderung",
+        "Buchstaben lernen Vorschule",
+        "Vorlesebuch Kinder"
+      ]
+    },
+    "proven_hooks": [
+      "Kinder lieben Wiederholung – auch in ihren Büchern.",
+      "Warum ist eine gleichbleibende Struktur beim Lesen mit Kindern so wertvoll?",
+      "Was macht unsere ABC-Bücher eigentlich besonders?",
+      "Wer steht eigentlich hinter K wie Kinderbuch?",
+      "Heute möchten wir euch einen kleinen Einblick in unser ABC-Buch geben.",
+      "Schaffst du diese ABC-Challenge mit deinem Kind?"
+    ],
+    "cta_templates": {
+      "tiere": "👉 Kommentiere TIERE und wir schicken dir direkt den Amazon-Link per Nachricht (oder schau in unsere Bio 🔗).",
+      "berufe": "👉 Kommentiere BERUFE und wir schicken dir direkt den Amazon-Link per Nachricht (oder schau in unsere Bio 🔗).",
+      "both": "👉 Kommentiere TIERE oder BERUFE für den direkten Amazon-Link per Nachricht – alle Bände findest du auch über den Link in unserer Bio 🔗."
+    },
+    "example_captions": [
+      "Hi ihr Lieben 💛📚 heute möchten wir euch einen kleinen Einblick in unser ABC-Buch über Berufe geben. Dabei ist die Struktur der Sätze immer gleich aufgebaut und gibt Kindern Sicherheit beim Lesen und Entdecken. Zusätzlich gibt es auf jeder Seite eine Mitmach-Frage zum gemeinsamen Überlegen und Zählen. Was ist euer Lieblingsberuf oder der eurer Kinder? 💬",
+      "Nicht jedes Kinderbuch muss möglichst viele unterschiedliche Dinge gleichzeitig machen. Manchmal ist gerade die Wiederholung das, was Kindern hilft, Sprache zu entdecken. Unsere ABC-Bücher folgen deshalb einer bewusst gleichbleibenden Struktur – mit großen Buchstaben, bunten Bildern und ersten spielerischen Grammatik-Impulsen."
+    ]
+  },
+  "books_content": {
+    "tiere": {
+      "A": [
+        "Affe",
+        "Der Affe ist ein schlaues Tier. Er klettert geschickt von Baum zu Baum. Affen brüllen und kreischen viel."
+      ],
+      "B": [
+        "Bär",
+        "Der Bär ist ein großes Tier. Er hat ein dickes Fell. Bären sind stark und mutig."
+      ],
+      "C": [
+        "Chamäleon",
+        "Das Chamäleon kann seine Farbe ändern. Es kann dadurch die Körpertemperatur regeln. Chamäleons zeigen dadurch auch ihre Gefühle. Aufgabe: Wie viele Farben siehst du auf dem Chamäleon?"
+      ],
+      "D": [
+        "Delfin",
+        "Der Delfin ist ein kluges Meerestier. Er springt gerne aus dem Wasser. Delfine sind sehr freundlich und verspielt."
+      ],
+      "E": [
+        "Elefant",
+        "Der Elefant ist ein großes Tier. Er hat einen langen Rüssel und große Ohren. Elefanten haben ein sehr gutes Gedächtnis."
+      ],
+      "F": [
+        "Fuchs",
+        "Der Fuchs ist ein schlauer Waldbewohner. Er hat ein rotes Fell und einen langen Schwanz. Füchse leben in einem Fuchsbau. Aufgabe: Welche Tageszeit siehst du im Bild?"
+      ],
+      "G": [
+        "Giraffe",
+        "Die Giraffe hat einen sehr langen Hals. Sie kann dadurch hoch oben vom Baum essen. Giraffen haben ein gelbes Fell mit braunen Flecken."
+      ],
+      "H": [
+        "Hund",
+        "Der Hund ist ein treues Haustier. Er hat ein weiches Fell und einen Schwanz. Hunde lieben es, mit uns zu spielen."
+      ],
+      "I": [
+        "Igel",
+        "Der Igel ist ein stachliges Tier. Er rollt sich bei Gefahr zu einer Kugel. Igel besuchen uns gerne mal im Garten. Aufgabe: Wie viele Punkte hat der Pilz?"
+      ],
+      "J": [
+        "Jaguar",
+        "Ein Jaguar ist eine gefährliche Raubkatze. Er hat viele schöne, schwarze Flecken. Jaguare lieben es, in den Bäumen zu klettern."
+      ],
+      "K": [
+        "Katze",
+        "Die Katze fängt gerne Mäuse. Sie spielt gerne und schnurrt lieb. Katzen sind auch tolle Haustiere."
+      ],
+      "L": [
+        "Löwe",
+        "Der Löwe ist der König der Tiere. Er lebt im Rudel und beschützt die Familie. Männliche Löwen erkennst du an ihrer Mähne. Aufgabe: Wie viele Löwen siehst du im Bild?"
+      ],
+      "M": [
+        "Maus",
+        "Die Maus ist klein und flink. Sie hat oft graues Fell und große Ohren. Mäuse haben eine sehr gute Nase."
+      ],
+      "N": [
+        "Nilpferd",
+        "Das Nilpferd ist am liebsten im Wasser. Es hat einen dicken Bauch und kurze Beine. Nilpferde ernähren sich hauptsächlich von Gras."
+      ],
+      "O": [
+        "Otter",
+        "Der Otter hat ein sehr dichtes Fell. Er ruht sich gerne im Wasser aus. Otter halten oft Händchen beim Ausruhen. Aufgabe: Wie viele Fische sind im Bild zu sehen?"
+      ],
+      "P": [
+        "Pinguin",
+        "Der Pinguin lebt im Schnee und Eis. Er watschelt an Land und schwimmt im Meer. Pinguine jagen blitzschnell ihre Beute."
+      ],
+      "Q": [
+        "Qualle",
+        "Die Qualle ist ein Meereslebewesen. Sie hat einen glibberigen, durchsichtigen Körper. Quallen treiben elegant durch das Wasser."
+      ],
+      "R": [
+        "Reh",
+        "Das Reh ist ein kleines Wildtier. Es hat braunes Fell und weiße Flecken. Rehe sind sehr scheu und flink. Aufgabe: Wie viele Flecken hat das Reh?"
+      ],
+      "S": [
+        "Schildkröte",
+        "Die Schildkröte ist ein langsames Tier. Sie hat einen harten Panzer auf ihrem Rücken. Schildkröten werden sehr alt."
+      ],
+      "T": [
+        "Tiger",
+        "Der Tiger ist ein wildes Raubtier. Er ist orange mit schwarzen Streifen. Tiger sind sehr stark und schnell."
+      ],
+      "U": [
+        "Uhu",
+        "Der Uhu ist eine nachtaktive Eule. Er hat ein braunes und geflecktes Federkleid. Uhus fliegen leise durch die Nacht. Aufgabe: Wie viele Sterne siehst du im Bild?"
+      ],
+      "V": [
+        "Vogel",
+        "Der Vogel fliegt hoch am Himmel. Er hat bunte und schöne Federn. Vögel zwitschern fröhliche Lieder."
+      ],
+      "W": [
+        "Wolf",
+        "Der Wolf ist ein Bewohner des Waldes. Er lebt zusammen mit der Familie im Rudel. Wölfe kommunizieren durch ihr Heulen „Ahuuu“."
+      ],
+      "X": [
+        "Xenopus",
+        "Der Xenopus ist ein kleiner Frosch. Er hat riesige Paddel-Füße und eine glatte Haut. Xenopoden schwimmen meistens unter Wasser. Aufgabe: Wie viele Beine hat der Frosch?"
+      ],
+      "Y": [
+        "Yak",
+        "Das Yak gehört zu den Huftieren. Es hat einen dichten, langen Pelz und Hörner. Yaks leben hoch oben in den Bergen."
+      ],
+      "Z": [
+        "Zebra",
+        "Das Zebra hat schwarze und weiße Streifen. Es ist den Pferden sehr ähnlich. Zebras leben vor allem in Afrika."
+      ]
+    },
+    "berufe": {
+      "A": [
+        "Apotheker",
+        "Apotheker helfen Menschen mit Medikamenten. Sie beraten fürsorglich zur richtigen Einnahme. In der Apotheke werden besondere Salben und Cremes hergestellt. Aufgabe: Warst du schon einmal in einer Apotheke?"
+      ],
+      "B": [
+        "Bäcker",
+        "Bäcker backen frische Brote und Brötchen. Sie kneten den Teig mit ihren Händen. In der Bäckerei gibt es viele leckere Backwaren. Aufgabe: Welche Backwaren siehst du im Bild und was schmeckt Dir am besten?"
+      ],
+      "C": [
+        "Chemiker",
+        "Chemiker führen spannende Experimente durch. Sie arbeiten mit vielen bunten Flüssigkeiten. Im Labor stehen unterschiedlich große Gefäße. Aufgabe: Welche Farben haben die Flüssigkeiten?"
+      ],
+      "D": [
+        "Dachdecker",
+        "Dachdecker bedecken Dächer mit Ziegeln. Sie reparieren Löcher im Dach. In das Dach bauen sie auch Fenster ein. Aufgabe: Wie viele Dachfenster siehst du?"
+      ],
+      "E": [
+        "Erzieher",
+        "Erzieher singen, basteln und spielen mit Kindern. Sie lesen spannende Geschichten vor. Im Kindergarten helfen sie den Kindern beim Anziehen und Entdecken der Welt. Aufgabe: Wie heißt dein Lieblings-Erzieher im Kindergarten?"
+      ],
+      "F": [
+        "Feuerwehrleute",
+        "Feuerwehrleute löschen große und kleine Brände. Sie helfen bei Unfällen und Überschwemmungen. In der Feuerwache bereiten sie sich für den nächsten Einsatz vor. Aufgabe: Wie lautet die Notrufnummer der Feuerwehr?"
+      ],
+      "G": [
+        "Gärtner",
+        "Gärtner pflanzen schöne Blumen und Bäume. Sie pflegen liebevoll Gärten und Parks. In Grünanlagen bewässern und schneiden sie die Pflanzen. Aufgabe: Welche Vögel fliegen im Park auf dem Bild?"
+      ],
+      "H": [
+        "Hebamme",
+        "Hebammen helfen Eltern in der Schwangerschaft. Sie sorgen für gesunde und sichere Geburten. Zuhause geben sie Mamas und Papas gute Tipps. Aufgabe: Hatten deine Mama und dein Papa auch eine Hebamme?"
+      ],
+      "I": [
+        "Imker",
+        "Imker kümmern sich um die Bienen. Sie tragen einen Schutzanzug gegen Bienenstiche. Aus Bienenstöcken sammeln sie den Honig. Aufgabe: Wie viele Bienen siehst du im Bild?"
+      ],
+      "J": [
+        "Juwelier",
+        "Juweliere handeln mit schönem Schmuck. Sie wissen viel über Gold, Silber und Edelsteine. Im Juweliergeschäft passen sie die Größe von Ringen an. Aufgabe: Was für Schmuck siehst du im Bild?"
+      ],
+      "K": [
+        "Koch",
+        "Köche bereiten leckere Speisen zu. Sie verwenden viele frische Zutaten. Im Restaurant warten die hungrigen Gäste schon gespannt auf das Essen. Aufgabe: Was isst du am liebsten?"
+      ],
+      "L": [
+        "Lehrer",
+        "Lehrer bringen den Schülern neues Wissen bei. Sie beantworten die Fragen der Schüler. In der Schule schreiben sie an die Tafel. Aufgabe: Welches Zeichen steht an der Tafel?"
+      ],
+      "M": [
+        "Mechaniker",
+        "Mechaniker reparieren Autos oder Maschinen. Sie benutzen viele unterschiedliche Werkzeuge. In der Werkstatt werden die Aufträge verteilt. Aufgabe: Welche Werkzeuge habt ihr Zuhause?"
+      ],
+      "N": [
+        "Notarzt",
+        "Notärzte helfen bei schweren Verletzungen. Sie haben dafür eine besondere Ausbildung. Das Notarzteinsatzfahrzeug bringt sie schnell zum Unfallort. Aufgabe: Wie lautet die Notrufnummer des Notarztes?"
+      ],
+      "O": [
+        "Optiker",
+        "Optiker messen die Sehstärke der Augen. Sie empfehlen passende Brillen. Im Optikerladen reparieren sie kaputte Brillen. Aufgabe: Erkennst du die Buchstaben auf dem Poster im Optikerladen?"
+      ],
+      "P": [
+        "Polizist",
+        "Polizisten sorgen für Recht und Ordnung. Sie tragen eine Uniform und eine Dienstwaffe. Im Polizeirevier halten sie Verbrecher fest. Aufgabe: Wie lautet die Notrufnummer der Polizei?"
+      ],
+      "Q": [
+        "Quallenforscher",
+        "Quallenforscher sind Meeresbiologen. Sie untersuchen das Leben der Quallen. Im Meer sammeln sie wichtige Informationen über diese Tiere. Aufgabe: Wie viele Quallen schwimmen neben dem Forscher?"
+      ],
+      "R": [
+        "Richter",
+        "Richter kennen die Gesetze sehr gut. Sie entscheiden über Recht und Unrecht. Im Gerichtssaal beenden sie die Verhandlung mit einem lauten Hammerschlag. Aufgabe: Was hält der Richter in der Hand?"
+      ],
+      "S": [
+        "Sozialarbeiter",
+        "Sozialarbeiter unterstützen Menschen im Alltag. Sie beraten Menschen in schwierigen Situationen. In Schulen und Heimen sprechen sie mit Kindern über ihre Gefühle. Aufgabe: Welche Emotionen haben die Menschen im Bild?"
+      ],
+      "T": [
+        "Tischler",
+        "Tischler sägen und schleifen das Holz. Sie bauen Möbel wie Tische und Stühle. In der Tischlerei duftet es nach frisch bearbeitetem Holz. Aufgabe: Welche Möbel siehst du im Bild?"
+      ],
+      "U": [
+        "Uhrmacher",
+        "Uhrmacher reparieren und bauen Uhren. Sie sorgen dafür, dass die Uhr richtig tickt. In der Werkstatt drehen sie an kleinen Schrauben und Zahnrädern. Aufgabe: Welche Uhrzeiten zeigen die Uhren an?"
+      ],
+      "V": [
+        "Verkäufer",
+        "Verkäufer helfen beim Finden von Produkten. Sie sortieren die Waren ordentlich in die Regale. An der Kasse rechnen sie den Preis für den Einkauf zusammen. Aufgabe: Was hält das Mädchen in der Hand?"
+      ],
+      "W": [
+        "Winzer",
+        "Winzer pflanzen Trauben auf einem Weinberg. Sie ernten die reifen Trauben im Herbst. In der Kelterei machen sie aus den süßen Trauben leckeren Saft. Aufgabe: Welche Farbe hat der Saft?"
+      ],
+      "X": [
+        "Xylophonist",
+        "Xylophonisten erzeugen fröhliche Töne. Sie klopfen mit Stäben auf das Xylophon. Im Konzertsaal spielen sie in einem Orchester. Aufgabe: Siehst du den Dirigenten?"
+      ],
+      "Y": [
+        "Yogalehrer",
+        "Yogalehrer helfen Menschen, sich zu entspannen. Sie zeigen, wie man ruhig und tief atmet. Im Yoga-Studio machen sie unterschiedliche Übungen vor. Aufgabe: Wie viele Yogamatten siehst du?"
+      ],
+      "Z": [
+        "Zahnarzt",
+        "Zahnärzte kümmern sich um unsere Zähne. Sie untersuchen jeden Zahn mit einem Spiegel. In der Zahnarztpraxis füllen sie kleine Löcher, damit man wieder richtig kauen kann. Aufgabe: Wie viele Zähne hast du?"
+      ]
+    }
+  }
+}

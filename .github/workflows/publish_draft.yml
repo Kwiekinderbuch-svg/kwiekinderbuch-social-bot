@@ -1,0 +1,54 @@
+name: Publish Approved Draft
+
+on:
+  repository_dispatch:
+    types: [publish_draft, schedule_draft]
+
+permissions:
+  contents: write
+
+jobs:
+  handle_draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Mark draft as scheduled
+        if: github.event.action == 'schedule_draft'
+        run: |
+          python - << 'EOF'
+          import json, os
+          p = os.path.join("drafts", "${{ github.event.client_payload.draft_id }}.json")
+          with open(p, "r", encoding="utf-8") as f:
+              d = json.load(f)
+          d["status"] = "scheduled"
+          with open(p, "w", encoding="utf-8") as f:
+              json.dump(d, f, ensure_ascii=False, indent=2)
+          EOF
+
+      - name: Publish now
+        if: github.event.action == 'publish_draft'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
+          PINTEREST_ACCESS_TOKEN: ${{ secrets.PINTEREST_ACCESS_TOKEN }}
+        run: |
+          python -m src.pipeline publish \
+            --draft-id "${{ github.event.client_payload.draft_id }}" \
+            --platforms "${{ github.event.client_payload.platforms }}"
+
+      - name: Update draft state in repo
+        run: |
+          git config user.name "K wie Kinderbuch Bot"
+          git config user.email "kwiekinderbuch@gmx.de"
+          git add drafts
+          git diff --cached --quiet || git commit -m "chore(status): ${{ github.event.client_payload.draft_id }}"
+          git push

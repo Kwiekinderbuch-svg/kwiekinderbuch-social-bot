@@ -1,0 +1,45 @@
+name: Render Draft & Send Telegram Preview
+
+on:
+  repository_dispatch:
+    types: [render_draft]
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install system & Python dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install -r requirements.txt
+
+      - name: Render IG + Pinterest Draft & Send Telegram Preview
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python -m src.pipeline render \
+            --draft-id "${{ github.event.client_payload.draft_id }}" \
+            --chat-id "${{ github.event.client_payload.chat_id }}" \
+            --file-id "${{ github.event.client_payload.file_id }}" \
+            --format "${{ github.event.client_payload.format }}" \
+            --book-key "${{ github.event.client_payload.book_key }}" \
+            --focus "${{ github.event.client_payload.focus }}" \
+            --user-note "${{ github.event.client_payload.user_note }}"
+
+      - name: Commit rendered media for GitHub Pages
+        run: |
+          git config user.name "K wie Kinderbuch Bot"
+          git config user.email "kwiekinderbuch@gmx.de"
+          git add docs/media drafts
+          git diff --cached --quiet || git commit -m "chore(draft): ${{ github.event.client_payload.draft_id }}"
+          git push

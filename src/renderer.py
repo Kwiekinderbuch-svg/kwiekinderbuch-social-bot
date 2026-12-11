@@ -1,0 +1,468 @@
+# -*- coding: utf-8 -*-
+"""
+Flyer-Design-Engine fuer Instagram (4:5 = 1080x1350) und Pinterest (2:3 = 1000x1500).
+Orientiert an KwieKinderbuch Flyer_Neu.pdf & @k_wie_kinderbuch.
+"""
+import os
+from typing import Dict, List, Optional, Tuple
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+
+try:
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+except ImportError:
+    pass
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ASSETS_DIR = os.path.join(REPO_ROOT, "assets")
+FONTS_DIR = os.path.join(ASSETS_DIR, "fonts")
+
+# Farbpalette exakt aus Flyer & Instagram
+MINT = (93, 168, 159)       # #5DA89F
+MINT_DARK = (60, 125, 118)  # #3C7D76
+MINT_LIGHT = (232, 244, 242)
+CREAM = (250, 243, 227)     # #FAF3E3
+YELLOW = (251, 233, 157)    # #FBE99D
+WHITE = (255, 255, 255)
+TEXT_DARK = (31, 58, 55)    # #1F3A37
+TEXT_MUTED = (85, 112, 109)
+
+LETTER_RGB = {
+    "A": (254, 0, 0), "B": (0, 117, 254), "C": (212, 175, 0), "D": (55, 117, 28),
+    "E": (235, 170, 0), "F": (153, 0, 254), "G": (0, 190, 0), "H": (254, 118, 0),
+    "J": (0, 193, 180), "K": (130, 130, 130), "L": (70, 150, 230), "M": (254, 153, 0),
+    "N": (151, 0, 0), "O": (16, 85, 203), "Q": (165, 120, 185), "R": (0, 0, 254),
+    "S": (0, 185, 170), "T": (220, 0, 220), "U": (150, 120, 240), "W": (110, 170, 90),
+    "Z": (74, 134, 232),
+}
+
+
+def _load_font(family: str, size: int, weight: str = "Bold") -> ImageFont.FreeTypeFont:
+    fname = "Fredoka-Bold.ttf" if family == "display" else "Nunito-Bold.ttf"
+    fpath = os.path.join(FONTS_DIR, fname)
+    if os.path.exists(fpath):
+        f = ImageFont.truetype(fpath, size)
+        try:
+            f.set_variation_by_name(weight)
+        except Exception:
+            pass
+        return f
+    for fallback in ["arialbd.ttf", "arial.ttf", "DejaVuSans-Bold.ttf", "DejaVuSans.ttf"]:
+        try:
+            return ImageFont.truetype(fallback, size)
+        except Exception:
+            continue
+    return ImageFont.load_default()
+
+
+def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, max_w: int) -> List[str]:
+    words = (text or "").split()
+    lines: List[str] = []
+    cur = ""
+    for w in words:
+        cand = f"{cur} {w}".strip()
+        bbox = draw.textbbox((0, 0), cand, font=font)
+        if bbox[2] - bbox[0] <= max_w:
+            cur = cand
+        else:
+            if cur:
+                lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def _draw_rounded_card(
+    canvas: Image.Image,
+    box: Tuple[int, int, int, int],
+    radius: int = 34,
+    fill: Tuple[int, int, int] = WHITE,
+    outline: Optional[Tuple[int, int, int]] = None,
+    outline_w: int = 0,
+    shadow: bool = True,
+) -> None:
+    x1, y1, x2, y2 = box
+    if shadow:
+        sh = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+        sd = ImageDraw.Draw(sh)
+        sd.rounded_rectangle((x1 + 4, y1 + 10, x2 + 4, y2 + 12), radius=radius, fill=(31, 58, 55, 36))
+        sh = sh.filter(ImageFilter.GaussianBlur(10))
+        canvas.alpha_composite(sh)
+    d = ImageDraw.Draw(canvas)
+    d.rounded_rectangle(box, radius=radius, fill=fill + (255,), outline=(outline + (255,)) if outline else None, width=outline_w)
+
+
+def _paste_photo_rounded(
+    canvas: Image.Image,
+    img_path: str,
+    box: Tuple[int, int, int, int],
+    radius: int = 28,
+) -> None:
+    x1, y1, x2, y2 = box
+    tw, th = x2 - x1, y2 - y1
+    im = Image.open(img_path)
+    im = ImageOps.exif_transpose(im).convert("RGBA")
+    fitted = ImageOps.fit(im, (tw, th), method=Image.Resampling.LANCZOS, centering=(0.5, 0.5))
+    mask = Image.new("L", (tw, th), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, tw, th), radius=radius, fill=255)
+    canvas.paste(fitted, (x1, y1), mask)
+
+
+def _paste_logo(canvas: Image.Image, center_x: int, top_y: int, max_h: int = 92) -> int:
+    logo_p = os.path.join(ASSETS_DIR, "logo_transparent.png")
+    if not os.path.exists(logo_p):
+        return top_y
+    logo = Image.open(logo_p).convert("RGBA")
+    bbox = logo.getbbox()
+    if bbox:
+        logo = logo.crop(bbox)
+    ratio = max_h / logo.height
+    lw, lh = int(logo.width * ratio), int(logo.height * ratio)
+    logo = logo.resize((lw, lh), Image.Resampling.LANCZOS)
+    canvas.alpha_composite(logo, (center_x - lw // 2, top_y))
+    return top_y + lh
+
+
+def _draw_pill(
+    canvas: Image.Image,
+    center_x: int,
+    top_y: int,
+    text: str,
+    fill: Tuple[int, int, int] = YELLOW,
+    text_color: Tuple[int, int, int] = TEXT_DARK,
+    font_size: int = 26,
+    pad_x: int = 28,
+    pad_y: int = 12,
+) -> int:
+    d = ImageDraw.Draw(canvas)
+    font = _load_font("body", font_size, "ExtraBold")
+    tb = d.textbbox((0, 0), text, font=font)
+    tw, th = tb[2] - tb[0], tb[3] - tb[1]
+    pw, ph = tw + pad_x * 2, th + pad_y * 2
+    x1, y1 = center_x - pw // 2, top_y
+    d.rounded_rectangle((x1, y1, x1 + pw, y1 + ph), radius=ph // 2, fill=fill + (255,))
+    d.text((x1 + pad_x, y1 + pad_y - tb[1]), text, font=font, fill=text_color + (255,))
+    return y1 + ph
+
+
+def _draw_flyer_bg(W: int, H: int, mint_top: bool = True) -> Image.Image:
+    canvas = Image.new("RGBA", (W, H), CREAM + (255,))
+    d = ImageDraw.Draw(canvas)
+    if mint_top:
+        # Weicher Bogen wie im K-wie-Kinderbuch-Flyer
+        arc_h = int(H * 0.34)
+        d.rectangle((0, 0, W, arc_h), fill=MINT + (255,))
+        d.ellipse((-int(W * 0.15), arc_h - 90, int(W * 1.15), arc_h + 110), fill=CREAM + (255,))
+    else:
+        # Mint-Unterteil / Sanfter Rahmen
+        d.ellipse((-120, -140, 260, 240), fill=YELLOW + (180,))
+        d.ellipse((W - 220, H - 220, W + 120, H + 120), fill=MINT_LIGHT + (255,))
+    return canvas
+
+
+def _draw_footer_brand(canvas: Image.Image, W: int, H: int, page_label: str = "") -> None:
+    d = ImageDraw.Draw(canvas)
+    f_handle = _load_font("body", 24, "Bold")
+    d.text((64, H - 68), "@k_wie_kinderbuch", font=f_handle, fill=MINT_DARK + (255,))
+    if page_label:
+        tb = d.textbbox((0, 0), page_label, font=f_handle)
+        d.text((W - 64 - (tb[2] - tb[0]), H - 68), page_label, font=f_handle, fill=TEXT_MUTED + (255,))
+
+
+def render_ig_single(
+    photo_path: str,
+    out_path: str,
+    badge: str,
+    headline: str,
+    subline: str,
+    cta_pill: str,
+) -> str:
+    W, H = 1080, 1350
+    canvas = _draw_flyer_bg(W, H, mint_top=True)
+    d = ImageDraw.Draw(canvas)
+
+    y = _draw_pill(canvas, W // 2, 48, badge, fill=YELLOW, text_color=TEXT_DARK, font_size=26)
+    y += 22
+
+    f_head = _load_font("display", 54, "Bold")
+    lines = _wrap_text(d, headline, f_head, W - 120)[:2]
+    for ln in lines:
+        tb = d.textbbox((0, 0), ln, font=f_head)
+        d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_head, fill=WHITE + (255,))
+        y += (tb[3] - tb[1]) + 14
+
+    card_top = max(y + 24, 290)
+    card_bot = H - 220
+    _draw_rounded_card(canvas, (58, card_top, W - 58, card_bot), radius=38, fill=WHITE)
+    _paste_photo_rounded(canvas, photo_path, (78, card_top + 20, W - 78, card_bot - 20), radius=28)
+
+    # Subline + CTA below card
+    f_sub = _load_font("body", 28, "SemiBold")
+    sub_lines = _wrap_text(d, subline, f_sub, W - 140)[:2]
+    sy = card_bot + 26
+    for ln in sub_lines:
+        tb = d.textbbox((0, 0), ln, font=f_sub)
+        d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_sub, fill=TEXT_DARK + (255,))
+        sy += (tb[3] - tb[1]) + 8
+
+    _draw_pill(canvas, W // 2, sy + 14, cta_pill, fill=MINT, text_color=WHITE, font_size=25)
+    _draw_footer_brand(canvas, W, H, "")
+
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
+    return out_path
+
+
+def render_ig_carousel(
+    photo_path: str,
+    out_dir: str,
+    prefix: str,
+    book: Dict,
+    badge: str,
+    headline: str,
+    subline: str,
+    pillars: List[str],
+    abc_sample: Dict[str, str],
+    focus: str = "grammar",
+) -> List[str]:
+    """
+    Erzeugt aus bereits 1 Eingangs-Foto ein vollwertiges 4-Slide-Karussell (1080x1350)
+    streng in der K-wie-Kinderbuch Flyer-Linie.
+    """
+    W, H = 1080, 1350
+    os.makedirs(out_dir, exist_ok=True)
+    paths: List[str] = []
+
+    # --- SLIDE 1: Hook + echtes Foto im Flyer-Rahmen ---
+    c1 = _draw_flyer_bg(W, H, mint_top=True)
+    d1 = ImageDraw.Draw(c1)
+    y = _draw_pill(c1, W // 2, 46, badge, fill=YELLOW, text_color=TEXT_DARK, font_size=26) + 22
+    f_h1 = _load_font("display", 54, "Bold")
+    for ln in _wrap_text(d1, headline, f_h1, W - 120)[:2]:
+        tb = d1.textbbox((0, 0), ln, font=f_h1)
+        d1.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_h1, fill=WHITE + (255,))
+        y += (tb[3] - tb[1]) + 12
+
+    ctop = max(y + 24, 285)
+    cbot = H - 205
+    _draw_rounded_card(c1, (58, ctop, W - 58, cbot), radius=38, fill=WHITE)
+    _paste_photo_rounded(c1, photo_path, (78, ctop + 20, W - 78, cbot - 20), radius=28)
+
+    f_sub = _load_font("body", 29, "Bold")
+    sy = cbot + 28
+    for ln in _wrap_text(d1, subline, f_sub, W - 140)[:2]:
+        tb = d1.textbbox((0, 0), ln, font=f_sub)
+        d1.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_sub, fill=TEXT_DARK + (255,))
+        sy += (tb[3] - tb[1]) + 8
+
+    _draw_footer_brand(c1, W, H, "1 / 4  >")
+    p1 = os.path.join(out_dir, f"{prefix}_slide1.jpg")
+    c1.convert("RGB").save(p1, "JPEG", quality=92, optimize=True)
+    paths.append(p1)
+
+    # --- SLIDE 2: Das 3-Satz-Konzept / ABC-Einblick ---
+    c2 = _draw_flyer_bg(W, H, mint_top=False)
+    d2 = ImageDraw.Draw(c2)
+    y2 = _draw_pill(c2, W // 2, 54, "Das K-wie-Kinderbuch Prinzip", fill=MINT, text_color=WHITE, font_size=26) + 28
+    f_h2 = _load_font("display", 48, "Bold")
+    title2 = "So bleibt das Lernen spielerisch"
+    tb2 = d2.textbbox((0, 0), title2, font=f_h2)
+    d2.text(((W - (tb2[2] - tb2[0])) // 2, y2), title2, font=f_h2, fill=TEXT_DARK + (255,))
+    y2 += 84
+
+    # Beispiel-Seite als Karte
+    L = abc_sample.get("letter", "E")
+    word = abc_sample.get("word", "Erzieher")
+    l_col = LETTER_RGB.get(L, MINT_DARK)
+    _draw_rounded_card(c2, (64, y2, W - 64, y2 + 490), radius=34, fill=WHITE)
+    f_bigL = _load_font("display", 145, "Bold")
+    d2.text((112, y2 + 24), L, font=f_bigL, fill=l_col + (255,))
+    f_wie = _load_font("display", 48, "Bold")
+    d2.text((230, y2 + 88), f"wie {word}", font=f_wie, fill=TEXT_DARK + (255,))
+
+    f_body = _load_font("body", 30, "SemiBold")
+    by = y2 + 205
+    for ln in _wrap_text(d2, abc_sample.get("text", ""), f_body, W - 210)[:4]:
+        d2.text((112, by), ln, font=f_body, fill=TEXT_DARK + (255,))
+        by += 44
+    if abc_sample.get("task"):
+        f_task = _load_font("body", 28, "Bold")
+        for ln in _wrap_text(d2, f"Mitmach-Frage: {abc_sample['task']}", f_task, W - 210)[:2]:
+            d2.text((112, by + 16), ln, font=f_task, fill=l_col + (255,))
+            by += 38
+
+    # Unten 3-Satz-Erklaerung als kompakte Mint-Box
+    box3_y = y2 + 525
+    _draw_rounded_card(c2, (64, box3_y, W - 64, H - 125), radius=30, fill=MINT_LIGHT, shadow=False)
+    f_btitle = _load_font("body", 30, "ExtraBold")
+    d2.text((104, box3_y + 34), "Immer gleicher 3-Satz-Aufbau:", font=f_btitle, fill=MINT_DARK + (255,))
+    f_bullet = _load_font("body", 27, "SemiBold")
+    bullets = [
+        "1. Artikel (der/die/das) + Wort im Singular",
+        "2. Pronomen (er/sie/es) + einfache Info",
+        "3. Plural bzw. Arbeitsort + Mitmach-Frage",
+    ]
+    b_y = box3_y + 92
+    for b in bullets:
+        d2.text((104, b_y), b, font=f_bullet, fill=TEXT_DARK + (255,))
+        b_y += 50
+    f_note = _load_font("body", 25, "Bold")
+    d2.text((104, b_y + 22), "So entsteht Sprachgefühl – ohne Schulgefühl.", font=f_note, fill=MINT_DARK + (255,))
+
+    _draw_footer_brand(c2, W, H, "2 / 4  >")
+    p2 = os.path.join(out_dir, f"{prefix}_slide2.jpg")
+    c2.convert("RGB").save(p2, "JPEG", quality=92, optimize=True)
+    paths.append(p2)
+
+    # --- SLIDE 3: Mehrwert fuer Kinder & Eltern (oder Autoren-Story) ---
+    c3 = _draw_flyer_bg(W, H, mint_top=False)
+    d3 = ImageDraw.Draw(c3)
+    y3 = _draw_pill(c3, W // 2, 54, "Warum Eltern & Kitas es lieben", fill=YELLOW, text_color=TEXT_DARK, font_size=26) + 28
+
+    if focus == "story" and os.path.exists(os.path.join(ASSETS_DIR, "founders_cutout.png")):
+        title3 = "Hallo, wir sind Kevin & Jan!"
+        tb3 = d3.textbbox((0, 0), title3, font=f_h2)
+        d3.text(((W - (tb3[2] - tb3[0])) // 2, y3), title3, font=f_h2, fill=TEXT_DARK + (255,))
+        y3 += 85
+        _draw_rounded_card(c3, (64, y3, W - 64, y3 + 620), radius=34, fill=WHITE)
+        fc = Image.open(os.path.join(ASSETS_DIR, "founders_cutout.png")).convert("RGBA")
+        fc.thumbnail((840, 580), Image.Resampling.LANCZOS)
+        c3.alpha_composite(fc, ((W - fc.width) // 2, y3 + 620 - fc.height))
+        _draw_rounded_card(c3, (64, y3 + 650, W - 64, H - 125), radius=30, fill=MINT_LIGHT, shadow=False)
+        f_st = _load_font("body", 28, "SemiBold")
+        st_txt = "Zwei Freunde, gelernte Kfz-Mechatroniker & Ingenieure – und die Idee, Kindern Buchstaben & Sprache mit Herz und System zu zeigen."
+        sy3 = y3 + 685
+        for ln in _wrap_text(d3, st_txt, f_st, W - 200):
+            d3.text((100, sy3), ln, font=f_st, fill=TEXT_DARK + (255,))
+            sy3 += 42
+    else:
+        title3 = "Was unsere ABC-Bücher besonders macht"
+        for ln in _wrap_text(d3, title3, f_h2, W - 120):
+            tb3 = d3.textbbox((0, 0), ln, font=f_h2)
+            d3.text(((W - (tb3[2] - tb3[0])) // 2, y3), ln, font=f_h2, fill=TEXT_DARK + (255,))
+            y3 += 58
+        y3 += 26
+        f_num = _load_font("display", 34, "Bold")
+        f_pt = _load_font("body", 28, "Bold")
+        for idx, pt in enumerate(pillars[:4], 1):
+            card_h = 175
+            _draw_rounded_card(c3, (68, y3, W - 68, y3 + card_h), radius=28, fill=WHITE)
+            d3.ellipse((98, y3 + 48, 174, y3 + 124), fill=MINT + (255,))
+            nb = d3.textbbox((0, 0), str(idx), font=f_num)
+            d3.text((136 - (nb[2] - nb[0]) // 2, y3 + 65), str(idx), font=f_num, fill=WHITE + (255,))
+            pt_lines = _wrap_text(d3, pt, f_pt, W - 300)[:3]
+            py = y3 + (card_h - len(pt_lines) * 38) // 2
+            for ln in pt_lines:
+                d3.text((204, py), ln, font=f_pt, fill=TEXT_DARK + (255,))
+                py += 38
+            y3 += card_h + 24
+
+    _draw_footer_brand(c3, W, H, "3 / 4  >")
+    p3 = os.path.join(out_dir, f"{prefix}_slide3.jpg")
+    c3.convert("RGB").save(p3, "JPEG", quality=92, optimize=True)
+    paths.append(p3)
+
+    # --- SLIDE 4: Produkt-Showcase & Amazon-CTA ---
+    c4 = _draw_flyer_bg(W, H, mint_top=True)
+    d4 = ImageDraw.Draw(c4)
+    y4 = _draw_pill(c4, W // 2, 48, f"Ab 3 Jahren · {book.get('price_eur', '11,99 €')} bei Amazon", fill=YELLOW, text_color=TEXT_DARK, font_size=26) + 24
+    f_h4 = _load_font("display", 48, "Bold")
+    for ln in _wrap_text(d4, book.get("title", "K wie Kinderbuch"), f_h4, W - 120)[:2]:
+        tb4 = d4.textbbox((0, 0), ln, font=f_h4)
+        d4.text(((W - (tb4[2] - tb4[0])) // 2, y4), ln, font=f_h4, fill=WHITE + (255,))
+        y4 += (tb4[3] - tb4[1]) + 10
+
+    # Cover(s)
+    c_tiere = os.path.join(ASSETS_DIR, "cover_tiere.jpg")
+    c_berufe = os.path.join(ASSETS_DIR, "cover_berufe.jpg")
+    short = (book.get("short_name") or "").lower()
+    cov_top = max(y4 + 24, 275)
+    if "tiere" in short and "berufe" in short and os.path.exists(c_tiere) and os.path.exists(c_berufe):
+        _draw_rounded_card(c4, (74, cov_top, 514, cov_top + 440), radius=24, fill=WHITE)
+        _paste_photo_rounded(c4, c_tiere, (88, cov_top + 14, 500, cov_top + 426), radius=18)
+        _draw_rounded_card(c4, (566, cov_top, 1006, cov_top + 440), radius=24, fill=WHITE)
+        _paste_photo_rounded(c4, c_berufe, (580, cov_top + 14, 992, cov_top + 426), radius=18)
+        cov_bot = cov_top + 440
+    else:
+        cov = c_berufe if "berufe" in short else c_tiere
+        _draw_rounded_card(c4, (270, cov_top, W - 270, cov_top + 540), radius=28, fill=WHITE)
+        if os.path.exists(cov):
+            _paste_photo_rounded(c4, cov, (286, cov_top + 16, W - 286, cov_top + 524), radius=20)
+        cov_bot = cov_top + 540
+
+    # CTA Card + Logo
+    cta_y = cov_bot + 30
+    _draw_rounded_card(c4, (68, cta_y, W - 68, cta_y + 188), radius=30, fill=WHITE)
+    kw = book.get("dm_keyword", "TIERE")
+    f_cta1 = _load_font("display", 40, "Bold")
+    f_cta2 = _load_font("body", 27, "SemiBold")
+    t_cta1 = f"Kommentiere \"{kw}\""
+    tb_c1 = d4.textbbox((0, 0), t_cta1, font=f_cta1)
+    d4.text(((W - (tb_c1[2] - tb_c1[0])) // 2, cta_y + 28), t_cta1, font=f_cta1, fill=MINT_DARK + (255,))
+    t_cta2 = "und wir senden dir den direkten Amazon-Link per Nachricht!"
+    cy = cta_y + 88
+    for ln in _wrap_text(d4, t_cta2, f_cta2, W - 200):
+        tb_c2 = d4.textbbox((0, 0), ln, font=f_cta2)
+        d4.text(((W - (tb_c2[2] - tb_c2[0])) // 2, cy), ln, font=f_cta2, fill=TEXT_DARK + (255,))
+        cy += 36
+
+    _paste_logo(c4, W // 2, H - 220, max_h=120)
+    _draw_footer_brand(c4, W, H, "4 / 4")
+    p4 = os.path.join(out_dir, f"{prefix}_slide4.jpg")
+    c4.convert("RGB").save(p4, "JPEG", quality=92, optimize=True)
+    paths.append(p4)
+    return paths
+
+
+def render_pinterest_pin(
+    photo_path: str,
+    out_path: str,
+    book: Dict,
+    headline: str,
+    bullet_points: List[str],
+) -> str:
+    """Erzeugt einen 2:3 Pinterest Standard-Pin (1000x1500) im Flyer-Design."""
+    W, H = 1000, 1500
+    canvas = _draw_flyer_bg(W, H, mint_top=True)
+    d = ImageDraw.Draw(canvas)
+
+    y = _draw_pill(canvas, W // 2, 46, f"K wie Kinderbuch · {book.get('price_eur', '11,99 €')} bei Amazon", fill=YELLOW, text_color=TEXT_DARK, font_size=24) + 22
+    f_h = _load_font("display", 50, "Bold")
+    for ln in _wrap_text(d, headline, f_h, W - 110)[:3]:
+        tb = d.textbbox((0, 0), ln, font=f_h)
+        d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_h, fill=WHITE + (255,))
+        y += (tb[3] - tb[1]) + 10
+
+    card_top = max(y + 22, 290)
+    card_bot = 1020
+    _draw_rounded_card(canvas, (56, card_top, W - 56, card_bot), radius=34, fill=WHITE)
+    _paste_photo_rounded(canvas, photo_path, (74, card_top + 18, W - 74, card_bot - 18), radius=24)
+
+    # Bottom white info card with small book cover + bullets
+    info_top = card_bot + 28
+    _draw_rounded_card(canvas, (56, info_top, W - 56, H - 135), radius=30, fill=WHITE)
+    cov_path = os.path.join(
+        ASSETS_DIR,
+        "cover_berufe.jpg" if "berufe" in (book.get("short_name") or "").lower() else "cover_tiere.jpg",
+    )
+    if os.path.exists(cov_path):
+        _paste_photo_rounded(canvas, cov_path, (84, info_top + 24, 324, info_top + 264), radius=16)
+
+    f_b = _load_font("body", 25, "Bold")
+    bx, by = 354, info_top + 28
+    for pt in bullet_points[:3]:
+        # Gezeichneter Mint-Kreis + Haekchen statt fehlender Unicode-Glyphe
+        d.ellipse((bx, by + 6, bx + 22, by + 28), fill=MINT + (255,))
+        d.line([(bx + 5, by + 17), (bx + 10, by + 22), (bx + 17, by + 11)], fill=WHITE + (255,), width=3)
+        for ln in _wrap_text(d, pt, f_b, W - bx - 115)[:2]:
+            d.text((bx + 34, by), ln, font=f_b, fill=TEXT_DARK + (255,))
+            by += 32
+        by += 12
+
+    _draw_pill(canvas, (354 + W - 84) // 2, info_top + 216, "Jetzt auf Amazon entdecken", fill=MINT, text_color=WHITE, font_size=22, pad_x=24, pad_y=10)
+    _paste_logo(canvas, W // 2, H - 118, max_h=88)
+
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
+    return out_path
