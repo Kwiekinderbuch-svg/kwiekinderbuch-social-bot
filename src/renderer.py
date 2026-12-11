@@ -515,10 +515,10 @@ def render_ig_story(
         _draw_rounded_card(canvas, (64, card_top, W - 64, card_bot), radius=38, fill=WHITE)
         _paste_photo_rounded(canvas, photo_path, (84, card_top + 20, W - 84, card_bot - 20), radius=28)
         if os.path.exists(cov_path):
-            _paste_tilted_card_image(canvas, cov_path, center=(W - 195, card_bot - 45), img_size=(255, 255), angle=5.0, border=12, bottom_extra=0, radius=16)
-        _draw_rounded_card(canvas, (64, 1380, W - 64, 1595), radius=32, fill=CREAM)
+            _paste_tilted_card_image(canvas, cov_path, center=(W - 195, card_bot - 95), img_size=(250, 250), angle=5.0, border=12, bottom_extra=0, radius=16)
+        _draw_rounded_card(canvas, (64, 1405, W - 64, 1565), radius=32, fill=CREAM)
         f_c = _load_font("body", 32, "ExtraBold")
-        cy = 1435
+        cy = 1442
         for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
             tb = d.textbbox((0, 0), ln, font=f_c)
             d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=TEXT_DARK + (255,))
@@ -559,10 +559,10 @@ def render_ig_story(
         _draw_rounded_card(canvas, (64, card_top, W - 64, card_bot), radius=38, fill=WHITE)
         _paste_photo_rounded(canvas, photo_path, (84, card_top + 20, W - 84, card_bot - 20), radius=28)
         if os.path.exists(cov_path):
-            _paste_tilted_card_image(canvas, cov_path, center=(W - 195, card_bot - 45), img_size=(255, 255), angle=5.0, border=12, bottom_extra=0, radius=16)
-        _draw_rounded_card(canvas, (64, 1380, W - 64, 1595), radius=32, fill=WHITE)
+            _paste_tilted_card_image(canvas, cov_path, center=(W - 195, card_bot - 95), img_size=(250, 250), angle=5.0, border=12, bottom_extra=0, radius=16)
+        _draw_rounded_card(canvas, (64, 1405, W - 64, 1565), radius=32, fill=WHITE)
         f_c = _load_font("body", 32, "ExtraBold")
-        cy = 1435
+        cy = 1442
         for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
             tb = d.textbbox((0, 0), ln, font=f_c)
             d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
@@ -965,10 +965,10 @@ def render_ig_story(
         _draw_rounded_card(canvas, (64, card_top, W - 64, card_bot), radius=38, fill=WHITE)
         _paste_photo_rounded(canvas, photo_path, (84, card_top + 20, W - 84, card_bot - 20), radius=28)
         if os.path.exists(cov_path):
-            _paste_tilted_card_image(canvas, cov_path, center=(W - 195, card_bot - 45), img_size=(255, 255), angle=5.0, border=12, bottom_extra=0, radius=16)
-        _draw_rounded_card(canvas, (64, 1380, W - 64, 1595), radius=32, fill=CREAM)
+            _paste_tilted_card_image(canvas, cov_path, center=(W - 195, card_bot - 95), img_size=(250, 250), angle=5.0, border=12, bottom_extra=0, radius=16)
+        _draw_rounded_card(canvas, (64, 1405, W - 64, 1565), radius=32, fill=CREAM)
         f_c = _load_font("body", 32, "ExtraBold")
-        cy = 1435
+        cy = 1442
         for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
             tb = d.textbbox((0, 0), ln, font=f_c)
             d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=TEXT_DARK + (255,))
@@ -1009,10 +1009,10 @@ def render_ig_story(
         _draw_rounded_card(canvas, (64, card_top, W - 64, card_bot), radius=38, fill=WHITE)
         _paste_photo_rounded(canvas, photo_path, (84, card_top + 20, W - 84, card_bot - 20), radius=28)
         if os.path.exists(cov_path):
-            _paste_tilted_card_image(canvas, cov_path, center=(W - 195, card_bot - 45), img_size=(255, 255), angle=5.0, border=12, bottom_extra=0, radius=16)
-        _draw_rounded_card(canvas, (64, 1380, W - 64, 1595), radius=32, fill=WHITE)
+            _paste_tilted_card_image(canvas, cov_path, center=(W - 195, card_bot - 95), img_size=(250, 250), angle=5.0, border=12, bottom_extra=0, radius=16)
+        _draw_rounded_card(canvas, (64, 1405, W - 64, 1565), radius=32, fill=WHITE)
         f_c = _load_font("body", 32, "ExtraBold")
-        cy = 1435
+        cy = 1442
         for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
             tb = d.textbbox((0, 0), ln, font=f_c)
             d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
