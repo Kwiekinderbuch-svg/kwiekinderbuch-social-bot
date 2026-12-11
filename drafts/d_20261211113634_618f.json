@@ -1,0 +1,56 @@
+{
+  "draft_id": "d_20261211113634_618f",
+  "chat_id": "9090186025",
+  "format": "carousel",
+  "layout": "editorial",
+  "book_key": "tiere",
+  "focus": "peek",
+  "file_ids": [
+    "AgACAgIAAxkBAAMzaxvQHjFo_xF9XPfgoK0YwApFfSIAAqggaxs11eBIDQE8pfihzP0BAAMCAAN3AAM9BA"
+  ],
+  "file_id": "AgACAgIAAxkBAAMzaxvQHjFo_xF9XPfgoK0YwApFfSIAAqggaxs11eBIDQE8pfihzP0BAAMCAAN3AAM9BA",
+  "user_note": "",
+  "cut_summary": "",
+  "book": {
+    "band": 1,
+    "title": "K wie Kinderbuch: Tiere – Mein erstes Tier-ABC",
+    "short_name": "Tiere",
+    "status": "live",
+    "asin": "B0GF2NWJ3S",
+    "amazon_url": "https://www.amazon.de/dp/B0GF2NWJ3S",
+    "short_url": "https://amzn.eu/d/08SrSyJ9",
+    "price_eur": "11,99 €",
+    "dm_keyword": "TIERE",
+    "pinterest_board_name": "Tier-ABC für Kinder – Tiere entdecken",
+    "pinterest_board_slug": "tier-abc-für-kinder-tiere-entdecken"
+  },
+  "copy": {
+    "badge": "Ein Blick ins Buch",
+    "headline": "Gemeinsam das Tier-ABC entdecken",
+    "subline": "Mit großer 3-Satz-Struktur für kleine Weltentdecker im Advent.",
+    "ig_caption": "Heute nehmen wir euch kurz mit an unseren Vorlesetisch 📖✨ Auf den Bildern seht ihr gerade eine unserer Lieblingsseiten: den Buchstaben L wie Löwe! Uns war bei unserer Reihe „K wie Kinderbuch: Tiere – Mein erstes Tier-ABC“ von Anfang an wichtig, dass große Buchstaben und farbenfrohe, klare Illustrationen kleinen Kinderaugen sofort Orientierung geben.\n\nDeshalb nutzen wir auf jeder Seite eine gleichbleibende 3-Satz-Struktur – so startet Satz 1 mit dem Artikel im Singular, Satz 2 knüpft mit dem Pronomen an und Satz 3 zeigt den Plural. Gepaart mit einer kleinen Mitmach-Frage wie „Wie viele Löwen siehst du im Bild?“ entsteht ein spielerisches Entdecken, das sich nie nach Schule anfühlt, sondern einfach Spaß macht.\n\nGerade für gemütliche Vorlesestunden im Advent ist unser Buch für 11,99 € eine liebevolle Geschenkidee für unter den Weihnachtsbaum 🎄❤️\n\n👉 Kommentiere TIERE und wir schicken dir direkt den Amazon-Link per Nachricht (oder schau in unsere Bio 🔗).\n\nEure Kevin und Jan ☺️\n\n#kinderbuch #tiereentdecken #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "K wie Kinderbuch: Tiere – Mein erstes Tier-ABC | Vorlesespaß",
+    "pin_description": "Entdeckt unser Tier-ABC für kleine Weltentdecker! Mit großer 3-Satz-Struktur, klaren Illustrationen und Mitmach-Fragen. Ideal für gemütliche Vorlesestunden im Advent und als Geschenkidee für 11,99 € unter dem Weihnachtsbaum.",
+    "pin_bullets": [
+      "Große, klare Buchstaben",
+      "Feste 3-Satz-Struktur",
+      "Mit spannenden Mitmach-Fragen"
+    ],
+    "abc_sample": {
+      "letter": "L",
+      "word": "Löwe",
+      "text": "Der Löwe ist der König der Tiere. Er lebt im Rudel und beschützt die Familie. Männliche Löwen erkennst du an ihrer Mähne.",
+      "task": "Wie viele Löwen siehst du im Bild?"
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211113634_618f/ig_slide1.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211113634_618f/ig_slide2.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211113634_618f/ig_slide3.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211113634_618f/ig_slide4.jpg"
+  ],
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211113634_618f/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211113634_618f/ig_story.jpg",
+  "status": "pending_approval"
+}
