@@ -2,6 +2,7 @@
 """Laedt verifizierte Produktdaten und Markenwissen (ohne Erfindungen)."""
 import json
 import os
+import random
 from typing import Any, Dict, List, Optional
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,9 +58,10 @@ def get_abc_sample(book_key: str, letter: Optional[str] = None) -> Dict[str, str
     if letter and letter.upper() in abc:
         chosen_l = letter.upper()
     else:
-        # Prefer entries that include a Mitmach-Aufgabe for engaging carousel slides
+        # Zufaellig aus allen 26 Buchstaben waehlen (bevorzugt Eintraege mit Aufgabe, aber nie immer derselbe!)
         with_task = [l for l, pair in abc.items() if len(pair) > 1 and "Aufgabe:" in pair[1]]
-        chosen_l = with_task[0] if with_task else sorted(abc.keys())[0]
+        pool = with_task if (with_task and random.random() < 0.7) else sorted(abc.keys())
+        chosen_l = random.choice(pool)
     word, full_desc = abc[chosen_l]
     if "Aufgabe:" in full_desc:
         body, task = full_desc.split("Aufgabe:", 1)

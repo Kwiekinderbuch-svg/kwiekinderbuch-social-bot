@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 from .knowledge import get_abc_sample, get_book_or_series, load_brand_knowledge
+from .seasons import get_active_seasonal_event
 
 
 def _strip_json_fences(raw: str) -> str:
@@ -53,6 +54,30 @@ def _call_gemini(prompt: str, image_path: Optional[str] = None, api_key: Optiona
             print(f"[Gemini] {model} HTTP {r.status_code}: {r.text[:240]}")
         except Exception as e:
             print(f"[Gemini] {model} Fehler: {e}")
+    return None
+
+
+def _detect_visible_letter(image_path: Optional[str], user_note: str) -> Optional[str]:
+    """Erkennt einen explizit im Hinweis oder auf dem Foto sichtbaren ABC-Buchstaben (A-Z)."""
+    m = re.search(r"\b([A-ZÄÖÜ])\s+wie\b", user_note or "", flags=re.IGNORECASE)
+    if m and m.group(1).upper() in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        return m.group(1).upper()
+    if image_path and os.path.exists(image_path) and os.environ.get("GEMINI_API_KEY", "").strip():
+        raw = _call_gemini(
+            'Prüfe dieses Kinderbuch-Foto: Sieht man deutlich eine aufgeschlagene Buchseite wie "Q wie Qualle" oder "N wie Notarzt"? '
+            'Antworte exakt als JSON: {"letter": "Q"} mit einem einzelnen Großbuchstaben A-Z, oder {"letter": ""} falls kein konkreter Buchstabe im Fokus steht.',
+            image_path=image_path,
+        )
+        if raw:
+            try:
+                d = json.loads(_strip_json_fences(raw))
+                if isinstance(d, list) and d:
+                    d = d[0]
+                lt = (d.get("letter") or "").strip().upper()
+                if len(lt) == 1 and "A" <= lt <= "Z":
+                    return lt
+            except Exception:
+                pass
     return None
 
 
@@ -157,8 +182,17 @@ def _build_varied_fallback(
         ]
 
     hashtags = hash_sets.get(hash_key, hash_sets["general_books"])[:5]
+    season = get_active_seasonal_event()
+    season_line = ""
+    if season:
+        season_line = f"\n\n🎁 {season['caption_hint']}"
+        if season.get("hashtag") and season["hashtag"] not in hashtags:
+            hashtags = hashtags[:4] + [season["hashtag"]]
+        if focus == "buy":
+            badge = season["badge_hint"]
+
     chosen_body = random.choice(bodies)
-    ig_caption = f"{chosen_body}\n\n{cta}\nEure Kevin und Jan ☺️\n\n{' '.join(hashtags)}"
+    ig_caption = f"{chosen_body}{season_line}\n\n{cta}\nEure Kevin und Jan ☺️\n\n{' '.join(hashtags)}"
 
     return {
         "badge": badge,
@@ -194,15 +228,24 @@ def build_post_copy(
     """
     kb = load_brand_knowledge()
     book = get_book_or_series(book_key)
-    abc_sample = get_abc_sample(book_key, letter_hint)
+    detected_letter = letter_hint or _detect_visible_letter(image_path, user_note)
+    abc_sample = get_abc_sample(book_key, detected_letter)
+    season = get_active_seasonal_event()
 
     result = _build_varied_fallback(book_key, focus, book, abc_sample, kb)
     cta_map = kb["voice_and_caption_rules"]["cta_templates"]
     cta = cta_map.get(book_key, cta_map["both"])
     hash_sets = kb["voice_and_caption_rules"]["hashtag_sets"]
     hashtags = hash_sets.get(book_key, hash_sets["general_books"])[:5]
+    if season and season.get("hashtag") and season["hashtag"] not in hashtags:
+        hashtags = hashtags[:4] + [season["hashtag"]]
     sample_captions = kb["voice_and_caption_rules"].get("example_captions", [])
     chosen_examples = random.sample(sample_captions, min(3, len(sample_captions))) if sample_captions else []
+    season_prompt_block = (
+        f"- Aktueller Saison-/Feiertags-Anlass (ca. 1–2 Wochen vorher): {season['name']} -> {season['caption_hint']} (baue das dezent & warm als Geschenk-/Vorlese-Impuls ein, ohne werblich zu klingen)."
+        if season
+        else "- Aktueller Saison-Anlass: keiner"
+    )
 
     gemini_prompt = f"""Du bist Kevin und Jan vom Kinderbuch-Projekt „K wie Kinderbuch“ und schreibst einen neuen Instagram- & Pinterest-Beitrag.
 
@@ -221,6 +264,7 @@ VERIFIZIERTE WISSENSBASIS:
 - Autoren-Story: {kb['brand']['origin_story']}
 - Pädagogik: {json.dumps(kb['pedagogy'], ensure_ascii=False)}
 - Buchseiten-Beispiel: {json.dumps(abc_sample, ensure_ascii=False)}
+{season_prompt_block}
 - Echte bisherige Instagram-Captions von euch (Stil-Vorbild): {json.dumps(chosen_examples, ensure_ascii=False)}
 - Gewählter Fokus: {focus}
 - Hinweis von Kevin: {user_note or 'keiner'}
