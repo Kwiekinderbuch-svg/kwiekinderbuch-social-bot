@@ -152,6 +152,7 @@ def cmd_render(args: argparse.Namespace) -> None:
             headline=copy["headline"],
             subline=copy["subline"],
             cta_pill=cta_pill,
+            book=book,
         )
         ig_files = [single_path]
         ig_urls = [f"{PAGES_BASE_URL}/media/{draft_id}/ig_single.jpg"]
