@@ -1,0 +1,45 @@
+{
+  "draft_id": "d_20261211104237_xs2l",
+  "chat_id": "9090186025",
+  "format": "reel",
+  "book_key": "both",
+  "focus": "buy",
+  "file_id": "BAACAgIAAxkBAANFaxvTi4SI5saGEFhA921sEJehk2UAAp2nAAI11eBIpS1RlvYG6QM9BA",
+  "user_note": "",
+  "book": {
+    "band": "1 & 2",
+    "title": "K wie Kinderbuch – Mein erstes ABC (Tiere & Berufe)",
+    "short_name": "Tiere & Berufe",
+    "status": "live",
+    "amazon_url": "https://www.amazon.de/stores/author/B0HB59SM6R",
+    "price_eur": "11,99 €",
+    "dm_keyword": "TIERE oder BERUFE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "Spielerisch das ABC entdecken",
+    "headline": "Gemeinsam lesen und staunen im Advent",
+    "subline": "Unser ABC-Buch mit klarer Struktur für Kinder ab 3 Jahren.",
+    "ig_caption": "Hi ihr Lieben 💛📚 Seht mal, wir machen es uns gerade gemütlich und stöbern durch unser ABC-Buch über Berufe! Manchmal ist es genau die Wiederholung, die Kindern hilft, Sicherheit beim Lesen und Vorlesen zu bekommen. Unsere Bücher folgen einer bewusst gleichbleibenden 3-Satz-Struktur – so wissen Kinder genau, was sie erwartet, können wunderbar mitsprechen und entdecken ganz nebenbei erste Wörter sowie Grammatik 📖🔤 Mit großen Buchstaben und farbenfrohen Illustrationen macht das Entdecken von A bis Z richtig viel Spaß. Vielleicht sucht ihr ja noch eine liebevolle Geschenkidee für unter den Weihnachtsbaum oder für gemütliche Vorlesestunden im Advent? Für nur 11,99 € zieht der Lesespaß bei euch ein! 👉 Kommentiere TIERE oder BERUFE für den direkten Amazon-Link per Nachricht – alle Bände findest du auch über den Link in unserer Bio 🔗. Eure Kevin und Jan ☺️\n\n#kinderbuch #abclernen #vorlesen #lesenmitkindern #weihnachtsgeschenk",
+    "pin_title": "Mein erstes ABC: Tiere & Berufe – Das ideale Kinderbuch zum Vorlesen",
+    "pin_description": "Entdeckt unser beliebtes ABC-Kinderbuch für Kinder ab 3 Jahren! Mit großer Fibel-Schrift, klarer 3-Satz-Struktur und bunten Bildern lernen Kinder spielerisch Tiere und Berufe kennen. Perfekt als liebevolles Weihnachtsgeschenk für gemütliche Vorlesestunden im Advent. Jetzt für 11,99 € entdecken!",
+    "pin_bullets": [
+      "Große, gut erkennbare Buchstaben",
+      "Klare 3-Satz-Struktur",
+      "Mit spannenden Mitmach-Fragen"
+    ],
+    "abc_sample": {
+      "letter": "H",
+      "word": "Hund",
+      "text": "Der Hund ist ein treues Haustier. Er hat ein weiches Fell und einen Schwanz. Hunde lieben es, mit uns zu spielen.",
+      "task": ""
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211104237_xs2l/reel.mp4"
+  ],
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211104237_xs2l/pinterest_pin.jpg",
+  "status": "pending_approval"
+}
