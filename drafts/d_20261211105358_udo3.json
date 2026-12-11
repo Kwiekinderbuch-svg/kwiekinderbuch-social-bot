@@ -1,0 +1,55 @@
+{
+  "draft_id": "d_20261211105358_udo3",
+  "chat_id": "9090186025",
+  "format": "carousel",
+  "layout": "split",
+  "book_key": "tiere",
+  "focus": "peek",
+  "file_ids": [
+    "AgACAgIAAxkBAAMzaxvQHjFo_xF9XPfgoK0YwApFfSIAAqggaxs11eBIDQE8pfihzP0BAAMCAAN3AAM9BA"
+  ],
+  "file_id": "AgACAgIAAxkBAAMzaxvQHjFo_xF9XPfgoK0YwApFfSIAAqggaxs11eBIDQE8pfihzP0BAAMCAAN3AAM9BA",
+  "user_note": "",
+  "cut_summary": "",
+  "book": {
+    "band": 1,
+    "title": "K wie Kinderbuch: Tiere – Mein erstes Tier-ABC",
+    "short_name": "Tiere",
+    "status": "live",
+    "asin": "B0GF2NWJ3S",
+    "amazon_url": "https://www.amazon.de/dp/B0GF2NWJ3S",
+    "short_url": "https://amzn.eu/d/08SrSyJ9",
+    "price_eur": "11,99 €",
+    "dm_keyword": "TIERE",
+    "pinterest_board_name": "Tier-ABC für Kinder – Tiere entdecken",
+    "pinterest_board_slug": "tier-abc-für-kinder-tiere-entdecken"
+  },
+  "copy": {
+    "badge": "Einblick in unser Tier-ABC",
+    "headline": "Mit klaren Sätzen Sprache entdecken",
+    "subline": "Wie Kinder spielerisch von A bis Z die Tierwelt erkunden.",
+    "ig_caption": "Hi ihr Lieben 💛📚 Habt ihr euch auch schon mal gefragt, wie Kinder ganz nebenbei Sicherheit beim Sprechen bekommen? Manchmal ist gerade die bewusste Wiederholung der Schlüssel. Unser Tier-ABC folgt einer klaren 3-Satz-Struktur, die kleinen Kinderaugen und Ohren Halt gibt – ganz ohne Leistungsdruck, dafür mit ganz viel Freude beim gemeinsamen Vorlesen auf dem Sofa. 🦁 Auf jeder Seite wartet außerdem eine kleine Mitmach-Frage zum Zählen und Überlegen, wie hier bei den Löwen. Perfekt für gemütliche Vorlesestunden im Advent und als liebevolle Geschenkidee für unter den Weihnachtsbaum für nur 11,99 €! 🎄✨ 👉 Kommentiere TIERE und wir schicken dir direkt den Amazon-Link per Nachricht (oder schau in unsere Bio 🔗). Eure Kevin und Jan ☺️\n\n#kinderbuch #tiereentdecken #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "Erste Worte lernen mit unserem Tier-ABC für Kinder",
+    "pin_description": "Entdeckt unser Tier-ABC mit klarer 3-Satz-Struktur und tollen Mitmach-Fragen! Ideal für gemeinsame Vorlesestunden und als Geschenkidee für Kinder ab 3 Jahren.",
+    "pin_bullets": [
+      "Große, gut erkennbare Buchstaben",
+      "Feste 3-Satz-Struktur",
+      "Mit spannenden Mitmach-Fragen"
+    ],
+    "abc_sample": {
+      "letter": "L",
+      "word": "Löwe",
+      "text": "Der Löwe ist der König der Tiere. Er lebt im Rudel und beschützt die Familie. Männliche Löwen erkennst du an ihrer Mähne.",
+      "task": "Wie viele Löwen siehst du im Bild?"
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211105358_udo3/ig_slide1.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211105358_udo3/ig_slide2.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211105358_udo3/ig_slide3.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211105358_udo3/ig_slide4.jpg"
+  ],
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261211105358_udo3/pinterest_pin.jpg",
+  "status": "pending_approval"
+}
