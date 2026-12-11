@@ -65,6 +65,7 @@ def audit_generated_post(
     book: Dict[str, Any],
     ig_files: List[str],
     pin_file: Optional[str] = None,
+    story_file: Optional[str] = None,
 ) -> Tuple[bool, List[str]]:
     issues: List[str] = []
     caption = (post_copy.get("ig_caption") or "").strip()
@@ -114,5 +115,13 @@ def audit_generated_post(
             with Image.open(pin_file) as im:
                 if im.size != (1000, 1500):
                     issues.append(f"Falsches Pinterest-Format {im.size} bei {pin_file} (erwartet 1000x1500).")
+
+    if story_file:
+        if not os.path.exists(story_file) or os.path.getsize(story_file) < 10_000:
+            issues.append(f"Story-Datei fehlt oder zu klein: {story_file}")
+        elif story_file.lower().endswith((".jpg", ".jpeg", ".png")):
+            with Image.open(story_file) as im:
+                if im.size != (1080, 1920):
+                    issues.append(f"Falsches Story-Format {im.size} bei {story_file} (erwartet 1080x1920).")
 
     return (len(issues) == 0), issues

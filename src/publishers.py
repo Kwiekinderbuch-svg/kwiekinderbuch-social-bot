@@ -149,6 +149,56 @@ def publish_instagram_reel(
     return pub
 
 
+def publish_instagram_story(
+    ig_user_id: str,
+    access_token: str,
+    image_url: Optional[str] = None,
+    video_url: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Veroeffentlicht eine 9:16 Instagram-Story (Bild oder Video)."""
+    if video_url:
+        _wait_public_urls([video_url])
+        payload = {"media_type": "STORIES", "video_url": video_url, "access_token": access_token}
+    elif image_url:
+        _wait_public_urls([image_url])
+        payload = {"media_type": "STORIES", "image_url": image_url, "access_token": access_token}
+    else:
+        raise ValueError("image_url oder video_url erforderlich.")
+
+    c = requests.post(f"{GRAPH_BASE}/{ig_user_id}/media", data=payload, timeout=30).json()
+    if "id" not in c:
+        raise RuntimeError(f"IG Story Container fehlgeschlagen: {c}")
+    _wait_ig_container(ig_user_id, c["id"], access_token, timeout_s=240 if video_url else 120)
+    pub = requests.post(
+        f"{GRAPH_BASE}/{ig_user_id}/media_publish",
+        data={"creation_id": c["id"], "access_token": access_token},
+        timeout=30,
+    ).json()
+    if "id" not in pub:
+        raise RuntimeError(f"IG Story Publish fehlgeschlagen: {pub}")
+    return pub
+
+
+def fetch_instagram_recent_media(
+    ig_user_id: str,
+    access_token: str,
+    limit: int = 50,
+) -> List[Dict[str, Any]]:
+    """Liest vorhandene Beitraege von @k_wie_kinderbuch ueber die offizielle Graph API."""
+    r = requests.get(
+        f"{GRAPH_BASE}/{ig_user_id}/media",
+        params={
+            "fields": "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp",
+            "limit": limit,
+            "access_token": access_token,
+        },
+        timeout=30,
+    )
+    if r.status_code != 200:
+        raise RuntimeError(f"IG Media Abruf fehlgeschlagen ({r.status_code}): {r.text[:250]}")
+    return r.json().get("data", [])
+
+
 def resolve_pinterest_board_id(access_token: str, board_name: str) -> str:
     r = requests.get(
         f"{PINTEREST_BASE}/boards",

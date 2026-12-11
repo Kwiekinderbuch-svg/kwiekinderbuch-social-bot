@@ -24,13 +24,16 @@ from src.auditor import audit_generated_post, audit_input_image
 from src.content_gen import build_post_copy
 from src.knowledge import get_book_or_series, get_verified_assets
 from src.publishers import (
+    fetch_instagram_recent_media,
     publish_instagram_carousel,
     publish_instagram_reel,
     publish_instagram_single,
+    publish_instagram_story,
     publish_pinterest_image_pin,
     resolve_pinterest_board_id,
 )
-from src.renderer import render_ig_carousel, render_ig_single, render_pinterest_pin
+from src.renderer import render_ig_carousel, render_ig_single, render_ig_story, render_pinterest_pin
+from src.seasons import get_active_seasonal_event
 from src.video_proc import analyze_clips_with_gemini, build_smart_reel_mp4, extract_preview_frame
 
 PAGES_BASE_URL = "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot"
@@ -198,6 +201,14 @@ def cmd_render(args: argparse.Namespace) -> None:
             bullet_points=copy["pin_bullets"],
         )
         pin_url = f"{PAGES_BASE_URL}/media/{draft_id}/pinterest_pin.jpg"
+        story_file = render_ig_story(
+            photo_path=best_frame,
+            out_path=os.path.join(media_out_dir, "ig_story.jpg"),
+            book=book,
+            headline=cut_plan.get("hook_text") or copy["headline"],
+            badge="Neues Reel · Jetzt ansehen",
+        )
+        story_url = f"{PAGES_BASE_URL}/media/{draft_id}/ig_story.jpg"
     else:
         copy = build_post_copy(
             book_key=args.book_key,
@@ -246,9 +257,17 @@ def cmd_render(args: argparse.Namespace) -> None:
             bullet_points=copy["pin_bullets"],
         )
         pin_url = f"{PAGES_BASE_URL}/media/{draft_id}/pinterest_pin.jpg"
+        story_file = render_ig_story(
+            photo_path=primary_photo,
+            out_path=os.path.join(media_out_dir, "ig_story.jpg"),
+            book=book,
+            headline=copy["headline"],
+            badge="Neuer Beitrag · K wie Kinderbuch",
+        )
+        story_url = f"{PAGES_BASE_URL}/media/{draft_id}/ig_story.jpg"
 
     # 3. Stufe 2 Audit (Fakten & Masse)
-    ok_out, issues = audit_generated_post(copy, book, ig_files, pin_file)
+    ok_out, issues = audit_generated_post(copy, book, ig_files, pin_file, story_file=story_file)
     if not ok_out:
         _tg_call(
             tg_token,
@@ -273,6 +292,7 @@ def cmd_render(args: argparse.Namespace) -> None:
         "copy": copy,
         "ig_urls": ig_urls,
         "pin_url": pin_url,
+        "story_url": story_url,
         "status": "pending_approval",
     }
     with open(os.path.join(drafts_dir, f"{draft_id}.json"), "w", encoding="utf-8") as f:
@@ -370,6 +390,12 @@ def cmd_publish(args: argparse.Namespace) -> None:
         else:
             res = publish_instagram_carousel(ig_user_id, ig_token, draft["ig_urls"], copy["ig_caption"])
         results.append(f"✅ Instagram veröffentlicht (Media-ID: `{res.get('id')}`)")
+        if draft.get("story_url"):
+            try:
+                res_st = publish_instagram_story(ig_user_id, ig_token, image_url=draft["story_url"])
+                results.append(f"✅ Instagram Story mitveröffentlicht (Story-ID: `{res_st.get('id')}`)")
+            except Exception as e:
+                results.append(f"⚠️ Begleit-Story fehlgeschlagen: {e}")
 
     if platforms in ("both", "pin"):
         pin_token = os.environ["PINTEREST_ACCESS_TOKEN"].strip()
@@ -395,6 +421,123 @@ def cmd_publish(args: argparse.Namespace) -> None:
     )
 
 
+def _detect_book_from_caption(caption: str) -> str:
+    low = (caption or "").lower()
+    if any(w in low for w in ("beruf", "notarzt", "hebamme", "erzieher", "feuerwehr", "apotheker")):
+        return "berufe"
+    if any(w in low for w in ("tier", "affe", "bär", "löwe", "qualle", "xenopus", "zebra", "otter")):
+        return "tiere"
+    return random.choice(["tiere", "berufe", "both"])
+
+
+def cmd_daily_story_prepare(_args: argparse.Namespace) -> None:
+    ig_token = os.environ["META_ACCESS_TOKEN"].strip()
+    ig_user_id = os.environ["META_IG_USER_ID"].strip()
+
+    hist_path = os.path.join(REPO_ROOT, "config", "story_history.json")
+    if os.path.exists(hist_path):
+        with open(hist_path, "r", encoding="utf-8") as f:
+            hist = json.load(f)
+    else:
+        hist = {"used_ids": []}
+    used = list(hist.get("used_ids", []))
+
+    media_list = fetch_instagram_recent_media(ig_user_id, ig_token, limit=50)
+    # Filtern: keine unveroeffentlichten Themen / alte Marktstand-Termine, und moeglichst ungenutzte IDs
+    blocked_words = ("fahrzeuge", "marktstand", "fest", "1.000", "1000", "österreich", "rifflsee")
+    candidates = []
+    for m in media_list:
+        cap = (m.get("caption") or "").lower()
+        img_url = m.get("media_url") if m.get("media_type") in ("IMAGE", "CAROUSEL_ALBUM") else m.get("thumbnail_url")
+        if not img_url:
+            continue
+        if any(bw in cap for bw in blocked_words):
+            continue
+        candidates.append((m, img_url))
+
+    if not candidates:
+        raise RuntimeError("Keine passenden vorhandenen Instagram-Beiträge für die tägliche Story gefunden.")
+
+    fresh = [c for c in candidates if c[0]["id"] not in used[-20:]]
+    chosen_item, src_url = random.choice(fresh or candidates)
+
+    work_dir = os.path.join(REPO_ROOT, "tmp", "daily_story")
+    out_dir = os.path.join(REPO_ROOT, "docs", "media", "daily_story")
+    os.makedirs(work_dir, exist_ok=True)
+    os.makedirs(out_dir, exist_ok=True)
+
+    src_jpg = os.path.join(work_dir, "source.jpg")
+    with requests.get(src_url, timeout=30) as r:
+        r.raise_for_status()
+        with open(src_jpg, "wb") as f:
+            f.write(r.content)
+
+    book_key = _detect_book_from_caption(chosen_item.get("caption", ""))
+    book = get_book_or_series(book_key)
+    season = get_active_seasonal_event()
+
+    story_headlines = [
+        f"Schon entdeckt? {book['short_name']}-ABC",
+        "Spielerisch Buchstaben & Sprache entdecken",
+        "Perfekt zum gemeinsamen Vorlesen",
+        f"Ab 3 Jahren · {book['price_eur']} bei Amazon",
+    ]
+    if season:
+        story_headlines.append(f"{season['name']}-Tipp für kleine Entdecker")
+        badge = season["badge_hint"]
+    else:
+        badge = random.choice(["Schon gesehen?", "Aus unserem ABC-Buch", "Vorlesetipp · Ab 3 J."])
+
+    story_out = os.path.join(out_dir, "story.jpg")
+    render_ig_story(
+        photo_path=src_jpg,
+        out_path=story_out,
+        book=book,
+        headline=random.choice(story_headlines),
+        badge=badge,
+    )
+
+    used.append(chosen_item["id"])
+    hist["used_ids"] = used[-40:]
+    with open(hist_path, "w", encoding="utf-8") as f:
+        json.dump(hist, f, ensure_ascii=False, indent=2)
+
+    meta = {
+        "source_id": chosen_item["id"],
+        "permalink": chosen_item.get("permalink", ""),
+        "book_title": book["title"],
+        "story_url": f"{PAGES_BASE_URL}/media/daily_story/story.jpg",
+    }
+    with open(os.path.join(work_dir, "meta.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=2)
+    print("Prepared daily story from IG post:", meta["source_id"])
+
+
+def cmd_daily_story_publish(args: argparse.Namespace) -> None:
+    ig_token = os.environ["META_ACCESS_TOKEN"].strip()
+    ig_user_id = os.environ["META_IG_USER_ID"].strip()
+    tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = (args.chat_id or os.environ.get("TELEGRAM_ALLOWED_USER_ID", "")).strip()
+
+    meta_path = os.path.join(REPO_ROOT, "tmp", "daily_story", "meta.json")
+    with open(meta_path, "r", encoding="utf-8") as f:
+        meta = json.load(f)
+
+    res = publish_instagram_story(ig_user_id, ig_token, image_url=meta["story_url"])
+    print("Published daily story:", res)
+    if tg_token and chat_id:
+        _tg_call(
+            tg_token,
+            "sendMessage",
+            {
+                "chat_id": chat_id,
+                "disable_notification": True,
+                "text": f"📌 Tägliche Story automatisch veröffentlicht (ID: `{res.get('id')}`)\n📚 Buch: {meta['book_title']}\n🖼️ Basis: {meta.get('permalink') or meta['source_id']}",
+                "parse_mode": "Markdown",
+            },
+        )
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -413,11 +556,19 @@ def main() -> None:
     pub.add_argument("--draft-id", required=True)
     pub.add_argument("--platforms", default="both", choices=["both", "ig", "pin"])
 
+    sub.add_parser("daily-story-prepare")
+    dsp = sub.add_parser("daily-story-publish")
+    dsp.add_argument("--chat-id", default="")
+
     args = p.parse_args()
     if args.cmd == "render":
         cmd_render(args)
     elif args.cmd == "publish":
         cmd_publish(args)
+    elif args.cmd == "daily-story-prepare":
+        cmd_daily_story_prepare(args)
+    elif args.cmd == "daily-story-publish":
+        cmd_daily_story_publish(args)
 
 
 if __name__ == "__main__":
