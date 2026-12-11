@@ -490,18 +490,52 @@ def render_ig_story(
     headline: str,
     badge: str = "K wie Kinderbuch",
     cta_text: Optional[str] = None,
+    subtext: str = "",
     layout: Optional[str] = None,
 ) -> str:
     """
-    Erzeugt eine 9:16 Instagram-Story (1080x1920) im Flyer-Design mit Buchcover & DM-Hinweis.
+    Erzeugt eine 9:16 Instagram-Story (1080x1920) in 4 wechselnden Flyer-Layouts
+    mit optionalem Erklaer-/Mitmach-Text, Buchcover & DM-Hinweis.
     """
     W, H = 1080, 1920
-    chosen = layout if layout in ("arc", "polaroid", "mint") else random.choice(("arc", "polaroid", "mint"))
+    chosen = layout if layout in ("arc", "polaroid", "mint", "clean") else random.choice(("arc", "polaroid", "mint", "clean"))
     cov_path = _cover_path_for_book(book)
     kw = book.get("dm_keyword", "TIERE")
     cta = cta_text or f"Schreib uns \"{kw}\" per DM für den Link!"
 
-    if chosen == "mint":
+    if chosen == "clean":
+        canvas = Image.new("RGBA", (W, H), WHITE + (255,))
+        d = ImageDraw.Draw(canvas)
+        d.rectangle((64, 120, 82, 370), fill=MINT + (255,))
+        f_b = _load_font("body", 28, "ExtraBold")
+        d.text((108, 128), badge.upper(), font=f_b, fill=MINT_DARK + (255,))
+        f_h = _load_font("display", 56, "Bold")
+        hy = 185
+        for ln in _wrap_text(d, headline, f_h, W - 180)[:2]:
+            d.text((108, hy), ln, font=f_h, fill=TEXT_DARK + (255,))
+            hy += 70
+        _draw_rounded_card(canvas, (64, 415, W - 64, 1290), radius=34, fill=CREAM)
+        _paste_photo_rounded(canvas, photo_path, (82, 433, W - 82, 1272), radius=24)
+        if os.path.exists(cov_path):
+            _paste_tilted_card_image(canvas, cov_path, center=(W - 195, 1215), img_size=(240, 240), angle=5.0, border=12, bottom_extra=0, radius=16)
+        _draw_rounded_card(canvas, (64, 1365, W - 64, 1605), radius=30, fill=MINT_LIGHT, shadow=False)
+        if subtext:
+            f_s = _load_font("body", 27, "SemiBold")
+            sy = 1392
+            for ln in _wrap_text(d, subtext, f_s, W - 190)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_s)
+                d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_s, fill=TEXT_DARK + (255,))
+                sy += 36
+            _draw_pill(canvas, W // 2, 1490, cta, fill=MINT, text_color=WHITE, font_size=28, pad_x=28, pad_y=12)
+        else:
+            f_c = _load_font("body", 32, "ExtraBold")
+            cy = 1445
+            for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_c)
+                d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
+                cy += 44
+        _paste_logo(canvas, W // 2, 1650, max_h=140)
+    elif chosen == "mint":
         canvas = _draw_flyer_bg(W, H, mode="mint_full")
         d = ImageDraw.Draw(canvas)
         y = _draw_pill(canvas, W // 2, 115, badge, fill=YELLOW, text_color=TEXT_DARK, font_size=28) + 28
@@ -511,18 +545,27 @@ def render_ig_story(
             d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_h, fill=WHITE + (255,))
             y += 70
         card_top = max(y + 30, 360)
-        card_bot = 1320
+        card_bot = 1300
         _draw_rounded_card(canvas, (64, card_top, W - 64, card_bot), radius=38, fill=WHITE)
         _paste_photo_rounded(canvas, photo_path, (84, card_top + 20, W - 84, card_bot - 20), radius=28)
         if os.path.exists(cov_path):
             _paste_tilted_card_image(canvas, cov_path, center=(W - 195, card_bot - 95), img_size=(250, 250), angle=5.0, border=12, bottom_extra=0, radius=16)
-        _draw_rounded_card(canvas, (64, 1405, W - 64, 1565), radius=32, fill=CREAM)
-        f_c = _load_font("body", 32, "ExtraBold")
-        cy = 1442
-        for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
-            tb = d.textbbox((0, 0), ln, font=f_c)
-            d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=TEXT_DARK + (255,))
-            cy += 44
+        _draw_rounded_card(canvas, (64, 1375, W - 64, 1605), radius=32, fill=CREAM)
+        if subtext:
+            f_s = _load_font("body", 27, "SemiBold")
+            sy = 1400
+            for ln in _wrap_text(d, subtext, f_s, W - 190)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_s)
+                d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_s, fill=TEXT_DARK + (255,))
+                sy += 36
+            _draw_pill(canvas, W // 2, 1495, cta, fill=MINT, text_color=WHITE, font_size=27, pad_x=26, pad_y=12)
+        else:
+            f_c = _load_font("body", 32, "ExtraBold")
+            cy = 1442
+            for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_c)
+                d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=TEXT_DARK + (255,))
+                cy += 44
         _paste_logo(canvas, W // 2, 1650, max_h=140)
     elif chosen == "polaroid":
         canvas = _draw_flyer_bg(W, H, mode="visitenkarte")
@@ -536,13 +579,22 @@ def render_ig_story(
         _paste_tilted_card_image(canvas, photo_path, center=(W // 2, 835), img_size=(800, 820), angle=-2.2, border=28, bottom_extra=40, radius=22)
         if os.path.exists(cov_path):
             _paste_tilted_card_image(canvas, cov_path, center=(825, 1185), img_size=(260, 260), angle=5.5, border=12, bottom_extra=0, radius=16)
-        _draw_rounded_card(canvas, (64, 1385, W - 64, 1595), radius=32, fill=WHITE)
-        f_c = _load_font("body", 32, "ExtraBold")
-        cy = 1440
-        for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
-            tb = d.textbbox((0, 0), ln, font=f_c)
-            d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
-            cy += 44
+        _draw_rounded_card(canvas, (64, 1375, W - 64, 1605), radius=32, fill=WHITE)
+        if subtext:
+            f_s = _load_font("body", 27, "SemiBold")
+            sy = 1400
+            for ln in _wrap_text(d, subtext, f_s, W - 190)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_s)
+                d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_s, fill=TEXT_DARK + (255,))
+                sy += 36
+            _draw_pill(canvas, W // 2, 1495, cta, fill=YELLOW, text_color=TEXT_DARK, font_size=27, pad_x=26, pad_y=12)
+        else:
+            f_c = _load_font("body", 32, "ExtraBold")
+            cy = 1442
+            for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_c)
+                d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
+                cy += 44
         _paste_logo(canvas, W // 2, 1650, max_h=140)
     else:
         # Standard "arc" Flyer-Story
@@ -555,18 +607,27 @@ def render_ig_story(
             d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_h, fill=WHITE + (255,))
             y += 70
         card_top = max(y + 30, 380)
-        card_bot = 1320
+        card_bot = 1300
         _draw_rounded_card(canvas, (64, card_top, W - 64, card_bot), radius=38, fill=WHITE)
         _paste_photo_rounded(canvas, photo_path, (84, card_top + 20, W - 84, card_bot - 20), radius=28)
         if os.path.exists(cov_path):
             _paste_tilted_card_image(canvas, cov_path, center=(W - 195, card_bot - 95), img_size=(250, 250), angle=5.0, border=12, bottom_extra=0, radius=16)
-        _draw_rounded_card(canvas, (64, 1405, W - 64, 1565), radius=32, fill=WHITE)
-        f_c = _load_font("body", 32, "ExtraBold")
-        cy = 1442
-        for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
-            tb = d.textbbox((0, 0), ln, font=f_c)
-            d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
-            cy += 44
+        _draw_rounded_card(canvas, (64, 1375, W - 64, 1605), radius=32, fill=WHITE)
+        if subtext:
+            f_s = _load_font("body", 27, "SemiBold")
+            sy = 1400
+            for ln in _wrap_text(d, subtext, f_s, W - 190)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_s)
+                d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_s, fill=TEXT_DARK + (255,))
+                sy += 36
+            _draw_pill(canvas, W // 2, 1495, cta, fill=MINT, text_color=WHITE, font_size=27, pad_x=26, pad_y=12)
+        else:
+            f_c = _load_font("body", 32, "ExtraBold")
+            cy = 1442
+            for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_c)
+                d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
+                cy += 44
         _paste_logo(canvas, W // 2, 1650, max_h=140)
 
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
@@ -699,7 +760,7 @@ def render_ig_carousel(
         story_lines = [
             "• Zwei Freunde, gelernte Kfz-Mechatroniker & Ingenieure",
             "• Papas & Hundebesitzer – Idee im Urlaub entstanden",
-            "• Bücher mit Herz, Struktur & Spaß für Kinder ab 3 Jahren",
+            "• Bücher mit Herz, Struktur & Spaß für kleine Entdecker",
         ]
         sy3 = y3 + 706
         for sln in story_lines:
@@ -780,7 +841,7 @@ def render_ig_carousel(
     c4 = _draw_flyer_bg(W, H, mode="visitenkarte" if s4_visit else "mint_arc")
     d4 = ImageDraw.Draw(c4)
     y4 = _draw_pill(
-        c4, W // 2, 48, f"Ab 3 Jahren · {book.get('price_eur', '11,99 €')} bei Amazon",
+        c4, W // 2, 48, f"K wie Kinderbuch · {book.get('price_eur', '11,99 €')} bei Amazon",
         fill=MINT if s4_visit else YELLOW,
         text_color=WHITE if s4_visit else TEXT_DARK,
         font_size=26,
@@ -940,18 +1001,52 @@ def render_ig_story(
     headline: str,
     badge: str = "K wie Kinderbuch",
     cta_text: Optional[str] = None,
+    subtext: str = "",
     layout: Optional[str] = None,
 ) -> str:
     """
-    Erzeugt eine 9:16 Instagram-Story (1080x1920) im Flyer-Design mit Buchcover & DM-Hinweis.
+    Erzeugt eine 9:16 Instagram-Story (1080x1920) in 4 wechselnden Flyer-Layouts
+    mit optionalem Erklaer-/Mitmach-Text, Buchcover & DM-Hinweis.
     """
     W, H = 1080, 1920
-    chosen = layout if layout in ("arc", "polaroid", "mint") else random.choice(("arc", "polaroid", "mint"))
+    chosen = layout if layout in ("arc", "polaroid", "mint", "clean") else random.choice(("arc", "polaroid", "mint", "clean"))
     cov_path = _cover_path_for_book(book)
     kw = book.get("dm_keyword", "TIERE")
     cta = cta_text or f"Schreib uns \"{kw}\" per DM für den Link!"
 
-    if chosen == "mint":
+    if chosen == "clean":
+        canvas = Image.new("RGBA", (W, H), WHITE + (255,))
+        d = ImageDraw.Draw(canvas)
+        d.rectangle((64, 120, 82, 370), fill=MINT + (255,))
+        f_b = _load_font("body", 28, "ExtraBold")
+        d.text((108, 128), badge.upper(), font=f_b, fill=MINT_DARK + (255,))
+        f_h = _load_font("display", 56, "Bold")
+        hy = 185
+        for ln in _wrap_text(d, headline, f_h, W - 180)[:2]:
+            d.text((108, hy), ln, font=f_h, fill=TEXT_DARK + (255,))
+            hy += 70
+        _draw_rounded_card(canvas, (64, 415, W - 64, 1290), radius=34, fill=CREAM)
+        _paste_photo_rounded(canvas, photo_path, (82, 433, W - 82, 1272), radius=24)
+        if os.path.exists(cov_path):
+            _paste_tilted_card_image(canvas, cov_path, center=(W - 195, 1215), img_size=(240, 240), angle=5.0, border=12, bottom_extra=0, radius=16)
+        _draw_rounded_card(canvas, (64, 1365, W - 64, 1605), radius=30, fill=MINT_LIGHT, shadow=False)
+        if subtext:
+            f_s = _load_font("body", 27, "SemiBold")
+            sy = 1392
+            for ln in _wrap_text(d, subtext, f_s, W - 190)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_s)
+                d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_s, fill=TEXT_DARK + (255,))
+                sy += 36
+            _draw_pill(canvas, W // 2, 1490, cta, fill=MINT, text_color=WHITE, font_size=28, pad_x=28, pad_y=12)
+        else:
+            f_c = _load_font("body", 32, "ExtraBold")
+            cy = 1445
+            for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_c)
+                d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
+                cy += 44
+        _paste_logo(canvas, W // 2, 1650, max_h=140)
+    elif chosen == "mint":
         canvas = _draw_flyer_bg(W, H, mode="mint_full")
         d = ImageDraw.Draw(canvas)
         y = _draw_pill(canvas, W // 2, 115, badge, fill=YELLOW, text_color=TEXT_DARK, font_size=28) + 28
@@ -961,18 +1056,27 @@ def render_ig_story(
             d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_h, fill=WHITE + (255,))
             y += 70
         card_top = max(y + 30, 360)
-        card_bot = 1320
+        card_bot = 1300
         _draw_rounded_card(canvas, (64, card_top, W - 64, card_bot), radius=38, fill=WHITE)
         _paste_photo_rounded(canvas, photo_path, (84, card_top + 20, W - 84, card_bot - 20), radius=28)
         if os.path.exists(cov_path):
             _paste_tilted_card_image(canvas, cov_path, center=(W - 195, card_bot - 95), img_size=(250, 250), angle=5.0, border=12, bottom_extra=0, radius=16)
-        _draw_rounded_card(canvas, (64, 1405, W - 64, 1565), radius=32, fill=CREAM)
-        f_c = _load_font("body", 32, "ExtraBold")
-        cy = 1442
-        for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
-            tb = d.textbbox((0, 0), ln, font=f_c)
-            d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=TEXT_DARK + (255,))
-            cy += 44
+        _draw_rounded_card(canvas, (64, 1375, W - 64, 1605), radius=32, fill=CREAM)
+        if subtext:
+            f_s = _load_font("body", 27, "SemiBold")
+            sy = 1400
+            for ln in _wrap_text(d, subtext, f_s, W - 190)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_s)
+                d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_s, fill=TEXT_DARK + (255,))
+                sy += 36
+            _draw_pill(canvas, W // 2, 1495, cta, fill=MINT, text_color=WHITE, font_size=27, pad_x=26, pad_y=12)
+        else:
+            f_c = _load_font("body", 32, "ExtraBold")
+            cy = 1442
+            for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_c)
+                d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=TEXT_DARK + (255,))
+                cy += 44
         _paste_logo(canvas, W // 2, 1650, max_h=140)
     elif chosen == "polaroid":
         canvas = _draw_flyer_bg(W, H, mode="visitenkarte")
@@ -986,13 +1090,22 @@ def render_ig_story(
         _paste_tilted_card_image(canvas, photo_path, center=(W // 2, 835), img_size=(800, 820), angle=-2.2, border=28, bottom_extra=40, radius=22)
         if os.path.exists(cov_path):
             _paste_tilted_card_image(canvas, cov_path, center=(825, 1185), img_size=(260, 260), angle=5.5, border=12, bottom_extra=0, radius=16)
-        _draw_rounded_card(canvas, (64, 1385, W - 64, 1595), radius=32, fill=WHITE)
-        f_c = _load_font("body", 32, "ExtraBold")
-        cy = 1440
-        for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
-            tb = d.textbbox((0, 0), ln, font=f_c)
-            d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
-            cy += 44
+        _draw_rounded_card(canvas, (64, 1375, W - 64, 1605), radius=32, fill=WHITE)
+        if subtext:
+            f_s = _load_font("body", 27, "SemiBold")
+            sy = 1400
+            for ln in _wrap_text(d, subtext, f_s, W - 190)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_s)
+                d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_s, fill=TEXT_DARK + (255,))
+                sy += 36
+            _draw_pill(canvas, W // 2, 1495, cta, fill=YELLOW, text_color=TEXT_DARK, font_size=27, pad_x=26, pad_y=12)
+        else:
+            f_c = _load_font("body", 32, "ExtraBold")
+            cy = 1442
+            for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_c)
+                d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
+                cy += 44
         _paste_logo(canvas, W // 2, 1650, max_h=140)
     else:
         # Standard "arc" Flyer-Story
@@ -1005,18 +1118,27 @@ def render_ig_story(
             d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_h, fill=WHITE + (255,))
             y += 70
         card_top = max(y + 30, 380)
-        card_bot = 1320
+        card_bot = 1300
         _draw_rounded_card(canvas, (64, card_top, W - 64, card_bot), radius=38, fill=WHITE)
         _paste_photo_rounded(canvas, photo_path, (84, card_top + 20, W - 84, card_bot - 20), radius=28)
         if os.path.exists(cov_path):
             _paste_tilted_card_image(canvas, cov_path, center=(W - 195, card_bot - 95), img_size=(250, 250), angle=5.0, border=12, bottom_extra=0, radius=16)
-        _draw_rounded_card(canvas, (64, 1405, W - 64, 1565), radius=32, fill=WHITE)
-        f_c = _load_font("body", 32, "ExtraBold")
-        cy = 1442
-        for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
-            tb = d.textbbox((0, 0), ln, font=f_c)
-            d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
-            cy += 44
+        _draw_rounded_card(canvas, (64, 1375, W - 64, 1605), radius=32, fill=WHITE)
+        if subtext:
+            f_s = _load_font("body", 27, "SemiBold")
+            sy = 1400
+            for ln in _wrap_text(d, subtext, f_s, W - 190)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_s)
+                d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_s, fill=TEXT_DARK + (255,))
+                sy += 36
+            _draw_pill(canvas, W // 2, 1495, cta, fill=MINT, text_color=WHITE, font_size=27, pad_x=26, pad_y=12)
+        else:
+            f_c = _load_font("body", 32, "ExtraBold")
+            cy = 1442
+            for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_c)
+                d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
+                cy += 44
         _paste_logo(canvas, W // 2, 1650, max_h=140)
 
     os.makedirs(os.path.dirname(out_path), exist_ok=True)

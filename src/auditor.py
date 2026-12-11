@@ -42,7 +42,7 @@ def audit_input_image(image_path: str, use_vision: bool = True) -> Tuple[bool, s
     if use_vision and os.environ.get("GEMINI_API_KEY", "").strip():
         vprompt = (
             "Prüfe dieses Bild für Instagram/Pinterest-Werbung der Kinderbuchreihe 'K wie Kinderbuch' "
-            "(ABC-Kinderbücher Tiere/Berufe für Kinder von 3–7 Jahren). "
+            "(ABC-Kinderbücher Tiere/Berufe für Kindergarten & Vorschule). "
             "Antworte als JSON: {\"approved\": true/false, \"reason\": \"kurze deutsche Begründung\", "
             "\"detected_book\": \"tiere\"|\"berufe\"|\"unknown\"}. "
             "Setze approved=false nur, wenn das Bild offensichtlich unpassend ist (z. B. internes Meeting, "
@@ -86,6 +86,8 @@ def audit_generated_post(
         issues.append("Deutscher Dativ-Fehler ('mit Tiere'/'mit Berufe' statt 'mit Tieren'/'mit Berufen').")
     if re.search(r"\b(fuer|ueber|koennen|moechte)\b", full_text):
         issues.append("Fehlende Umlaute (ae/oe/ue) im deutschen Text.")
+    if re.search(r"ab\s+\d+\s+jahr|\d+\s*[–-]\s*\d+\s+jahr", full_text):
+        issues.append("Ungewünschte Altersempfehlung im Text gefunden.")
 
     # 3. Hashtags pruefen (genau 5 empfohlen, mind. 3)
     tags = re.findall(r"#\w+", caption)

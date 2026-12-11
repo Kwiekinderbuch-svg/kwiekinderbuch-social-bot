@@ -103,7 +103,7 @@ def _build_varied_fallback(
     hashtags = hash_sets.get(book_key, hash_sets["general_books"])[:5]
 
     if focus == "grammar":
-        badge = "Sprachförderung · Ab 3 Jahren"
+        badge = "Sprachförderung · K wie Kinderbuch"
         headline = "Warum Kinder unsere 3-Satz-Struktur lieben"
         subline = "Spielerisch Artikel, Pronomen und Plural entdecken"
         hash_key = "pedagogy_grammar"
@@ -118,7 +118,7 @@ def _build_varied_fallback(
             (
                 "Hi ihr Lieben 💛\n\n"
                 "oft werden wir gefragt, warum wir unsere Texte bewusst so klar aufbauen: "
-                "Lesenlernen darf sich für Kinder ab 3 Jahren nicht nach Schule anfühlen. "
+                "Lesenlernen darf sich für kleine Weltentdecker nicht nach Schule anfühlen. "
                 f"Durch feste Sätze und große Buchstaben in „{book['title']}“ gewinnen Kinder "
                 "Sicherheit beim Mitsprechen und Entdecken."
             ),
@@ -134,7 +134,7 @@ def _build_varied_fallback(
                 "Wir sind Kevin und Jan – beide Anfang 30, gelernte Kfz-Mechatroniker und Ingenieure. "
                 "Als Jan Papa wurde, entstand im gemeinsamen Urlaub die Idee zu einer eigenen ABC-Reihe: "
                 "große Buchstaben, liebevolle Bilder, eine klare Struktur und kleine Mitmach-Fragen für "
-                "Kinder von 3 bis 7 Jahren."
+                "kleine Weltentdecker."
             ),
             (
                 "Hallo ihr Lieben 😊\n\n"
@@ -151,7 +151,7 @@ def _build_varied_fallback(
         bodies = [
             (
                 "Hi ihr Lieben 💛📚\n\n"
-                f"ihr sucht ein liebevolles Vorlesebuch für kleine Entdecker ab 3 Jahren? "
+                f"ihr sucht ein liebevolles Vorlesebuch für kleine Entdecker? "
                 f"In „{book['title']}“ erwarten euch 26 bunte Seiten von A bis Z – mit klaren "
                 "Wörtern, leicht verständlichen Sätzen und Fragen zum gemeinsamen Überlegen."
             ),
@@ -199,11 +199,11 @@ def _build_varied_fallback(
         "headline": headline,
         "subline": subline,
         "ig_caption": ig_caption,
-        "pin_title": f"{book['title']} | ABC lernen ab 3 Jahren ({book.get('price_eur', '11,99 €')})",
+        "pin_title": f"{book['title']} | Spielerisch ABC lernen ({book.get('price_eur', '11,99 €')})",
         "pin_description": (
             f"Spielerisch das Alphabet, neue Wörter und erste Grammatik (Artikel, Pronomen, Singular & Plural) "
             f"entdecken – mit großen Buchstaben, bunten Illustrationen und Mitmach-Fragen. "
-            f"Ideal für Kinder von 3–7 Jahren, Kindergarten und Vorschule. Jetzt bei Amazon ansehen!"
+            f"Ideal für kleine Entdecker, Kindergarten und Vorschule. Jetzt bei Amazon ansehen!"
         ),
         "pin_bullets": [
             "Große Buchstaben & bunte Bilder",
@@ -252,8 +252,9 @@ def build_post_copy(
 STRENGE REGELN:
 1. DEUTSCHE RECHTSCHREIBUNG & GRAMMATIK ZU 100 % KORREKT:
    - Prüfe jeden Satz penibel auf Kasus (z. B. "mit Tieren", "mit Berufen", "unser Tier-ABC" – NIEMALS "mit Tiere"), Groß-/Kleinschreibung, Kommasetzung und flüssige Sätze.
-2. NICHTS NEUES ERFINDEN:
+2. NICHTS NEUES ERFINDEN & KEINE ALTERSEMPFEHLUNG:
    - Erfinde keine neuen Buchfakten, keine anderen Preise als {book.get('price_eur', '11,99 €')}, keine Rabatte und erwähne keine unveröffentlichten Bücher (wie Fahrzeuge).
+   - Nenne KEINE Altersangaben (kein „ab 3 Jahren“, kein „3–7 Jahre“); schreibe stattdessen z. B. „kleine Weltentdecker“ oder „Kindergarten & Vorschule“.
 3. PERSÖNLICHER STIL AUS VORHANDENEN BESCHREIBUNGEN:
    - Nimm dir echte Formulierungen, Tonfall und Satzbausteine aus euren bisherigen Instagram-Captions als Vorbild, aber formuliere daraus eine eigenständige, abwechslungsreiche, warme Caption (nicht einfach die immer gleiche Standard-Aufzählung kopieren!).
    - Schreibe herzlich in der Wir-Perspektive ("wir", signiert z. B. "Eure Kevin und Jan ☺️") und sprich Eltern/Erzieher per "ihr"/"euer" an.

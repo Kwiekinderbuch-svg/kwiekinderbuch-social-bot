@@ -76,7 +76,7 @@ def main() -> None:
             "instagram": "@k_wie_kinderbuch",
             "pinterest": "@kwiekinderbuch",
             "email": "kwiekinderbuch@gmx.de",
-            "target_age": "ca. 3–7 Jahre (Kindergarten & Vorschule)",
+            "target_group": "Kindergarten, Vorschule & kleine Weltentdecker",
             "origin_story": (
                 "Kevin und Jan (beide Anfang 30, gelernte Kfz-Mechatroniker und Ingenieure in der "
                 "Automobilindustrie) sind seit ihrer Ausbildung unzertrennliche Freunde. Mit ihren "
@@ -129,7 +129,7 @@ def main() -> None:
             "pronouns": "Wir-Perspektive (wir/uns, signiert mit 'Eure Kevin und Jan'), Leser mit 'ihr'/'euer' ansprechen",
             "tone": "Herzlich, nahbar, authentisch, bodenständig, eltern- und kita-freundlich – niemals reißerisch",
             "strict_rules": [
-                "KEINE neuen Buchfakten, Preise oder Fantasie-Eigenschaften erfinden",
+                "KEINE neuen Buchfakten, Preise, Altersempfehlungen oder Fantasie-Eigenschaften erfinden",
                 "Preise immer exakt nennen (11,99 € Taschenbuch auf Amazon)",
                 "Nur Live-Bücher bewerben (Band 1: Tiere, Band 2: Berufe)",
                 "Genau 5 passende deutsche Hashtags am Ende",
@@ -141,7 +141,7 @@ def main() -> None:
                 "berufe": ["#kinderbuch", "#berufe", "#lernenmitspaß", "#vorlesen", "#elternundkinder"],
                 "founders_story": ["#kinderbuch", "#kinderbuchautoren", "#vorlesen", "#papaalltag", "#herzensprojekt"],
                 "pinterest_seo": [
-                    "ABC Kinderbuch ab 3 Jahren",
+                    "ABC Kinderbuch für kleine Entdecker",
                     "Kinderbuch Sprachförderung",
                     "Buchstaben lernen Vorschule",
                     "Vorlesebuch Kinder",
@@ -180,7 +180,7 @@ def main() -> None:
                     "Kfz-Mechatroniker – und zusammen mit meinem Kumpel Jan habe ich unsere "
                     "ABC-Reihe ins Leben gerufen. Uns war wichtig: große Buchstaben, bunte Bilder, "
                     "eine klare 3-Satz-Struktur und auf vielen Seiten eine kleine Mitmach-Frage "
-                    "für Kinder ab etwa 3 Jahren."
+                    "für kleine Weltentdecker."
                 ),
                 (
                     "Heute nehmen wir euch kurz mit an unseren Vorlesetisch 📖✨ Auf der linken Seite "

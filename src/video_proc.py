@@ -232,7 +232,7 @@ def _render_endcard_png(book: Dict[str, Any], out_png: str) -> str:
     d.rectangle((0, 0, W, 520), fill=MINT + (255,))
     d.ellipse((-160, 400, W + 160, 650), fill=CREAM + (255,))
 
-    y = _draw_pill(canvas, W // 2, 150, f"Ab 3 Jahren · {book.get('price_eur', '11,99 €')} bei Amazon", fill=YELLOW, text_color=TEXT_DARK, font_size=30) + 34
+    y = _draw_pill(canvas, W // 2, 150, f"K wie Kinderbuch · {book.get('price_eur', '11,99 €')} bei Amazon", fill=YELLOW, text_color=TEXT_DARK, font_size=30) + 34
     f_h = _load_font("display", 58, "Bold")
     for ln in _wrap_text(d, book.get("title", "K wie Kinderbuch"), f_h, W - 140)[:2]:
         tb = d.textbbox((0, 0), ln, font=f_h)

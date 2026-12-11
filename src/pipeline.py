@@ -22,7 +22,7 @@ sys.path.insert(0, REPO_ROOT)
 
 from src.auditor import audit_generated_post, audit_input_image
 from src.content_gen import build_post_copy
-from src.knowledge import get_book_or_series, get_verified_assets
+from src.knowledge import get_abc_sample, get_book_or_series, get_verified_assets
 from src.publishers import (
     fetch_instagram_recent_media,
     publish_instagram_carousel,
@@ -484,30 +484,72 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
     book = get_book_or_series(book_key)
     season = get_active_seasonal_event()
 
-    story_headlines = [
-        f"Schon entdeckt? {book['short_name']}-ABC",
-        "Spielerisch Buchstaben & Sprache entdecken",
-        "Perfekt zum gemeinsamen Vorlesen",
-        f"Ab 3 Jahren · {book['price_eur']} bei Amazon",
-    ]
-    if season:
-        story_headlines.append(f"{season['name']}-Tipp für kleine Entdecker")
-        badge = season["badge_hint"]
-    else:
-        badge = random.choice(["Schon gesehen?", "Aus unserem ABC-Buch", "Vorlesetipp · Ab 3 J."])
+    # 5 deutlich verschiedene Story-Modi (mal erklaeren, vorstellen, einblick, mitmachen, anwerben)
+    all_modes = ["erklären", "vorstellen", "einblick", "mitmachen", "anwerben"]
+    last_mode = hist.get("last_mode", "")
+    mode_pool = [m for m in all_modes if m != last_mode]
+    story_mode = random.choice(mode_pool)
+    abc_sample = get_abc_sample(book_key)
+
+    subtext = ""
+    cta_text = None
+    story_photo = src_jpg
+    if story_mode == "erklären":
+        badge = "So funktioniert's · 3-Satz-Prinzip"
+        headline = "Warum unsere Bücher Kindern Halt geben"
+        subtext = "1. Artikel + Singular • 2. Pronomen • 3. Plural / Ort"
+        cta_text = f"Neugierig? Schreib uns \"{book.get('dm_keyword', 'TIERE')}\"!"
+    elif story_mode == "vorstellen":
+        badge = "Die Autoren · Kevin & Jan"
+        headline = "Zwei Kfz-Mechatroniker machen Kinderbücher"
+        subtext = "Entstanden aus Freundschaft, Spaziergängen & Papa-Alltag"
+        cta_text = "Folgt uns für noch mehr Einblicke ins Buch!"
+        founders_p = os.path.join(REPO_ROOT, "assets", "founders_cutout.png")
+        if os.path.exists(founders_p) and random.random() < 0.5:
+            story_photo = founders_p
+    elif story_mode == "einblick":
+        badge = f"Blick ins {book['short_name']}-ABC"
+        headline = f"{abc_sample['letter']} wie {abc_sample['word']} entdecken"
+        subtext = abc_sample.get("text", "")[:92]
+        cta_text = f"Hol dir Band {book.get('band', '1')} für {book['price_eur']} – schreib \"{book.get('dm_keyword', 'TIERE')}\"!"
+    elif story_mode == "mitmachen":
+        badge = "Mitmach-Rätsel für euch"
+        q = abc_sample.get("task") or "Welches Thema soll als Nächstes kommen?"
+        headline = q if len(q) <= 44 else f"Rätsel zu {abc_sample['letter']} wie {abc_sample['word']}"
+        subtext = q if len(q) > 44 else "Schaut gemeinsam auf das Bild und ratet mit!"
+        cta_text = "Antwortet uns gerne direkt hier in der Story!"
+    else:  # anwerben
+        if season:
+            badge = season["badge_hint"]
+            headline = f"{season['name']}-Geschenk mit Herz"
+            subtext = season["caption_hint"][:92]
+        else:
+            badge = f"Buchtipp · {book['price_eur']} bei Amazon"
+            headline = f"Entdeckt unser {book['short_name']}-ABC!"
+            subtext = "Große Buchstaben, bunte Bilder & Mitmach-Fragen"
+        cta_text = f"Schreib uns \"{book.get('dm_keyword', 'TIERE')}\" für den Amazon-Link!"
+
+    last_layout = hist.get("last_layout", "")
+    layout_pool = [l for l in ("arc", "polaroid", "mint", "clean") if l != last_layout]
+    chosen_story_layout = random.choice(layout_pool)
 
     story_filename = f"{story_id}.jpg"
     story_out = os.path.join(out_dir, story_filename)
     render_ig_story(
-        photo_path=src_jpg,
+        photo_path=story_photo,
         out_path=story_out,
         book=book,
-        headline=random.choice(story_headlines),
+        headline=headline,
         badge=badge,
+        cta_text=cta_text,
+        subtext=subtext,
+        layout=chosen_story_layout,
     )
 
     used.append(chosen_item["id"])
     hist["used_ids"] = used[-40:]
+    hist["last_mode"] = story_mode
+    hist["last_layout"] = chosen_story_layout
     with open(hist_path, "w", encoding="utf-8") as f:
         json.dump(hist, f, ensure_ascii=False, indent=2)
 
@@ -517,6 +559,8 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
         "draft_id": story_id,
         "chat_id": chat_id,
         "type": "daily_story",
+        "story_mode": story_mode,
+        "story_layout": chosen_story_layout,
         "source_id": chosen_item["id"],
         "permalink": chosen_item.get("permalink", ""),
         "book_title": book["title"],
@@ -532,7 +576,12 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
             "sendPhoto",
             data={
                 "chat_id": chat_id,
-                "caption": f"📌 <b>Täglicher Story-Entwurf (<code>{html.escape(story_id)}</code>)</b>\n📚 <b>Buch:</b> {html.escape(book['title'])}\n🖼️ <b>Quelle:</b> {html.escape(meta.get('permalink') or meta['source_id'])}",
+                "caption": (
+                    f"📌 <b>Täglicher Story-Entwurf (<code>{html.escape(story_id)}</code>)</b>\n"
+                    f"🎭 <b>Typ:</b> {html.escape(story_mode.capitalize())} ({html.escape(chosen_story_layout)})\n"
+                    f"📚 <b>Buch:</b> {html.escape(book['title'])}\n"
+                    f"🖼️ <b>Quelle:</b> {html.escape(meta.get('permalink') or meta['source_id'])}"
+                ),
                 "parse_mode": "HTML",
                 "reply_markup": json.dumps({
                     "inline_keyboard": [

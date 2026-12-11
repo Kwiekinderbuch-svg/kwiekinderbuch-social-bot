@@ -42,7 +42,7 @@ def get_active_seasonal_event(today: Optional[datetime.date] = None) -> Optional
             {
                 "id": "nikolaus",
                 "name": "Nikolaus",
-                "badge_hint": "Nikolaus-Idee · Ab 3 J.",
+                "badge_hint": "Nikolaus-Idee · K wie Kinderbuch",
                 "caption_hint": "Perfekt als liebevolle Kleinigkeit für den Nikolausstiefel (11,99 € auf Amazon).",
                 "hashtag": "#nikolausgeschenk",
             },
@@ -53,7 +53,7 @@ def get_active_seasonal_event(today: Optional[datetime.date] = None) -> Optional
             {
                 "id": "weihnachten",
                 "name": "Weihnachten",
-                "badge_hint": "Weihnachtstipp · Ab 3 J.",
+                "badge_hint": "Weihnachtstipp · K wie Kinderbuch",
                 "caption_hint": "Eine liebevolle Geschenkidee für unter den Weihnachtsbaum – und für gemütliche Vorlesestunden im Advent.",
                 "hashtag": "#weihnachtsgeschenk",
             },
@@ -64,7 +64,7 @@ def get_active_seasonal_event(today: Optional[datetime.date] = None) -> Optional
             {
                 "id": "ostern",
                 "name": "Ostern",
-                "badge_hint": "Oster-Tipp · Ab 3 J.",
+                "badge_hint": "Oster-Tipp · K wie Kinderbuch",
                 "caption_hint": "Eine sinnvolle Überraschung fürs Osterkörbchen statt nur Süßigkeiten – ideal zum gemeinsamen Entdecken.",
                 "hashtag": "#ostergeschenk",
             },
@@ -75,7 +75,7 @@ def get_active_seasonal_event(today: Optional[datetime.date] = None) -> Optional
             {
                 "id": "welttag_des_buches",
                 "name": "Welttag des Buches",
-                "badge_hint": "Lesefreude · Ab 3 J.",
+                "badge_hint": "Lesefreude · K wie Kinderbuch",
                 "caption_hint": "Passend rund um den Welttag des Buches: gemeinsam Vorlesen macht Kinder stark für Sprache und Welt.",
                 "hashtag": "#welttagdesbuches",
             },
@@ -86,7 +86,7 @@ def get_active_seasonal_event(today: Optional[datetime.date] = None) -> Optional
             {
                 "id": "kita_vorschulstart",
                 "name": "Kita- & Vorschulstart",
-                "badge_hint": "Vorschulstart · Ab 3 J.",
+                "badge_hint": "Vorschulstart · K wie Kinderbuch",
                 "caption_hint": "Ideal zum Start in die neue Kita- oder Vorschulzeit – spielerisch Buchstaben und erste Wörter entdecken.",
                 "hashtag": "#vorschulstart",
             },
@@ -97,7 +97,7 @@ def get_active_seasonal_event(today: Optional[datetime.date] = None) -> Optional
             {
                 "id": "weltkindertag",
                 "name": "Weltkindertag",
-                "badge_hint": "Weltkindertag · Ab 3 J.",
+                "badge_hint": "Weltkindertag · K wie Kinderbuch",
                 "caption_hint": "Zum Weltkindertag: Zeit zum gemeinsamen Vorlesen, Lachen und Entdecken schenken.",
                 "hashtag": "#weltkindertag",
             },
