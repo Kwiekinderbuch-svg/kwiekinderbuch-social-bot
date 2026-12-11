@@ -425,6 +425,15 @@ def cmd_publish(args: argparse.Namespace) -> None:
     )
 
 
+def _detect_book_from_caption(caption: str) -> str:
+    low = (caption or "").lower()
+    if any(w in low for w in ("beruf", "notarzt", "hebamme", "erzieher", "feuerwehr", "apotheker")):
+        return "berufe"
+    if any(w in low for w in ("tier", "affe", "bär", "löwe", "qualle", "xenopus", "zebra", "otter")):
+        return "tiere"
+    return random.choice(["tiere", "berufe", "both"])
+
+
 def cmd_daily_story_draft(args: argparse.Namespace) -> None:
     ig_token = os.environ["META_ACCESS_TOKEN"].strip()
     ig_user_id = os.environ["META_IG_USER_ID"].strip()
