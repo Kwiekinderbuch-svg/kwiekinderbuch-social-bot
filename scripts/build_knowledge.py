@@ -5,10 +5,25 @@ rein lesend aus dem iCloud-Projektlaufwerk (dort wird nichts veraendert).
 """
 import json
 import os
+import fitz
 from PIL import Image
 
 ICLOUD_ROOT = r"D:\iCloudDrive\01_Projekt_Buch\01_KwieKinderbuch"
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def extract_pdf_front_cover(pdf_path: str, dst: str) -> None:
+    doc = fitz.open(pdf_path)
+    page = doc[0]
+    pix = page.get_pixmap(dpi=150)
+    im = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+    w, h = im.size
+    bleed_y = int(h * 0.02)
+    cov_h = h - 2 * bleed_y
+    front = im.crop((w - cov_h - bleed_y, bleed_y, w - bleed_y, h - bleed_y))
+    front.thumbnail((900, 900), Image.Resampling.LANCZOS)
+    front.save(dst, "JPEG", quality=92, optimize=True)
+    print(f"Extracted cover {dst} ({os.path.getsize(dst)} bytes)")
 
 
 def save_resized(src: str, dst: str, max_px: int = 900, fmt: str = "JPEG", quality: int = 88) -> None:
@@ -26,17 +41,13 @@ def main() -> None:
     assets_dir = os.path.join(REPO_ROOT, "assets")
     os.makedirs(assets_dir, exist_ok=True)
 
-    save_resized(
-        os.path.join(ICLOUD_ROOT, r"03_Programm\bilder\Tiere\cover.png"),
+    extract_pdf_front_cover(
+        os.path.join(ICLOUD_ROOT, r"03_Programm\pptx\Tiere_de_ABC\Tiere__de__ABC_Cover_V2.pdf"),
         os.path.join(assets_dir, "cover_tiere.jpg"),
-        900,
-        "JPEG",
     )
-    save_resized(
-        os.path.join(ICLOUD_ROOT, r"03_Programm\bilder\Berufe_Buch1\cover.png"),
+    extract_pdf_front_cover(
+        os.path.join(ICLOUD_ROOT, r"03_Programm\pptx\Berufe_de_ABC\Berufe__de__ABC_Cover.pdf"),
         os.path.join(assets_dir, "cover_berufe.jpg"),
-        900,
-        "JPEG",
     )
     save_resized(
         os.path.join(ICLOUD_ROOT, r"04_LOGO_QR-Code\KINDERBUCH LOGO transparent.png"),
@@ -150,8 +161,39 @@ def main() -> None:
                 "both": "👉 Kommentiere TIERE oder BERUFE für den direkten Amazon-Link per Nachricht – alle Bände findest du auch über den Link in unserer Bio 🔗.",
             },
             "example_captions": [
-                "Hi ihr Lieben 💛📚 heute möchten wir euch einen kleinen Einblick in unser ABC-Buch über Berufe geben. Dabei ist die Struktur der Sätze immer gleich aufgebaut und gibt Kindern Sicherheit beim Lesen und Entdecken. Zusätzlich gibt es auf jeder Seite eine Mitmach-Frage zum gemeinsamen Überlegen und Zählen. Was ist euer Lieblingsberuf oder der eurer Kinder? 💬",
-                "Nicht jedes Kinderbuch muss möglichst viele unterschiedliche Dinge gleichzeitig machen. Manchmal ist gerade die Wiederholung das, was Kindern hilft, Sprache zu entdecken. Unsere ABC-Bücher folgen deshalb einer bewusst gleichbleibenden Struktur – mit großen Buchstaben, bunten Bildern und ersten spielerischen Grammatik-Impulsen.",
+                (
+                    "Hi ihr Lieben 💛📚 heute möchten wir euch anhand von ausgewählten Seiten einen "
+                    "Einblick in unser ABC-Buch über Berufe geben 👩‍🚒👨‍⚕️👩‍🍳 Dabei ist die Struktur der "
+                    "Sätze immer gleich aufgebaut und gibt Kindern so Sicherheit beim Lesen und "
+                    "Vorlesen 📖🔤 Außerdem gibt es auf jeder Seite eine Mitmach-Frage, um gemeinsam "
+                    "zu überlegen und zu zählen 🤝 Was ist euer Lieblingsberuf oder der eurer Kinder? 💬"
+                ),
+                (
+                    "Nicht jedes Kinderbuch muss möglichst viele unterschiedliche Dinge gleichzeitig "
+                    "machen. Manchmal ist gerade die Wiederholung das, was Kindern hilft, Sprache zu "
+                    "entdecken. Unsere ABC-Bücher folgen deshalb einer bewusst gleichbleibenden "
+                    "Struktur – so wissen Kinder, was sie erwartet, können mitsprechen und "
+                    "entdecken ganz nebenbei neue Wörter und erste Grammatik."
+                ),
+                (
+                    "Wer steht eigentlich hinter K wie Kinderbuch? 👋 Ich bin Kevin, Ingenieur und "
+                    "Kfz-Mechatroniker – und zusammen mit meinem Kumpel Jan habe ich unsere "
+                    "ABC-Reihe ins Leben gerufen. Uns war wichtig: große Buchstaben, bunte Bilder, "
+                    "eine klare 3-Satz-Struktur und auf vielen Seiten eine kleine Mitmach-Frage "
+                    "für Kinder ab etwa 3 Jahren."
+                ),
+                (
+                    "Heute nehmen wir euch kurz mit an unseren Vorlesetisch 📖✨ Auf der linken Seite "
+                    "startet jeder Buchstabe ganz ruhig und übersichtlich – rechts wartet dann die "
+                    "passende Illustration zum gemeinsamen Entdecken. So bleibt das ABC-Lernen "
+                    "spielerisch und fühlt sich nie nach Schule an."
+                ),
+                (
+                    "Manchmal fragen uns Eltern, warum unsere Sätze in jedem Band ähnlich aufgebaut "
+                    "sind: Satz 1 startet mit dem Artikel (der/die/das) im Singular, Satz 2 knüpft "
+                    "mit dem Pronomen an und Satz 3 zeigt den Plural bzw. den Arbeitsort. Genau "
+                    "diese Wiederkehr gibt kleinen Weltentdeckern Halt und stärkt das Sprachgefühl."
+                ),
             ],
         },
         "books_content": {

@@ -144,7 +144,7 @@ def cmd_render(args: argparse.Namespace) -> None:
         )
         pin_url = f"{PAGES_BASE_URL}/media/{draft_id}/pinterest_pin.jpg"
     elif args.format == "single":
-        cta_pill = f"Kommentiere {book.get('dm_keyword', 'TIERE')} fuer den Link"
+        cta_pill = f"Kommentiere {book.get('dm_keyword', 'TIERE')} für den Link"
         single_path = render_ig_single(
             photo_path=preview_img_for_audit,
             out_path=os.path.join(media_out_dir, "ig_single.jpg"),

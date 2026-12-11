@@ -79,6 +79,13 @@ def audit_generated_post(
     if any(bad in combined for bad in ["12,99", "12.99", "13 €", "13€", "13,00"]):
         issues.append("Veralteter Preis (12,99 € / 13 €) gefunden – aktueller Amazon-Preis ist 11,99 €.")
 
+    # 2b. Typische deutsche Grammatik- oder Umlautfehler abfangen
+    full_text = f"{post_copy.get('headline', '')}\n{post_copy.get('subline', '')}\n{caption}".lower()
+    if re.search(r"\bmit\s+tiere\b|\bmit\s+berufe\b", full_text):
+        issues.append("Deutscher Dativ-Fehler ('mit Tiere'/'mit Berufe' statt 'mit Tieren'/'mit Berufen').")
+    if re.search(r"\b(fuer|ueber|koennen|moechte)\b", full_text):
+        issues.append("Fehlende Umlaute (ae/oe/ue) im deutschen Text.")
+
     # 3. Hashtags pruefen (genau 5 empfohlen, mind. 3)
     tags = re.findall(r"#\w+", caption)
     if len(tags) < 3 or len(tags) > 7:

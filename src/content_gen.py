@@ -1,22 +1,34 @@
 # -*- coding: utf-8 -*-
 """
 Erstellt Captions, Slide-Texte und Pinterest-SEO-Texte strikt aus brand_knowledge.json
-und books.json (kein Erfinden neuer Fakten). Nutzt optional Google Gemini Free Tier.
+und books.json (kein Erfinden neuer Fakten). Nutzt Google Gemini Free Tier mit
+Abwechslung im persoenlichen Stil von Kevin & Jan und 100 % korrekter deutscher Grammatik.
 """
 import base64
 import json
 import os
 import random
+import re
 from typing import Any, Dict, List, Optional
 import requests
 
 from .knowledge import get_abc_sample, get_book_or_series, load_brand_knowledge
 
 
+def _strip_json_fences(raw: str) -> str:
+    txt = (raw or "").strip()
+    if txt.startswith("```"):
+        txt = re.sub(r"^```(?:json)?\s*", "", txt)
+        txt = re.sub(r"\s*```$", "", txt)
+    return txt.strip()
+
+
 def _call_gemini(prompt: str, image_path: Optional[str] = None, api_key: Optional[str] = None) -> Optional[str]:
     key = (api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
     if not key:
+        print("[Gemini] Kein GEMINI_API_KEY gesetzt – nutze lokalen Vorlagen-Mix.")
         return None
+
     parts: List[Dict[str, Any]] = [{"text": prompt}]
     if image_path and os.path.exists(image_path):
         with open(image_path, "rb") as f:
@@ -25,87 +37,134 @@ def _call_gemini(prompt: str, image_path: Optional[str] = None, api_key: Optiona
         mime = "image/png" if ext == ".png" else "image/jpeg"
         parts.append({"inline_data": {"mime_type": mime, "data": b64}})
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={key}"
     payload = {
         "contents": [{"parts": parts}],
-        "generationConfig": {"temperature": 0.35, "responseMimeType": "application/json"},
+        "generationConfig": {"temperature": 0.55, "responseMimeType": "application/json"},
     }
-    try:
-        r = requests.post(url, json=payload, timeout=30)
-        if r.status_code != 200:
-            return None
-        data = r.json()
-        return data["candidates"][0]["content"]["parts"][0]["text"]
-    except Exception:
-        return None
+    for model in ("gemini-2.5-flash", "gemini-2.0-flash"):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        try:
+            r = requests.post(url, json=payload, timeout=35)
+            if r.status_code == 200:
+                data = r.json()
+                text = data["candidates"][0]["content"]["parts"][0]["text"]
+                print(f"[Gemini] Erfolg mit Modell {model}.")
+                return text
+            print(f"[Gemini] {model} HTTP {r.status_code}: {r.text[:240]}")
+        except Exception as e:
+            print(f"[Gemini] {model} Fehler: {e}")
+    return None
 
 
-def build_post_copy(
+def _book_label_grammatical(book_key: str) -> str:
+    if book_key == "tiere":
+        return "Tier-ABC"
+    if book_key == "berufe":
+        return "Berufe-ABC"
+    return "ABC-Kinderbuch"
+
+
+def _build_varied_fallback(
     book_key: str,
     focus: str,
-    user_note: str = "",
-    image_path: Optional[str] = None,
-    letter_hint: Optional[str] = None,
+    book: Dict[str, Any],
+    abc_sample: Dict[str, str],
+    kb: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """
-    Erzeugt Slide-Headlines, Instagram-Caption und Pinterest-Titel/Beschreibung
-    ausschliesslich aus der verifizierten Wissensbasis.
-    """
-    kb = load_brand_knowledge()
-    book = get_book_or_series(book_key)
-    abc_sample = get_abc_sample(book_key, letter_hint)
+    label = _book_label_grammatical(book_key)
+    cta_map = kb["voice_and_caption_rules"]["cta_templates"]
+    cta = cta_map.get(book_key, cta_map["both"])
+    hash_sets = kb["voice_and_caption_rules"]["hashtag_sets"]
+    hashtags = hash_sets.get(book_key, hash_sets["general_books"])[:5]
 
-    # Fallback / deterministische Basis-Auswahl (funktioniert immer auch ohne API-Key)
-    hooks = kb["voice_and_caption_rules"]["proven_hooks"]
     if focus == "grammar":
         badge = "Sprachförderung · Ab 3 Jahren"
         headline = "Warum Kinder unsere 3-Satz-Struktur lieben"
         subline = "Spielerisch Artikel, Pronomen und Plural entdecken"
-        ig_hook = "Kinder lieben Wiederholung – auch in ihren Büchern. 📖✨"
         hash_key = "pedagogy_grammar"
+        bodies = [
+            (
+                "Kinder lieben Wiederholung – auch in ihren Büchern. 📖✨\n\n"
+                f"In unserem {label} folgt jede Seite einer ruhigen, immer gleichen 3-Satz-Struktur: "
+                "erst der Artikel im Singular, dann das passende Pronomen und zum Schluss der Plural bzw. "
+                "der Arbeitsort. So wissen kleine Entdecker sofort, was sie erwartet, und bekommen ganz "
+                "nebenbei ein Gefühl für Sprache."
+            ),
+            (
+                "Hi ihr Lieben 💛\n\n"
+                "oft werden wir gefragt, warum wir unsere Texte bewusst so klar aufbauen: "
+                "Lesenlernen darf sich für Kinder ab 3 Jahren nicht nach Schule anfühlen. "
+                f"Durch feste Sätze und große Buchstaben in „{book['title']}“ gewinnen Kinder "
+                "Sicherheit beim Mitsprechen und Entdecken."
+            ),
+        ]
     elif focus == "story":
         badge = "Über die Autoren · Kevin & Jan"
-        headline = "Zwei Kfz-Mechatroniker machen Kinderbücher"
+        headline = "Zwei Freunde schreiben Kinderbücher"
         subline = "Wie im Urlaub die Idee zu K wie Kinderbuch entstand"
-        ig_hook = "Wer steht eigentlich hinter K wie Kinderbuch? 👋📚"
         hash_key = "founders_story"
+        bodies = [
+            (
+                "Wer steht eigentlich hinter K wie Kinderbuch? 👋📚\n\n"
+                "Wir sind Kevin und Jan – beide Anfang 30, gelernte Kfz-Mechatroniker und Ingenieure. "
+                "Als Jan Papa wurde, entstand im gemeinsamen Urlaub die Idee zu einer eigenen ABC-Reihe: "
+                "große Buchstaben, liebevolle Bilder, eine klare Struktur und kleine Mitmach-Fragen für "
+                "Kinder von 3 bis 7 Jahren."
+            ),
+            (
+                "Hallo ihr Lieben 😊\n\n"
+                "unsere Geschichten sammeln wir meistens draußen bei langen Spaziergängen mit unseren "
+                "Hündinnen Lucie und Skadi. Unser Ziel war von Anfang an ein Buch, das beim Vorlesen "
+                "richtig Spaß macht und Eltern wie Kindern gemeinsame Entdeckermomente schenkt."
+            ),
+        ]
     elif focus == "buy":
         badge = f"Band {book.get('band', '')} · {book.get('price_eur', '11,99 €')}"
-        headline = f"Das ABC entdecken mit {book.get('short_name', 'K wie Kinderbuch')}"
+        headline = f"Unser {label} spielerisch entdecken"
         subline = "Große Buchstaben, bunte Bilder und Mitmach-Fragen"
-        ig_hook = f"Hi ihr Lieben 💛📚 sucht ihr noch ein liebevolles Buch für kleine Entdecker?"
-        hash_key = book_key if book_key in kb["voice_and_caption_rules"]["hashtag_sets"] else "general_books"
-    else:  # "peek" / Blick ins Buch
-        badge = f"{book.get('short_name', 'ABC-Buch')} · Blick ins Buch"
+        hash_key = book_key if book_key in hash_sets else "general_books"
+        bodies = [
+            (
+                "Hi ihr Lieben 💛📚\n\n"
+                f"ihr sucht ein liebevolles Vorlesebuch für kleine Entdecker ab 3 Jahren? "
+                f"In „{book['title']}“ erwarten euch 26 bunte Seiten von A bis Z – mit klaren "
+                "Wörtern, leicht verständlichen Sätzen und Fragen zum gemeinsamen Überlegen."
+            ),
+            (
+                "A bis Z – so macht Vorlesen richtig Freude! 🌟\n\n"
+                f"Mit „{book['title']}“ trainieren Kinder spielerisch Buchstaben, neue Begriffe und "
+                "erste grammatische Grundlagen – ideal für gemütliche Vorlesestunden zu Hause oder im Kindergarten."
+            ),
+        ]
+    else:  # peek
+        badge = f"{label} · Blick ins Buch"
         headline = f"{abc_sample['letter']} wie {abc_sample['word']} entdecken"
         subline = "Mit bunten Illustrationen und eigener Mitmach-Frage"
-        ig_hook = f"Hi ihr Lieben 💛📚 heute nehmen wir euch mit in unser {book.get('short_name', '')}-ABC!"
-        hash_key = book_key if book_key in kb["voice_and_caption_rules"]["hashtag_sets"] else "general_books"
+        hash_key = book_key if book_key in hash_sets else "general_books"
+        bodies = [
+            (
+                f"Hi ihr Lieben 💛📚 heute nehmen wir euch kurz mit in unser {label}!\n\n"
+                f"Auf den Buchseiten verbinden wir große, gut erkennbare Buchstaben mit bunten "
+                f"Illustrationen und kurzen Sätzen zum Mitsprechen – zum Beispiel bei „{abc_sample['letter']} wie {abc_sample['word']}“. "
+                "Welcher Buchstabe oder welches Wort gefällt euren Kindern am besten?"
+            ),
+            (
+                f"Hallo ihr Lieben, Lust auf einen kleinen Blick in „{book['title']}“? 📖✨\n\n"
+                "Links findet ihr immer den großen Buchstaben mit drei klar aufgebauten Sätzen – rechts "
+                "wartet die passende Illustration mit einer kleinen Frage zum Entdecken und Zählen. "
+                "Was ist euch beim gemeinsamen Vorlesen besonders wichtig?"
+            ),
+        ]
 
-    hashtags = kb["voice_and_caption_rules"]["hashtag_sets"].get(
-        hash_key, kb["voice_and_caption_rules"]["hashtag_sets"]["general_books"]
-    )[:5]
+    hashtags = hash_sets.get(hash_key, hash_sets["general_books"])[:5]
+    chosen_body = random.choice(bodies)
+    ig_caption = f"{chosen_body}\n\n{cta}\nEure Kevin und Jan ☺️\n\n{' '.join(hashtags)}"
 
-    cta_map = kb["voice_and_caption_rules"]["cta_templates"]
-    cta = cta_map.get(book_key, cta_map["both"])
-
-    default_caption = (
-        f"{ig_hook}\n\n"
-        f"In „{book['title']}“ entdecken Kinder ab 3 Jahren spielerisch das ABC, "
-        f"neue Wörter und erste Grammatik-Impulse:\n"
-        f"🔤 Große farbige Buchstaben\n"
-        f"📖 Gleichbleibende 3-Satz-Struktur (gibt Sicherheit beim Lesen & Vorlesen)\n"
-        f"🙋 Mitmach-Fragen auf den Seiten zum gemeinsamen Entdecken\n\n"
-        f"{cta}\n"
-        f"Eure Kevin und Jan ☺️\n\n"
-        f"{' '.join(hashtags)}"
-    )
-
-    result: Dict[str, Any] = {
+    return {
         "badge": badge,
         "headline": headline,
         "subline": subline,
-        "ig_caption": default_caption,
+        "ig_caption": ig_caption,
         "pin_title": f"{book['title']} | ABC lernen ab 3 Jahren ({book.get('price_eur', '11,99 €')})",
         "pin_description": (
             f"Spielerisch das Alphabet, neue Wörter und erste Grammatik (Artikel, Pronomen, Singular & Plural) "
@@ -121,27 +180,61 @@ def build_post_copy(
         "source": "deterministic_knowledge",
     }
 
-    # Optional: Gemini Free Tier verfeinert nur durch Neukombination aus brand_knowledge.json
-    gemini_prompt = f"""Du schreibst einen Social-Media-Beitrag für das Kinderbuch-Projekt 'K wie Kinderbuch' (Autoren: Kevin & Jan).
-STRENGE REGELN (NIEMALS VERLETZEN):
-1. Erfinde KEINE neuen Fakten, keine anderen Preise als {book.get('price_eur', '11,99 €')}, keine Rabatte und erwähne KEINE unveröffentlichten Bücher (wie Fahrzeuge).
-2. Nutze ausschließlich Informationen aus diesen verifizierten Bausteinen:
-   - Buch: {book['title']} | Preis: {book.get('price_eur', '11,99 €')} | DM-Keyword: {book.get('dm_keyword', 'TIERE')}
-   - Story: {kb['brand']['origin_story']}
-   - Pädagogik: {json.dumps(kb['pedagogy'], ensure_ascii=False)}
-   - Beispiel-Seite aus dem Buch: {json.dumps(abc_sample, ensure_ascii=False)}
-   - Nutzer-Fokus: {focus}
-   - Optionaler Hinweis von Kevin: {user_note or 'keiner'}
-3. Tonalität für Instagram: Herzlich, per 'wir/uns' (Eure Kevin und Jan) und 'ihr/euer', mit 'Hi ihr Lieben' oder passendem Hook, kurzer Listenstruktur und genau 5 deutschen Hashtags aus diesem Stil: {json.dumps(hashtags, ensure_ascii=False)}.
-4. CTA am Ende der Instagram-Caption muss zwingend das Kommentar-Stichwort enthalten: {cta}
-5. Wenn ein Bild mitgeschickt wurde, beziehe das sichtbare Buchmotiv kurz ein, ohne etwas dazuzudichten.
 
-Gib exakt dieses JSON zurück:
+def build_post_copy(
+    book_key: str,
+    focus: str,
+    user_note: str = "",
+    image_path: Optional[str] = None,
+    letter_hint: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Erzeugt Slide-Headlines, persoenliche Instagram-Caption und Pinterest-SEO-Text
+    ausschliesslich aus der verifizierten Wissensbasis.
+    """
+    kb = load_brand_knowledge()
+    book = get_book_or_series(book_key)
+    abc_sample = get_abc_sample(book_key, letter_hint)
+
+    result = _build_varied_fallback(book_key, focus, book, abc_sample, kb)
+    cta_map = kb["voice_and_caption_rules"]["cta_templates"]
+    cta = cta_map.get(book_key, cta_map["both"])
+    hash_sets = kb["voice_and_caption_rules"]["hashtag_sets"]
+    hashtags = hash_sets.get(book_key, hash_sets["general_books"])[:5]
+    sample_captions = kb["voice_and_caption_rules"].get("example_captions", [])
+    chosen_examples = random.sample(sample_captions, min(3, len(sample_captions))) if sample_captions else []
+
+    gemini_prompt = f"""Du bist Kevin und Jan vom Kinderbuch-Projekt „K wie Kinderbuch“ und schreibst einen neuen Instagram- & Pinterest-Beitrag.
+
+STRENGE REGELN:
+1. DEUTSCHE RECHTSCHREIBUNG & GRAMMATIK ZU 100 % KORREKT:
+   - Prüfe jeden Satz penibel auf Kasus (z. B. "mit Tieren", "mit Berufen", "unser Tier-ABC" – NIEMALS "mit Tiere"), Groß-/Kleinschreibung, Kommasetzung und flüssige Sätze.
+2. NICHTS NEUES ERFINDEN:
+   - Erfinde keine neuen Buchfakten, keine anderen Preise als {book.get('price_eur', '11,99 €')}, keine Rabatte und erwähne keine unveröffentlichten Bücher (wie Fahrzeuge).
+3. PERSÖNLICHER STIL AUS VORHANDENEN BESCHREIBUNGEN:
+   - Nimm dir echte Formulierungen, Tonfall und Satzbausteine aus euren bisherigen Instagram-Captions als Vorbild, aber formuliere daraus eine eigenständige, abwechslungsreiche, warme Caption (nicht einfach die immer gleiche Standard-Aufzählung kopieren!).
+   - Schreibe herzlich in der Wir-Perspektive ("wir", signiert z. B. "Eure Kevin und Jan ☺️") und sprich Eltern/Erzieher per "ihr"/"euer" an.
+   - Wenn ein Foto mitgesendet wurde, geh kurz natürlich auf das sichtbare Motiv (z. B. Buchseite, Kinderhände, Vorleseszene) ein – ohne etwas hinzuzudichten.
+
+VERIFIZIERTE WISSENSBASIS:
+- Beworbenes Buch: {book['title']} | Preis: {book.get('price_eur', '11,99 €')} | DM-Keyword: {book.get('dm_keyword', 'TIERE')}
+- Autoren-Story: {kb['brand']['origin_story']}
+- Pädagogik: {json.dumps(kb['pedagogy'], ensure_ascii=False)}
+- Buchseiten-Beispiel: {json.dumps(abc_sample, ensure_ascii=False)}
+- Echte bisherige Instagram-Captions von euch (Stil-Vorbild): {json.dumps(chosen_examples, ensure_ascii=False)}
+- Gewählter Fokus: {focus}
+- Hinweis von Kevin: {user_note or 'keiner'}
+
+FORMATVORGABEN:
+- CTA in der Instagram-Caption muss dieses Kommentar-Stichwort enthalten: {cta}
+- Am Ende der Instagram-Caption genau 5 passende deutsche Hashtags (Vorschlag: {json.dumps(hashtags, ensure_ascii=False)}).
+
+Gib ausschließlich ein gültiges JSON-Objekt mit genau diesen Feldern zurück:
 {{
-  "badge": "kurzes 3-5 Wörter Badge für die Bildkarte",
-  "headline": "knackige Headline max 7 Wörter für Slide 1 / Pin",
-  "subline": "kurzer Untertitel max 11 Wörter für Slide 1",
-  "ig_caption": "komplette Instagram Caption inkl. CTA und genau 5 Hashtags am Ende",
+  "badge": "kurzes 3-5 Wörter Badge für die Bildkarte (fehlerfreies Deutsch)",
+  "headline": "knackige Headline max 7 Wörter für Slide 1 / Pin (fehlerfreies Deutsch)",
+  "subline": "kurzer Untertitel max 11 Wörter für Slide 1 (fehlerfreies Deutsch)",
+  "ig_caption": "persönliche, abwechslungsreiche Instagram-Caption im Kevin-&-Jan-Stil inkl. CTA und genau 5 Hashtags",
   "pin_title": "SEO-starker Pinterest-Titel max 95 Zeichen",
   "pin_description": "Pinterest-Beschreibung max 320 Zeichen für Eltern/Kitas",
   "pin_bullets": ["Punkt 1 (max 5 Wörter)", "Punkt 2 (max 5 Wörter)", "Punkt 3 (max 5 Wörter)"]
@@ -150,17 +243,20 @@ Gib exakt dieses JSON zurück:
     raw = _call_gemini(gemini_prompt, image_path=image_path)
     if raw:
         try:
-            parsed = json.loads(raw)
-            for k in ["badge", "headline", "subline", "ig_caption", "pin_title", "pin_description", "pin_bullets"]:
-                if parsed.get(k):
-                    result[k] = parsed[k]
-            # Sicherstellen, dass das DM-Keyword-CTA nie verloren geht
-            dm_kw = (book.get("dm_keyword") or "").lower()
-            cap_low = (result.get("ig_caption") or "").lower()
-            if ("tiere" in dm_kw and "tiere" not in cap_low) or ("berufe" in dm_kw and "berufe" not in cap_low):
-                result["ig_caption"] = f"{result['ig_caption'].rstrip()}\n\n{cta}"
-            result["source"] = "gemini_knowledge_remix"
-        except Exception:
-            pass
+            cleaned = _strip_json_fences(raw)
+            parsed = json.loads(cleaned)
+            if isinstance(parsed, list) and parsed:
+                parsed = parsed[0]
+            if isinstance(parsed, dict):
+                for k in ["badge", "headline", "subline", "ig_caption", "pin_title", "pin_description", "pin_bullets"]:
+                    if parsed.get(k):
+                        result[k] = parsed[k]
+                dm_kw = (book.get("dm_keyword") or "").lower()
+                cap_low = (result.get("ig_caption") or "").lower()
+                if ("tiere" in dm_kw and "tiere" not in cap_low) or ("berufe" in dm_kw and "berufe" not in cap_low):
+                    result["ig_caption"] = f"{result['ig_caption'].rstrip()}\n\n{cta}"
+                result["source"] = "gemini_knowledge_remix"
+        except Exception as e:
+            print(f"[Gemini] JSON-Parsing fehlgeschlagen: {e} | raw={raw[:200]}")
 
     return result

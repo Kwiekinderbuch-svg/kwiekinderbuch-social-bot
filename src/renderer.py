@@ -325,17 +325,28 @@ def render_ig_carousel(
         tb3 = d3.textbbox((0, 0), title3, font=f_h2)
         d3.text(((W - (tb3[2] - tb3[0])) // 2, y3), title3, font=f_h2, fill=TEXT_DARK + (255,))
         y3 += 85
-        _draw_rounded_card(c3, (64, y3, W - 64, y3 + 620), radius=34, fill=WHITE)
+        _draw_rounded_card(c3, (64, y3, W - 64, y3 + 600), radius=34, fill=WHITE)
         fc = Image.open(os.path.join(ASSETS_DIR, "founders_cutout.png")).convert("RGBA")
-        fc.thumbnail((840, 580), Image.Resampling.LANCZOS)
-        c3.alpha_composite(fc, ((W - fc.width) // 2, y3 + 620 - fc.height))
-        _draw_rounded_card(c3, (64, y3 + 650, W - 64, H - 125), radius=30, fill=MINT_LIGHT, shadow=False)
-        f_st = _load_font("body", 28, "SemiBold")
-        st_txt = "Zwei Freunde, gelernte Kfz-Mechatroniker & Ingenieure – und die Idee, Kindern Buchstaben & Sprache mit Herz und System zu zeigen."
-        sy3 = y3 + 685
-        for ln in _wrap_text(d3, st_txt, f_st, W - 200):
-            d3.text((100, sy3), ln, font=f_st, fill=TEXT_DARK + (255,))
-            sy3 += 42
+        bbox_fc = fc.getbbox()
+        if bbox_fc:
+            fc = fc.crop(bbox_fc)
+        fc.thumbnail((880, 565), Image.Resampling.LANCZOS)
+        c3.alpha_composite(fc, ((W - fc.width) // 2, y3 + 600 - fc.height))
+        _draw_rounded_card(c3, (64, y3 + 630, W - 64, H - 125), radius=30, fill=MINT_LIGHT, shadow=False)
+        f_st_b = _load_font("body", 27, "ExtraBold")
+        f_st = _load_font("body", 25, "SemiBold")
+        d3.text((100, y3 + 658), "Warum wir K wie Kinderbuch machen:", font=f_st_b, fill=MINT_DARK + (255,))
+        story_lines = [
+            "• Zwei Freunde, gelernte Kfz-Mechatroniker & Ingenieure",
+            "• Papas & Hundebesitzer – Idee im Urlaub entstanden",
+            "• Bücher mit Herz, Struktur & Spaß für Kinder ab 3 Jahren",
+        ]
+        sy3 = y3 + 706
+        for sln in story_lines:
+            for ln in _wrap_text(d3, sln, f_st, W - 200):
+                d3.text((100, sy3), ln, font=f_st, fill=TEXT_DARK + (255,))
+                sy3 += 35
+            sy3 += 8
     else:
         title3 = "Was unsere ABC-Bücher besonders macht"
         for ln in _wrap_text(d3, title3, f_h2, W - 120):
