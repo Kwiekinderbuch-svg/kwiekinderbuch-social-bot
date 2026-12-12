@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-Intelligente Video-Analyse (Gemini File API) & Multi-Clip Reel-Schnitt (FFmpeg).
-- Analysiert 1 oder mehrere Videos durchgaengig (Bild + Audio) mit Gemini 3.8 Flash
-- Schneidet unruhige/unpassende Passagen heraus und behaelt nur die besten Szenen
-- Fuegt Flyer-Hook-Banner (erste 3s) + saubere Produkt-Endcard (1.8s) hinzu
+Professionelle Reel-Engine fuer Instagram (9:16 = 1080x1920):
+- Video-Analyse (Bild + Audio) mit Gemini 3.8 Flash inkl. deutschem Untertitel-Timing
+- Multi-Clip Schnitt + weiche xfade-Uebergaenge + Untertitel-Overlays (Pillow PNG)
+- Photo-to-Motion Reels (Ken-Burns Zoom + Szenenwechsel) fuer alle Themen auch ohne Video
+- Integrierte lizenzfreie Hintergrundmusik mit automatischem Sprach-Ducking
 """
 import json
 import os
@@ -14,7 +15,30 @@ from typing import Any, Dict, List, Optional, Tuple
 import requests
 from PIL import Image, ImageDraw
 
-from .renderer import CREAM, MINT, MINT_DARK, TEXT_DARK, WHITE, YELLOW, _cover_path_for_book, _draw_pill, _load_font, _paste_logo, _paste_photo_rounded, _wrap_text
+from .renderer import (
+    CREAM,
+    MINT,
+    MINT_DARK,
+    REPO_ROOT,
+    TEXT_DARK,
+    WHITE,
+    YELLOW,
+    _cover_path_for_book,
+    _draw_pill,
+    _load_font,
+    _paste_logo,
+    _paste_photo_rounded,
+    _wrap_text,
+    render_reel_scene_cards,
+)
+
+MUSIC_DIR = os.path.join(REPO_ROOT, "assets", "music")
+
+
+def _music_path_for_focus(focus: str) -> Optional[str]:
+    fname = "storybook_warm.m4a" if focus in ("story_kevin", "story_jan", "story", "wip", "book_launch", "grammar") else "playful_kalimba.m4a"
+    p = os.path.join(MUSIC_DIR, fname)
+    return p if os.path.exists(p) else None
 
 
 def probe_video_info(video_path: str) -> Dict[str, Any]:
@@ -42,18 +66,10 @@ def probe_video_info(video_path: str) -> Dict[str, Any]:
 
 def extract_preview_frame(src_video: str, out_jpg: str, timestamp: str = "00:00:01") -> Optional[str]:
     os.makedirs(os.path.dirname(out_jpg), exist_ok=True)
-    cmd = [
-        "ffmpeg", "-y",
-        "-ss", timestamp,
-        "-i", src_video,
-        "-frames:v", "1",
-        "-q:v", "2",
-        out_jpg,
-    ]
+    cmd = ["ffmpeg", "-y", "-ss", timestamp, "-i", src_video, "-frames:v", "1", "-q:v", "2", out_jpg]
     res = subprocess.run(cmd, capture_output=True, text=True)
     if res.returncode == 0 and os.path.exists(out_jpg):
         return out_jpg
-    # Fallback auf Frame 0 falls Video < 1s
     cmd2 = ["ffmpeg", "-y", "-i", src_video, "-frames:v", "1", "-q:v", "2", out_jpg]
     res2 = subprocess.run(cmd2, capture_output=True, text=True)
     return out_jpg if (res2.returncode == 0 and os.path.exists(out_jpg)) else None
@@ -98,7 +114,6 @@ def _upload_video_to_gemini(video_path: str, api_key: str) -> Optional[Tuple[str
     if not file_uri or not file_name:
         return None
 
-    # Warten bis File ACTIVE ist
     deadline = time.time() + 90
     while time.time() < deadline:
         st = requests.get(f"https://generativelanguage.googleapis.com/v1beta/{file_name}?key={api_key}", timeout=20).json()
@@ -115,24 +130,39 @@ def analyze_clips_with_gemini(
     video_paths: List[str],
     book: Dict[str, Any],
     user_note: str = "",
+    focus: str = "peek",
 ) -> Dict[str, Any]:
     """
-    Laesst Gemini 3.8 Flash alle gesendeten Clips komplett (Video + Audio) analysieren
-    und schlaegt die staerksten Schnitt-Segmente + Hook-Text vor.
+    Analysiert alle gesendeten Clips komplett (Video + Audio) mit Gemini 3.8 Flash,
+    waehlt die besten Schnitt-Segmente und liefert zeitgestempelte deutsche Untertitel,
+    sofern gesprochen wird.
     """
     infos = [probe_video_info(p) for p in video_paths]
     fallback_segments = []
     for idx, info in enumerate(infos):
         dur = info["duration"] or 10.0
-        take = min(dur, max(6.0, 26.0 / max(1, len(video_paths))))
-        start = 0.4 if dur > take + 1.0 else 0.0
-        fallback_segments.append({"clip_index": idx, "start_sec": round(start, 2), "end_sec": round(min(dur, start + take), 2), "reason": "Standard-Ausschnitt"})
+        take = min(dur, max(5.0, 26.0 / max(1, len(video_paths))))
+        start = 0.3 if dur > take + 0.8 else 0.0
+        fallback_segments.append({
+            "clip_index": idx,
+            "start_sec": round(start, 2),
+            "end_sec": round(min(dur, start + take), 2),
+            "reason": "Standard-Ausschnitt",
+        })
 
+    hook_defaults = {
+        "book_launch": f"Neu: {book.get('short_name', 'ABC')}-Buch entdecken!",
+        "wip": "So entsteht unser Kinderbuch",
+        "story_kevin": "Hallo, ich bin Kevin!",
+        "story_jan": "Hallo, ich bin Jan!",
+    }
     fallback = {
         "approved": True,
-        "hook_text": f"Einblick in {book.get('short_name', 'unser ABC-Buch')}",
+        "has_speech": False,
+        "hook_text": hook_defaults.get(focus, f"Einblick in {book.get('short_name', 'unser ABC-Buch')}"),
         "segments": fallback_segments,
-        "summary": "Standard-Schnitt ohne Video-Analyse",
+        "subtitles": [],
+        "summary": "Standard-Schnitt ohne KI-Videoanalyse",
     }
 
     key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -145,28 +175,40 @@ def analyze_clips_with_gemini(
         if not res:
             return fallback
         uri, mime = res
-        parts.append({"text": f"Clip {idx} (Länge {infos[idx]['duration']:.1f}s):"})
+        parts.append({"text": f"Clip {idx} (Länge {infos[idx]['duration']:.1f}s, Audio={infos[idx]['has_audio']}):"})
         parts.append({"file_data": {"mime_type": mime, "file_uri": uri}})
 
+    focus_hint = {
+        "book_launch": "Thema: Neue Buchvorstellung – betone Cover, aufgeschlagene Seiten & Begeisterung.",
+        "wip": "Thema: Work in Progress – betone Entstehung, Skizzen, Layout, Ideenfindung.",
+        "story_kevin": "Thema: Einzelvorstellung Kevin – Kevin stellt sich oder das Projekt persönlich vor.",
+        "story_jan": "Thema: Einzelvorstellung Jan – Jan (Papa & Mitgründer) stellt sich/das Projekt vor.",
+    }.get(focus, f"Thema: {focus}")
+
     prompt = f"""Du bist Video-Cutter für das Kinderbuch-Projekt 'K wie Kinderbuch' (Buch: {book['title']}).
+{focus_hint}
 Hinweis von Kevin: {user_note or 'keiner'}.
 
-Analysiere ALLE Clips (Bild + gesprochener Ton!) und erstelle einen dynamischen, verkaufsstarken Reel-Schnitt (Gesamtziel 12–30 Sekunden).
+Analysiere ALLE Clips (Bild + gesprochener Ton!) und erstelle einen professionellen, dynamischen Reel-Schnitt (Gesamtziel 12–30 Sekunden).
 Regeln:
-- Schneide verwackelte Anfänge/Enden, lange Denkpausen, leere Stellen oder unbrauchbare Szenen konsequent weg.
-- Behalte klare Buch-Einblicke, aufgeschlagene Seiten, Vorlese-Stellen, Kinderhände oder authentische Aussagen von Kevin/Jan.
-- Falls mehrere Clips gesendet wurden, kombiniere die besten Szenen in sinnvoller Reihenfolge.
-- Falls KEIN Clip für Kinderbuch-Werbung taugt (z. B. internes Gespräch, völlig unbrauchbar/schwarz), setze "approved": false.
+1. Schneide verwackelte Anfänge/Enden, lange Denkpausen, Versprecher oder leere Stellen konsequent weg.
+2. Behalte klare Buch-Einblicke, aufgeschlagene Seiten, Vorlese-Stellen, Entwurfs-Einblicke oder authentische Aussagen von Kevin/Jan.
+3. UNTERTITEL BEI SPRACHE: Wenn in den gewählten Segmenten verständlich Deutsch gesprochen wird, setze "has_speech": true und transkribiere JEDE gesprochene Aussage exakt in kurzen, mobiltauglichen Untertitel-Blöcken (max. 4–6 Wörter pro Block, 100 % korrekte deutsche Rechtschreibung!) mit genauen Zeitstempeln relativ zum jeweiligen Original-Clip ("clip_index", "start_sec", "end_sec"). Wenn NICHT gesprochen wird (nur Musik/Umgebungsgeräusch), setze "has_speech": false und "subtitles": [].
+4. Falls KEIN Clip für Kinderbuch-Werbung taugt (z. B. komplett unbrauchbar/schwarz), setze "approved": false.
 
 Antworte exakt als JSON:
 {{
   "approved": true,
   "reject_reason": "",
-  "hook_text": "kurzer neugieriger Hook-Titel für die ersten 3 Sekunden (max 6 Wörter, fehlerfreies Deutsch)",
+  "has_speech": true,
+  "hook_text": "neugieriger Hook-Titel max 6 Wörter (fehlerfreies Deutsch)",
   "segments": [
-    {{"clip_index": 0, "start_sec": 1.2, "end_sec": 7.5, "reason": "Buchcover wird gezeigt"}}
+    {{"clip_index": 0, "start_sec": 1.2, "end_sec": 7.5, "reason": "Vorstellung im Buch"}}
   ],
-  "summary": "kurze Beschreibung, was in den gewählten Szenen zu sehen/hören ist"
+  "subtitles": [
+    {{"clip_index": 0, "start_sec": 1.3, "end_sec": 3.2, "text": "Wir sind Kevin und Jan."}}
+  ],
+  "summary": "kurze Beschreibung der gewählten Szenen"
 }}"""
     parts.append({"text": prompt})
 
@@ -175,7 +217,7 @@ Antworte exakt als JSON:
         try:
             r = requests.post(
                 url,
-                json={"contents": [{"parts": parts}], "generationConfig": {"temperature": 0.3, "responseMimeType": "application/json"}},
+                json={"contents": [{"parts": parts}], "generationConfig": {"temperature": 0.25, "responseMimeType": "application/json"}},
                 timeout=90,
             )
             if r.status_code == 200:
@@ -185,6 +227,8 @@ Antworte exakt als JSON:
                 if isinstance(parsed, list) and parsed:
                     parsed = parsed[0]
                 if isinstance(parsed, dict):
+                    if parsed.get("approved") is False:
+                        return parsed
                     segs = []
                     for s in parsed.get("segments", []):
                         ci = int(s.get("clip_index", 0))
@@ -193,11 +237,10 @@ Antworte exakt als JSON:
                             st = max(0.0, min(float(s.get("start_sec", 0.0)), max_d - 0.8))
                             en = max(st + 0.8, min(float(s.get("end_sec", max_d)), max_d))
                             segs.append({"clip_index": ci, "start_sec": round(st, 2), "end_sec": round(en, 2), "reason": s.get("reason", "")})
-                    if parsed.get("approved") is False:
-                        return parsed
                     if segs:
                         parsed["segments"] = segs
-                        print(f"[Gemini Video] Schnitt-Analyse OK ({len(segs)} Segmente via {model}).")
+                        parsed["has_speech"] = bool(parsed.get("has_speech", False) and len(parsed.get("subtitles") or []) > 0)
+                        print(f"[Gemini Video] Schnitt OK ({len(segs)} Segmente, speech={parsed['has_speech']}, subs={len(parsed.get('subtitles') or [])} via {model}).")
                         return parsed
             else:
                 print(f"[Gemini Video] {model} HTTP {r.status_code}: {r.text[:220]}")
@@ -207,20 +250,58 @@ Antworte exakt als JSON:
     return fallback
 
 
-def _render_hook_overlay_png(hook_text: str, out_png: str) -> str:
+def _render_hook_overlay_png(hook_text: str, out_png: str, focus: str = "peek") -> str:
     W, H = 1080, 1920
     canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(canvas)
-    f_hook = _load_font("display", 52, "Bold")
+    kicker_map = {
+        "book_launch": "NEUE BUCHVORSTELLUNG",
+        "wip": "WORK IN PROGRESS",
+        "story_kevin": "AUTOREN · KEVIN",
+        "story_jan": "AUTOREN · JAN",
+    }
+    kicker = kicker_map.get(focus, "K WIE KINDERBUCH")
+    _draw_pill(canvas, W // 2, 118, kicker, fill=YELLOW, text_color=TEXT_DARK, font_size=24, pad_x=24, pad_y=8)
+
+    f_hook = _load_font("display", 50, "Bold")
     lines = _wrap_text(d, hook_text, f_hook, W - 180)[:2]
-    box_h = 88 + len(lines) * 66
-    d.rounded_rectangle((72, 130, W - 72, 130 + box_h), radius=34, fill=MINT + (238,))
-    d.rounded_rectangle((72, 130, W - 72, 130 + box_h), radius=34, outline=YELLOW + (255,), width=5)
-    y = 166
+    box_top = 178
+    box_h = 64 + len(lines) * 62
+    d.rounded_rectangle((72, box_top, W - 72, box_top + box_h), radius=32, fill=MINT + (240,))
+    d.rounded_rectangle((72, box_top, W - 72, box_top + box_h), radius=32, outline=YELLOW + (255,), width=5)
+    y = box_top + 28
     for ln in lines:
         tb = d.textbbox((0, 0), ln, font=f_hook)
         d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_hook, fill=WHITE + (255,))
-        y += 66
+        y += 62
+    canvas.save(out_png, "PNG")
+    return out_png
+
+
+def _render_subtitle_png(text: str, out_png: str) -> str:
+    """Erzeugt gestochen scharfen deutschen Instagram-Untertitel in sicherer unterer Zone."""
+    W, H = 1080, 1920
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(canvas)
+    f_sub = _load_font("display", 42, "Bold")
+    lines = _wrap_text(d, text, f_sub, W - 210)[:2]
+    if not lines:
+        canvas.save(out_png, "PNG")
+        return out_png
+    line_h = 54
+    pad_y = 22
+    box_h = len(lines) * line_h + pad_y * 2
+    max_lw = max((d.textbbox((0, 0), ln, font=f_sub)[2] - d.textbbox((0, 0), ln, font=f_sub)[0]) for ln in lines)
+    box_w = min(W - 110, max_lw + 76)
+    x1 = (W - box_w) // 2
+    y2 = 1565
+    y1 = y2 - box_h
+    d.rounded_rectangle((x1, y1, x1 + box_w, y2), radius=26, fill=(24, 48, 45, 230), outline=YELLOW + (255,), width=4)
+    cy = y1 + pad_y
+    for ln in lines:
+        tb = d.textbbox((0, 0), ln, font=f_sub)
+        d.text(((W - (tb[2] - tb[0])) // 2, cy - tb[1] // 2), ln, font=f_sub, fill=WHITE + (255,))
+        cy += line_h
     canvas.save(out_png, "PNG")
     return out_png
 
@@ -251,16 +332,158 @@ def _render_endcard_png(book: Dict[str, Any], out_png: str) -> str:
     return out_png
 
 
+def _concat_with_xfade(seg_files: List[str], out_merged: str, fade_dur: float = 0.30) -> Tuple[bool, List[float]]:
+    """
+    Fuegt Videosegmente mit weichen xfade/acrossfade-Uebergaengen zusammen
+    und gibt (ok, segment_start_offsets_in_output) zurueck.
+    """
+    durs = [max(0.5, probe_video_info(sf)["duration"]) for sf in seg_files]
+    starts: List[float] = [0.0]
+    if len(seg_files) == 1:
+        res = subprocess.run(["ffmpeg", "-y", "-i", seg_files[0], "-c", "copy", out_merged], capture_output=True, text=True)
+        return (res.returncode == 0 and os.path.exists(out_merged)), starts
+
+    inputs: List[str] = []
+    for sf in seg_files:
+        inputs.extend(["-i", sf])
+
+    v_filters: List[str] = []
+    a_filters: List[str] = []
+    cur_v = "[0:v]"
+    cur_a = "[0:a]"
+    cur_len = durs[0]
+    for i in range(1, len(seg_files)):
+        fd = min(fade_dur, cur_len * 0.35, durs[i] * 0.35)
+        offset = max(0.1, cur_len - fd)
+        starts.append(offset)
+        nv = f"[vx{i}]"
+        na = f"[ax{i}]"
+        v_filters.append(f"{cur_v}[{i}:v]xfade=transition=fade:duration={fd:.3f}:offset={offset:.3f}{nv}")
+        a_filters.append(f"{cur_a}[{i}:a]acrossfade=d={fd:.3f}:c1=tri:c2=tri{na}")
+        cur_v, cur_a = nv, na
+        cur_len = offset + durs[i]
+
+    fc = ";".join(v_filters + a_filters)
+    cmd = [
+        "ffmpeg", "-y",
+        *inputs,
+        "-filter_complex", fc,
+        "-map", cur_v, "-map", cur_a,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
+        out_merged,
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode == 0 and os.path.exists(out_merged):
+        return True, starts
+
+    # Fallback auf harten Concat falls xfade scheitert
+    concat_txt = out_merged + ".txt"
+    with open(concat_txt, "w", encoding="utf-8") as f:
+        for sf in seg_files:
+            f.write(f"file '{sf.replace(chr(92), '/')}'\n")
+    res2 = subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_txt, "-c", "copy", out_merged], capture_output=True, text=True)
+    acc = 0.0
+    fallback_starts = []
+    for d in durs:
+        fallback_starts.append(acc)
+        acc += d
+    return (res2.returncode == 0 and os.path.exists(out_merged)), fallback_starts
+
+
+def _finalize_reel_with_overlays_and_music(
+    merged_mp4: str,
+    out_mp4: str,
+    work_dir: str,
+    hook_text: str,
+    focus: str,
+    subtitle_cues: List[Dict[str, Any]],
+    has_speech: bool,
+    with_music: bool,
+    music_only: bool = False,
+    include_hook: bool = True,
+) -> Optional[str]:
+    total_dur = probe_video_info(merged_mp4)["duration"] or 15.0
+    overlay_items: List[Tuple[str, float, float]] = []
+    if include_hook:
+        hook_png = _render_hook_overlay_png(hook_text or "K wie Kinderbuch", os.path.join(work_dir, "hook.png"), focus=focus)
+        overlay_items.append((hook_png, 0.0, min(3.2, max(1.0, total_dur - 1.5))))
+    for idx, cue in enumerate(subtitle_cues[:18]):
+        txt = (cue.get("text") or "").strip()
+        if not txt:
+            continue
+        sub_png = _render_subtitle_png(txt, os.path.join(work_dir, f"sub_{idx}.png"))
+        overlay_items.append((sub_png, float(cue["out_start"]), float(cue["out_end"])))
+
+    inputs = ["-i", merged_mp4]
+    fc_parts: List[str] = []
+    cur_v = "0:v"
+    for idx, (png_path, st, en) in enumerate(overlay_items):
+        in_idx = idx + 1
+        inputs.extend(["-i", png_path])
+        src_v = f"[{cur_v}]" if not cur_v.startswith("[") else cur_v
+        nxt = f"[ov{idx}]"
+        fc_parts.append(f"{src_v}[{in_idx}:v]overlay=0:0:enable='between(t,{st:.2f},{en:.2f})'{nxt}")
+        cur_v = nxt
+
+    music_path = _music_path_for_focus(focus) if with_music else None
+    if not overlay_items and not music_path:
+        res = subprocess.run(["ffmpeg", "-y", "-i", merged_mp4, "-c", "copy", "-movflags", "+faststart", out_mp4], capture_output=True, text=True)
+        return out_mp4 if (res.returncode == 0 and os.path.exists(out_mp4)) else None
+    if music_path:
+        m_idx = len(overlay_items) + 1
+        inputs.extend(["-stream_loop", "-1", "-i", music_path])
+        fade_out_st = max(0.2, total_dur - 1.2)
+        if music_only:
+            fc_parts.append(
+                f"[{m_idx}:a]atrim=0:{total_dur:.2f},asetpts=PTS-STARTPTS,"
+                f"afade=t=in:st=0:d=0.4,afade=t=out:st={fade_out_st:.2f}:d=1.2,volume=0.82[aout]"
+            )
+        else:
+            bg_vol = 0.14 if has_speech else 0.72
+            fg_vol = 1.0 if has_speech else 0.18
+            fc_parts.append(
+                f"[0:a]volume={fg_vol:.2f}[fg];"
+                f"[{m_idx}:a]atrim=0:{total_dur:.2f},asetpts=PTS-STARTPTS,"
+                f"afade=t=in:st=0:d=0.4,afade=t=out:st={fade_out_st:.2f}:d=1.2,volume={bg_vol:.2f}[bg];"
+                f"[fg][bg]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]"
+            )
+        a_map = "[aout]"
+        a_codec = ["-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2"]
+    else:
+        a_map = "0:a"
+        a_codec = ["-c:a", "copy"]
+
+    cmd = [
+        "ffmpeg", "-y",
+        *inputs,
+        "-filter_complex", ";".join(fc_parts),
+        "-map", cur_v, "-map", a_map,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
+        *a_codec,
+        "-movflags", "+faststart",
+        out_mp4,
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0 or not os.path.exists(out_mp4):
+        print(f"[Reel Finalize Error] {res.stderr[-400:]}")
+        return None
+    return out_mp4
+
+
 def build_smart_reel_mp4(
     video_paths: List[str],
     plan: Dict[str, Any],
     book: Dict[str, Any],
     out_mp4: str,
     work_dir: str,
+    focus: str = "peek",
+    with_music: bool = True,
 ) -> Optional[str]:
     """
-    Schneidet alle geplanten Segmente per FFmpeg, fuegt Hook-Overlay + 1.8s Endcard an
-    und gibt das fertige 1080x1920 H.264 MP4 zurueck.
+    Schneidet alle geplanten Segmente per FFmpeg mit weichen Uebergaengen,
+    fuegt Hook-Banner, gesprochene deutsche Untertitel, Hintergrundmusik (mit Ducking)
+    und 2.0s Produkt-Endcard zusammen.
     """
     os.makedirs(os.path.dirname(out_mp4), exist_ok=True)
     os.makedirs(work_dir, exist_ok=True)
@@ -270,14 +493,14 @@ def build_smart_reel_mp4(
         return None
 
     seg_files: List[str] = []
+    seg_meta: List[Dict[str, Any]] = []
     for i, seg in enumerate(segments):
         ci = seg["clip_index"]
         src = video_paths[ci]
         st = seg["start_sec"]
-        dur = max(0.8, seg["end_sec"] - st)
+        dur = max(1.0, seg["end_sec"] - st)
         seg_out = os.path.join(work_dir, f"seg_{i}.mp4")
 
-        # Fuer Hochkant-Videos leicht fuellend, Querformat sauber mit Flyer-Mint-Rahmen
         w, h = infos[ci]["width"], infos[ci]["height"]
         if h >= w:
             vf = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p"
@@ -288,8 +511,8 @@ def build_smart_reel_mp4(
             cmd = [
                 "ffmpeg", "-y", "-ss", str(st), "-t", str(dur), "-i", src,
                 "-vf", vf,
-                "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+                "-af", "loudnorm=I=-15:TP=-1.5:LRA=10",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
                 "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
                 seg_out,
             ]
@@ -298,10 +521,110 @@ def build_smart_reel_mp4(
                 "ffmpeg", "-y", "-ss", str(st), "-t", str(dur), "-i", src,
                 "-f", "lavfi", "-t", str(dur), "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
                 "-vf", vf,
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
                 "-c:a", "aac", "-b:a", "128k", "-shortest",
                 seg_out,
             ]
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode == 0 and os.path.exists(seg_out):
+            seg_files.append(seg_out)
+            seg_meta.append({"clip_index": ci, "orig_start": st, "orig_end": st + dur})
+
+    if not seg_files:
+        return None
+
+    end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"))
+    end_mp4 = os.path.join(work_dir, "seg_endcard.mp4")
+    cmd_end = [
+        "ffmpeg", "-y", "-loop", "1", "-t", "2.0", "-i", end_png,
+        "-f", "lavfi", "-t", "2.0", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+        "-vf", "fps=30,format=yuv420p",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+        "-c:a", "aac", "-b:a", "128k", "-shortest",
+        end_mp4,
+    ]
+    if subprocess.run(cmd_end, capture_output=True, text=True).returncode == 0:
+        seg_files.append(end_mp4)
+
+    merged_mp4 = os.path.join(work_dir, "merged.mp4")
+    ok_cat, seg_starts = _concat_with_xfade(seg_files, merged_mp4, fade_dur=0.30)
+    if not ok_cat:
+        return None
+
+    # Untertitel-Zeitstempel auf die finale Timeline mappen
+    mapped_subs: List[Dict[str, Any]] = []
+    for sub in plan.get("subtitles", []):
+        sci = int(sub.get("clip_index", 0))
+        sst = float(sub.get("start_sec", 0.0))
+        sen = float(sub.get("end_sec", 0.0))
+        txt = (sub.get("text") or "").strip()
+        if not txt or sen <= sst:
+            continue
+        for idx, sm in enumerate(seg_meta):
+            if sm["clip_index"] == sci and sen > sm["orig_start"] and sst < sm["orig_end"]:
+                rel_st = max(0.0, sst - sm["orig_start"])
+                rel_en = max(rel_st + 0.5, min(sm["orig_end"], sen) - sm["orig_start"])
+                out_st = seg_starts[idx] + rel_st
+                out_en = seg_starts[idx] + rel_en
+                mapped_subs.append({"text": txt, "out_start": out_st, "out_end": out_en})
+                break
+
+    has_speech = bool(plan.get("has_speech") and any(infos[m["clip_index"]]["has_audio"] for m in seg_meta))
+    return _finalize_reel_with_overlays_and_music(
+        merged_mp4=merged_mp4,
+        out_mp4=out_mp4,
+        work_dir=work_dir,
+        hook_text=plan.get("hook_text", book.get("title", "K wie Kinderbuch")),
+        focus=focus,
+        subtitle_cues=mapped_subs,
+        has_speech=has_speech,
+        with_music=with_music,
+        music_only=False,
+    )
+
+
+def build_photo_motion_reel_mp4(
+    photo_paths: List[str],
+    book: Dict[str, Any],
+    copy: Dict[str, Any],
+    focus: str,
+    out_mp4: str,
+    work_dir: str,
+    with_music: bool = True,
+) -> Optional[str]:
+    """
+    Erzeugt aus 1 oder mehreren Fotos / Archiv-Bildern ein professionelles animiertes 9:16 Reel
+    (Ken-Burns Zoom + Themen-Design + xfade-Uebergaenge + Musik + Endcard).
+    """
+    os.makedirs(os.path.dirname(out_mp4), exist_ok=True)
+    os.makedirs(work_dir, exist_ok=True)
+
+    scene_dir = os.path.join(work_dir, "scenes")
+    scene_pngs = render_reel_scene_cards(photo_paths, scene_dir, book, copy, focus)
+    end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"))
+    all_cards = [(p, 4.0, i % 2 == 0) for i, p in enumerate(scene_pngs)] + [(end_png, 2.4, False)]
+
+    seg_files: List[str] = []
+    for idx, (card_png, dur, zoom_in) in enumerate(all_cards):
+        seg_out = os.path.join(work_dir, f"pseg_{idx}.mp4")
+        frames = int(dur * 30)
+        z_expr = f"min(zoom+0.0007,1.07)" if zoom_in else f"if(eq(on,1),1.06,max(1.00,zoom-0.0006))"
+        # Vorher auf 2160x3840 skalieren fuer butterweiches Subpixel-Zoompan ohne Zittern
+        vf = (
+            f"scale=2160:3840:flags=lanczos,"
+            f"zoompan=z='{z_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30,"
+            f"format=yuv420p"
+        )
+        cmd = [
+            "ffmpeg", "-y",
+            "-i", card_png,
+            "-f", "lavfi", "-t", str(dur), "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+            "-vf", vf,
+            "-t", str(dur),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+            "-c:a", "aac", "-b:a", "128k", "-shortest",
+            seg_out,
+        ]
         res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode == 0 and os.path.exists(seg_out):
             seg_files.append(seg_out)
@@ -309,44 +632,20 @@ def build_smart_reel_mp4(
     if not seg_files:
         return None
 
-    # Endcard (1.8s) als letztes Segment erzeugen
-    end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"))
-    end_mp4 = os.path.join(work_dir, "seg_endcard.mp4")
-    cmd_end = [
-        "ffmpeg", "-y", "-loop", "1", "-t", "1.8", "-i", end_png,
-        "-f", "lavfi", "-t", "1.8", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
-        "-vf", "fps=30,format=yuv420p",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-        "-c:a", "aac", "-b:a", "128k", "-shortest",
-        end_mp4,
-    ]
-    if subprocess.run(cmd_end, capture_output=True, text=True).returncode == 0:
-        seg_files.append(end_mp4)
-
-    # Concat-Liste schreiben & zusammenfuegen + Hook-Overlay fuer erste 3 Sekunden
-    concat_txt = os.path.join(work_dir, "concat.txt")
-    with open(concat_txt, "w", encoding="utf-8") as f:
-        for sf in seg_files:
-            f.write(f"file '{sf.replace(chr(92), '/')}'\n")
-
-    merged_mp4 = os.path.join(work_dir, "merged.mp4")
-    cmd_cat = [
-        "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_txt,
-        "-c", "copy", merged_mp4,
-    ]
-    if subprocess.run(cmd_cat, capture_output=True, text=True).returncode != 0:
+    merged_mp4 = os.path.join(work_dir, "merged_photo.mp4")
+    ok_cat, _ = _concat_with_xfade(seg_files, merged_mp4, fade_dur=0.35)
+    if not ok_cat:
         return None
 
-    hook_png = _render_hook_overlay_png(plan.get("hook_text", "K wie Kinderbuch"), os.path.join(work_dir, "hook.png"))
-    cmd_final = [
-        "ffmpeg", "-y", "-i", merged_mp4, "-i", hook_png,
-        "-filter_complex", "[0:v][1:v]overlay=0:0:enable='between(t,0,3.2)'[v]",
-        "-map", "[v]", "-map", "0:a",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-        "-c:a", "copy", "-movflags", "+faststart",
-        out_mp4,
-    ]
-    res_fin = subprocess.run(cmd_final, capture_output=True, text=True)
-    if res_fin.returncode != 0 or not os.path.exists(out_mp4):
-        return None
-    return out_mp4
+    return _finalize_reel_with_overlays_and_music(
+        merged_mp4=merged_mp4,
+        out_mp4=out_mp4,
+        work_dir=work_dir,
+        hook_text=copy.get("headline", book.get("title", "K wie Kinderbuch")),
+        focus=focus,
+        subtitle_cues=[],
+        has_speech=False,
+        with_music=with_music,
+        music_only=True,
+        include_hook=False,
+    )

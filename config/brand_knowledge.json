@@ -10,6 +10,41 @@
     "target_group": "Kindergarten, Vorschule & kleine Weltentdecker",
     "origin_story": "Kevin und Jan (beide Anfang 30, gelernte Kfz-Mechatroniker und Ingenieure in der Automobilindustrie) sind seit ihrer Ausbildung unzertrennliche Freunde. Mit ihren Hündinnen Lucie und Skadi sammeln sie auf Spaziergängen Geschichten. Als Jan Papa wurde, entstand im gemeinsamen Kroatien-Urlaub die Idee für eine eigene ABC-Kinderbuchreihe."
   },
+  "founders_individual": {
+    "kevin": {
+      "name": "Kevin Müllerschön",
+      "short": "Kevin",
+      "role": "Kfz-Mechatroniker & Ingenieur",
+      "hook": "Wir sind keine typischen Kinderbuchautoren",
+      "traits": [
+        "Gelernter Kfz-Mechatroniker & Ingenieur in der Automobilindustrie",
+        "Liebt klare Struktur, Technik & verständliche Erklärungen",
+        "Mit Hündinnen Lucie & Skadi auf Spaziergängen nach Ideen unterwegs"
+      ],
+      "bio": "Ich bin Kevin (Anfang 30), gelernter Kfz-Mechatroniker und Ingenieur. Zusammen mit meinem Kumpel Jan mache ich Kinderbücher mit klarer 3-Satz-Struktur – damit Kinder spielerisch Sprache entdecken."
+    },
+    "jan": {
+      "name": "Jan Frenz",
+      "short": "Jan",
+      "role": "Papa, Kfz-Mechatroniker & Ingenieur",
+      "hook": "Als frischgebackener Papa – warum ich Kinderbücher mache",
+      "traits": [
+        "Frischgebackener Papa – Idee im gemeinsamen Kroatien-Urlaub entstanden",
+        "Gelernter Kfz-Mechatroniker & Ingenieur",
+        "Am liebsten mit Kind und den Hündinnen Lucie & Skadi draußen unterwegs"
+      ],
+      "bio": "Ich bin Jan (Anfang 30), Kfz-Mechatroniker, Ingenieur und Papa. Als ich Papa wurde, habe ich mich gefragt, wie wir Kindern die Welt am schönsten zeigen können – daraus entstand K wie Kinderbuch."
+    }
+  },
+  "wip_process": {
+    "title": "So entsteht ein Buch von K wie Kinderbuch",
+    "steps": [
+      "1. Idee & Wortwahl: Welches Tier oder welcher Beruf passt zu A–Z?",
+      "2. 3-Satz-Planung: Artikel, Pronomen, Plural/Ort plus Mitmach-Frage",
+      "3. Illustration & Seitenlayout: Kindgerecht, bunt und übersichtlich",
+      "4. Probedruck & Kinder-Check: Erst wenn Kinderaugen leuchten, wird gedruckt"
+    ]
+  },
   "pedagogy": {
     "core_pillars": [
       "Große farbige Buchstaben – gut erkennbar für kleine Kinderaugen",

@@ -123,6 +123,83 @@ def _build_varied_fallback(
                 "Sicherheit beim Mitsprechen und Entdecken."
             ),
         ]
+    elif focus == "book_launch":
+        badge = f"Neue Buchvorstellung · Band {book.get('band', '1')}"
+        headline = f"Darf ich vorstellen: {book.get('short_name', 'Unser ABC')}-Buch"
+        subline = f"Von A bis Z entdecken – ab sofort für {book.get('price_eur', '11,99 €')}"
+        hash_key = book_key if book_key in hash_sets else "general_books"
+        bodies = [
+            (
+                f"Vorhang auf für unser {label}! 🎉📖\n\n"
+                f"Heute stellen wir euch „{book['title']}“ ganz genau vor: Auf 26 liebevoll gestalteten "
+                "Buchstaben-Seiten verbinden wir große Buchstaben, farbenfrohe Bilder und unsere bewährte "
+                f"3-Satz-Struktur mit kleinen Mitmach-Fragen. Perfekt für gemeinsame Vorlesemomente ({book.get('price_eur', '11,99 €')} bei Amazon)."
+            ),
+            (
+                f"Ihr möchtet sehen, was in „{book['title']}“ steckt? ✨📚\n\n"
+                "Links beginnt jeder Buchstabe ruhig mit drei klaren Sätzen und einer Frage zum Mitraten – "
+                "rechts wartet das passende Bild dazu. So lernen kleine Weltentdecker spielerisch neue Wörter "
+                f"und erste Grammatik kennen – ganz ohne Schulgefühl."
+            ),
+        ]
+    elif focus == "wip":
+        badge = "Work in Progress · Hinter den Kulissen"
+        headline = "So entsteht unser Kinderbuch"
+        subline = "Von der ersten Buchstaben-Idee bis zur fertigen Seite"
+        hash_key = "founders_story"
+        bodies = [
+            (
+                "Blick hinter die Kulissen bei K wie Kinderbuch! 🛠️📖\n\n"
+                "Viele fragen uns, wie eine einzelne Seite eigentlich entsteht: Zuerst suchen wir passende "
+                "Begriffe für A bis Z, prüfen dann die feste 3-Satz-Struktur (Artikel, Pronomen, Plural/Ort), "
+                "bauen farbenfrohe Illustrationen ein und testen jede fertige Seite gemeinsam mit Kindern. "
+                "Welchen Buchstaben oder welches Wort sollten wir als Nächstes zeigen?"
+            ),
+            (
+                "Work in Progress bei uns am Schreibtisch ✨✏️\n\n"
+                "Vom ersten Entwurf bis zum fertigen Taschenbuch steckt in jeder Doppelseite ganz viel "
+                "Tüftelei: große Buchstaben für Kinderaugen, klare Bildsprache und eine Mitmach-Frage zum "
+                "gemeinsamen Überlegen. Mögt ihr solche Einblicke in unsere Buch-Erstellung?"
+            ),
+        ]
+    elif focus == "story_kevin":
+        kev = kb.get("founders_individual", {}).get("kevin", {})
+        badge = "Autoren-Vorstellung · Kevin"
+        headline = "Hallo, ich bin Kevin!"
+        subline = "Kfz-Mechatroniker, Ingenieur & Kopf hinter der Struktur"
+        hash_key = "founders_story"
+        bodies = [
+            (
+                "Hi ihr Lieben, heute stelle ich mich mal allein vor: Ich bin Kevin! 👋📚\n\n"
+                f"{kev.get('bio', '')} Was Technik und Kinderbücher gemeinsam haben? Ich liebe es, Dinge "
+                "verständlich zu strukturieren – und genau daraus entstand unsere klare 3-Satz-Regel."
+            ),
+            (
+                "Wir sind keine typischen Kinderbuchautoren 😉🛠️\n\n"
+                "Ich bin Kevin, gelernter Kfz-Mechatroniker und Ingenieur – und mit meinem Kumpel Jan "
+                "mache ich Kinderbücher mit Herz. Beim Spazierengehen mit Lucie und Skadi sammeln wir "
+                "neue Ideen für kleine Weltentdecker. Habt ihr schon unser Buch entdeckt?"
+            ),
+        ]
+    elif focus == "story_jan":
+        jan = kb.get("founders_individual", {}).get("jan", {})
+        badge = "Autoren-Vorstellung · Jan"
+        headline = "Hallo, ich bin Jan!"
+        subline = "Frischgebackener Papa, Ingenieur & Ideenfinder"
+        hash_key = "founders_story"
+        bodies = [
+            (
+                "Hallo ihr Lieben, heute gibt es eine kleine Einzelvorstellung von mir: Ich bin Jan! 👋💛\n\n"
+                f"{jan.get('bio', '')} Unser Ziel war ein Buch, bei dem Eltern und Kinder gemeinsam staunen, "
+                "lachen und ganz nebenbei Buchstaben entdecken."
+            ),
+            (
+                "Als Papa habe ich mich gefragt: Wie zeige ich meinem Kind die Welt? 🌍📖\n\n"
+                "Ich bin Jan – Kfz-Mechatroniker, Ingenieur und frischgebackener Papa. Im Urlaub mit Kevin "
+                "entstand aus genau dieser Frage die Idee zu K wie Kinderbuch. Heute halten wir unsere "
+                "eigenen Bücher in den Händen!"
+            ),
+        ]
     elif focus == "story":
         badge = "Über die Autoren · Kevin & Jan"
         headline = "Zwei Freunde schreiben Kinderbücher"
@@ -247,6 +324,13 @@ def build_post_copy(
         else "- Aktueller Saison-Anlass: keiner"
     )
 
+    focus_guidance = {
+        "book_launch": "Fokus NEUE BUCHVORSTELLUNG: Stelle genau dieses Buch begeisternd, herzlich und greifbar vor (Aufbau: Titel/Thema, Doppelseiten-Prinzip links 3 Sätze + rechts Bild + Mitmach-Frage, Preis 11,99 €, klare Einladung zum Kommentieren).",
+        "wip": "Fokus WORK IN PROGRESS: Nimm die Follower authentisch mit hinter die Kulissen (1. Idee & Wortwahl -> 2. 3-Satz-Struktur & Mitmach-Frage -> 3. Illustration & Seitenlayout -> 4. Probedruck & Kinder-Check). Stelle am Ende eine Frage zur Entstehung.",
+        "story_kevin": f"Fokus EINZELVORSTELLUNG KEVIN: Schreibe in der Ich-Perspektive als Kevin Müllerschön (und erwähne kurz Kumpel Jan): {json.dumps(kb.get('founders_individual', {}).get('kevin', {}), ensure_ascii=False)}",
+        "story_jan": f"Fokus EINZELVORSTELLUNG JAN: Schreibe in der Ich-Perspektive als Jan Frenz (und erwähne kurz Kumpel Kevin): {json.dumps(kb.get('founders_individual', {}).get('jan', {}), ensure_ascii=False)}",
+    }.get(focus, f"Gewählter Fokus: {focus}")
+
     gemini_prompt = f"""Du bist Kevin und Jan vom Kinderbuch-Projekt „K wie Kinderbuch“ und schreibst einen neuen Instagram- & Pinterest-Beitrag.
 
 STRENGE REGELN:
@@ -257,17 +341,19 @@ STRENGE REGELN:
    - Nenne KEINE Altersangaben (kein „ab 3 Jahren“, kein „3–7 Jahre“); schreibe stattdessen z. B. „kleine Weltentdecker“ oder „Kindergarten & Vorschule“.
 3. PERSÖNLICHER STIL AUS VORHANDENEN BESCHREIBUNGEN:
    - Nimm dir echte Formulierungen, Tonfall und Satzbausteine aus euren bisherigen Instagram-Captions als Vorbild, aber formuliere daraus eine eigenständige, abwechslungsreiche, warme Caption (nicht einfach die immer gleiche Standard-Aufzählung kopieren!).
-   - Schreibe herzlich in der Wir-Perspektive ("wir", signiert z. B. "Eure Kevin und Jan ☺️") und sprich Eltern/Erzieher per "ihr"/"euer" an.
-   - Wenn ein Foto mitgesendet wurde, geh kurz natürlich auf das sichtbare Motiv (z. B. Buchseite, Kinderhände, Vorleseszene) ein – ohne etwas hinzuzudichten.
+   - Schreibe bei Einzelvorstellung (story_kevin / story_jan) authentisch in der Ich-Form des jeweiligen Autors (signiert z. B. mit „Euer Kevin ☺️“ oder „Euer Jan ☺️“), sonst herzlich in der Wir-Perspektive („Eure Kevin und Jan ☺️“).
+   - Wenn ein Foto mitgesendet wurde, geh kurz natürlich auf das sichtbare Motiv (z. B. Buchseite, Entwurf, Autoren-Foto, Kinderhände) ein – ohne etwas hinzuzudichten.
 
 VERIFIZIERTE WISSENSBASIS:
 - Beworbenes Buch: {book['title']} | Preis: {book.get('price_eur', '11,99 €')} | DM-Keyword: {book.get('dm_keyword', 'TIERE')}
 - Autoren-Story: {kb['brand']['origin_story']}
+- Autoren einzeln: {json.dumps(kb.get('founders_individual', {}), ensure_ascii=False)}
+- Buch-Erstellung (WIP): {json.dumps(kb.get('wip_process', {}), ensure_ascii=False)}
 - Pädagogik: {json.dumps(kb['pedagogy'], ensure_ascii=False)}
 - Buchseiten-Beispiel: {json.dumps(abc_sample, ensure_ascii=False)}
 {season_prompt_block}
 - Echte bisherige Instagram-Captions von euch (Stil-Vorbild): {json.dumps(chosen_examples, ensure_ascii=False)}
-- Gewählter Fokus: {focus}
+- Thema-Anweisung: {focus_guidance}
 - Hinweis von Kevin: {user_note or 'keiner'}
 
 FORMATVORGABEN:

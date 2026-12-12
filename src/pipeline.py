@@ -34,7 +34,12 @@ from src.publishers import (
 )
 from src.renderer import render_ig_carousel, render_ig_single, render_ig_story, render_pinterest_pin
 from src.seasons import get_active_seasonal_event
-from src.video_proc import analyze_clips_with_gemini, build_smart_reel_mp4, extract_preview_frame
+from src.video_proc import (
+    analyze_clips_with_gemini,
+    build_photo_motion_reel_mp4,
+    build_smart_reel_mp4,
+    extract_preview_frame,
+)
 
 PAGES_BASE_URL = "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot"
 
@@ -73,6 +78,10 @@ BOOK_LABELS = {
     "both": "Beide Bücher (Tiere & Berufe)",
 }
 FOCUS_LABELS = {
+    "book_launch": "Neue Buchvorstellung",
+    "wip": "Work in Progress (Buch-Entstehung)",
+    "story_kevin": "Einzelvorstellung: Kevin",
+    "story_jan": "Einzelvorstellung: Jan",
     "peek": "Blick ins Buch & Rätselfrage",
     "grammar": "3-Satz-Prinzip & Grammatik",
     "story": "Über Kevin & Jan (Geschichte)",
@@ -98,7 +107,7 @@ STORY_LAYOUT_LABELS = {
 }
 
 
-def _pick_archive_asset(tmp_dir: str, book_key: str = "") -> str:
+def _pick_archive_asset(tmp_dir: str, book_key: str = "", focus: str = "") -> str:
     archive_dir = os.path.join(REPO_ROOT, "archive_pool")
     if not os.path.exists(archive_dir):
         raise RuntimeError("Kein Archiv-Pool vorhanden. Bitte sende direkt ein Foto oder Video an den Bot.")
@@ -109,10 +118,25 @@ def _pick_archive_asset(tmp_dir: str, book_key: str = "") -> str:
     ]
     if not all_candidates:
         raise RuntimeError("Archiv-Pool ist leer. Bitte sende direkt ein Foto oder Video an den Bot.")
-    bk = (book_key or "").lower()
-    matched = [p for p in all_candidates if bk and bk in ("tiere", "berufe") and bk in os.path.basename(p).lower()]
-    if not matched and bk == "berufe":
-        matched = [p for p in all_candidates if "autoren" in os.path.basename(p).lower()]
+
+    matched: List[str] = []
+    if focus == "story_kevin":
+        matched = [p for p in all_candidates if "kevin_einzel" in os.path.basename(p).lower()]
+    elif focus == "story_jan":
+        matched = [p for p in all_candidates if "jan_einzel" in os.path.basename(p).lower()]
+    elif focus == "wip":
+        matched = [p for p in all_candidates if os.path.basename(p).lower().startswith("wip_")]
+    else:
+        bk = (book_key or "").lower()
+        non_special = [
+            p for p in all_candidates
+            if not any(x in os.path.basename(p).lower() for x in ("kevin_einzel", "jan_einzel", "wip_"))
+        ]
+        if bk in ("tiere", "berufe"):
+            matched = [p for p in (non_special or all_candidates) if bk in os.path.basename(p).lower()]
+        if not matched:
+            matched = non_special or all_candidates
+
     chosen = random.choice(matched or all_candidates)
     os.makedirs(tmp_dir, exist_ok=True)
     dst = os.path.join(tmp_dir, os.path.basename(chosen))
@@ -161,7 +185,7 @@ def cmd_render(args: argparse.Namespace) -> None:
     src_paths: List[str] = []
     for idx, fid in enumerate(file_ids):
         if fid == "ARCHIVE":
-            src_paths.append(_pick_archive_asset(work_dir, book_key=args.book_key))
+            src_paths.append(_pick_archive_asset(work_dir, book_key=args.book_key, focus=args.focus))
         else:
             src_paths.append(_download_telegram_file(tg_token, fid, work_dir, idx=idx))
 
@@ -202,9 +226,12 @@ def cmd_render(args: argparse.Namespace) -> None:
     chosen_layout = "reel_smart"
     cut_summary = ""
 
-    # 2. Wenn Video-Reel gewuenscht & Videos vorhanden -> intelligente Gemini Video-Analyse + Schnitt!
+    with_music = getattr(args, "music", "on") != "off"
+    cut_plan: Dict[str, Any] = {}
+
+    # 2. Wenn Reel gewuenscht: Video Smart-Cut (mit Untertiteln + Musik) ODER animiertes Foto-Reel!
     if args.format == "reel" and video_paths:
-        cut_plan = analyze_clips_with_gemini(video_paths, book, args.user_note or "")
+        cut_plan = analyze_clips_with_gemini(video_paths, book, args.user_note or "", focus=args.focus)
         if cut_plan.get("approved") is False:
             reason = cut_plan.get("reject_reason") or "Clip passt inhaltlich nicht zur Kinderbuch-Werbung."
             _tg_call(tg_token, "sendMessage", {"chat_id": chat_id, "text": f"⚠️ Video-Prüfung abgelehnt:\n{reason}"})
@@ -218,12 +245,13 @@ def cmd_render(args: argparse.Namespace) -> None:
             book=book,
             out_mp4=mp4_path,
             work_dir=os.path.join(work_dir, "reel_cuts"),
+            focus=args.focus,
+            with_music=with_music,
         )
         if not built:
             _tg_call(tg_token, "sendMessage", {"chat_id": chat_id, "text": "❌ Video-Schnitt fehlgeschlagen."})
             sys.exit(1)
 
-        # Besten Frame aus dem fertigen Reel fuer Audit & Pinterest Pin ziehen
         best_frame = extract_preview_frame(mp4_path, os.path.join(work_dir, "reel_best.jpg"), timestamp="00:00:02") or primary_photo
         copy = build_post_copy(
             book_key=args.book_key,
@@ -249,6 +277,48 @@ def cmd_render(args: argparse.Namespace) -> None:
             badge="Neues Reel · Jetzt ansehen",
         )
         story_url = f"{PAGES_BASE_URL}/media/{draft_id}/ig_story.jpg"
+    elif args.format == "reel":
+        # Animiertes Reel aus Fotos / Archiv-Bildern (+ Musik + Themen-Design!)
+        chosen_layout = f"reel_photo_{args.focus}"
+        copy = build_post_copy(
+            book_key=args.book_key,
+            focus=args.focus,
+            user_note=args.user_note or "",
+            image_path=primary_photo,
+        )
+        mp4_path = os.path.join(media_out_dir, "reel.mp4")
+        built = build_photo_motion_reel_mp4(
+            photo_paths=photo_paths,
+            book=book,
+            copy=copy,
+            focus=args.focus,
+            out_mp4=mp4_path,
+            work_dir=os.path.join(work_dir, "photo_reel"),
+            with_music=with_music,
+        )
+        if not built:
+            _tg_call(tg_token, "sendMessage", {"chat_id": chat_id, "text": "❌ Foto-Reel-Erstellung fehlgeschlagen."})
+            sys.exit(1)
+
+        cut_summary = f"Animiertes Themen-Reel ({'mit Musik' if with_music else 'ohne Musik'})"
+        ig_files = [mp4_path]
+        ig_urls = [f"{PAGES_BASE_URL}/media/{draft_id}/reel.mp4"]
+        pin_file = render_pinterest_pin(
+            photo_path=primary_photo,
+            out_path=os.path.join(media_out_dir, "pinterest_pin.jpg"),
+            book=book,
+            headline=copy["headline"],
+            bullet_points=copy["pin_bullets"],
+        )
+        pin_url = f"{PAGES_BASE_URL}/media/{draft_id}/pinterest_pin.jpg"
+        story_file = render_ig_story(
+            photo_path=primary_photo,
+            out_path=os.path.join(media_out_dir, "ig_story.jpg"),
+            book=book,
+            headline=copy["headline"],
+            badge="Neues Reel · Jetzt ansehen",
+        )
+        story_url = f"{PAGES_BASE_URL}/media/{draft_id}/ig_story.jpg"
     else:
         copy = build_post_copy(
             book_key=args.book_key,
@@ -269,6 +339,8 @@ def cmd_render(args: argparse.Namespace) -> None:
                 cta_pill=cta_pill,
                 book=book,
                 exclude_layouts=exclude_layouts,
+                focus=args.focus,
+                abc_sample=copy["abc_sample"],
             )
             ig_files = [single_path]
             ig_urls = [f"{PAGES_BASE_URL}/media/{draft_id}/ig_single.jpg"]
@@ -320,10 +392,11 @@ def cmd_render(args: argparse.Namespace) -> None:
     draft_meta = {
         "draft_id": draft_id,
         "chat_id": chat_id,
-        "format": "reel" if (args.format == "reel" and video_paths) else ("single" if args.format == "single" else "carousel"),
+        "format": "reel" if args.format == "reel" else ("single" if args.format == "single" else "carousel"),
         "layout": chosen_layout,
         "book_key": args.book_key,
         "focus": args.focus,
+        "music": getattr(args, "music", "on"),
         "file_ids": file_ids,
         "file_id": file_ids[0],
         "user_note": args.user_note or "",
@@ -340,8 +413,15 @@ def cmd_render(args: argparse.Namespace) -> None:
 
     # 5. Vorschau in Telegram senden
     if ig_files[0].endswith(".mp4"):
+        reel_cap = (
+            f"🎬 Smart-Cut Reel Vorschau ({len(video_paths)} Clip(s)"
+            f"{', mit Untertiteln' if cut_plan.get('has_speech') else ''}"
+            f"{', mit Musik' if with_music else ', ohne Musik'})"
+            if video_paths
+            else f"🎬 Animiertes Reel Vorschau ({'mit Musik' if with_music else 'ohne Musik'})"
+        )
         with open(ig_files[0], "rb") as vf:
-            _tg_call(tg_token, "sendVideo", data={"chat_id": chat_id, "caption": f"🎬 Smart-Cut Reel Vorschau ({len(video_paths)} Clip(s))"}, files={"video": vf})
+            _tg_call(tg_token, "sendVideo", data={"chat_id": chat_id, "caption": reel_cap}, files={"video": vf})
         with open(pin_file, "rb") as pf:
             _tg_call(tg_token, "sendPhoto", data={"chat_id": chat_id, "caption": "📌 Pinterest 2:3 Pin Vorschau"}, files={"photo": pf})
     else:
@@ -701,10 +781,14 @@ def cmd_post_reminder(args: argparse.Namespace) -> None:
         alt_fmt = "Video-Reel schneiden" if last_fmt != "reel" else "Bilder-Karussell (4 Slides)"
         alt_book = "Band 2: Berufe" if last_book == "tiere" else "Band 1: Tiere"
         alt_focus_map = {
-            "peek": "3-Satz-Prinzip & Grammatik",
-            "grammar": "Über Kevin & Jan (eure Geschichte)",
-            "story": "Geschenk-Idee & Kaufen",
-            "buy": "Blick ins Buch & Rätselfrage",
+            "book_launch": "Work in Progress (Buch-Entstehung)",
+            "wip": "Einzelvorstellung: Kevin oder Jan",
+            "story_kevin": "Neue Buchvorstellung",
+            "story_jan": "Work in Progress (Buch-Entstehung)",
+            "peek": "Neue Buchvorstellung",
+            "grammar": "Einzelvorstellung: Jan",
+            "story": "Work in Progress (Buch-Entstehung)",
+            "buy": "Einzelvorstellung: Kevin",
         }
         alt_focus = alt_focus_map.get(last_focus, "3-Satz-Prinzip & Grammatik")
     else:
@@ -753,6 +837,7 @@ def main() -> None:
     r.add_argument("--format", default="carousel", choices=["carousel", "single", "reel"])
     r.add_argument("--book-key", default="tiere")
     r.add_argument("--focus", default="peek")
+    r.add_argument("--music", default="on", choices=["on", "off"])
     r.add_argument("--user-note", default="")
 
     pub = sub.add_parser("publish")

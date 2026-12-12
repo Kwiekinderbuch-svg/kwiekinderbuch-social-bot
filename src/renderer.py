@@ -4,6 +4,7 @@ Flyer-Design-Engine fuer Instagram (4:5 = 1080x1350) und Pinterest (2:3 = 1000x1
 Bleibt den Flyer-Farben (#5DA89F, #FAF3E3, #FBE99D, #FFFFFF) treu, variiert aber
 bewusst zwischen 5 Layout-Familien, damit jeder Beitrag frisch wirkt.
 """
+import math
 import os
 import random
 from typing import Dict, List, Optional, Tuple
@@ -466,21 +467,60 @@ def render_ig_single(
     book: Optional[Dict] = None,
     layout: Optional[str] = None,
     exclude_layouts: Optional[List[str]] = None,
+    focus: str = "peek",
+    abc_sample: Optional[Dict[str, str]] = None,
 ) -> Tuple[str, str]:
-    chosen = pick_layout(layout, exclude=exclude_layouts)
-    canvas = _render_hero_slide(
-        photo_path=photo_path,
-        layout=chosen,
-        badge=badge,
-        headline=headline,
-        subline=subline,
-        book=book,
-        page_label="",
-        cta_pill=cta_pill,
-    )
+    if focus == "book_launch":
+        canvas = _render_book_launch_hero(
+            photo_path=photo_path,
+            badge=badge,
+            headline=headline,
+            subline=subline,
+            book=book or {},
+            page_label="",
+            cta_pill=cta_pill,
+            abc_sample=abc_sample,
+        )
+        chosen = "book_launch"
+    elif focus == "wip":
+        canvas = _render_wip_hero(
+            photo_path=photo_path,
+            badge=badge,
+            headline=headline,
+            subline=subline,
+            book=book or {},
+            page_label="",
+            cta_pill=cta_pill,
+        )
+        chosen = "wip_studio"
+    elif focus in ("story_kevin", "story_jan"):
+        person = "kevin" if focus == "story_kevin" else "jan"
+        canvas = _render_founder_hero(
+            photo_path=photo_path,
+            person=person,
+            badge=badge,
+            headline=headline,
+            subline=subline,
+            book=book or {},
+            page_label="",
+            cta_pill=cta_pill,
+        )
+        chosen = f"portrait_{person}"
+    else:
+        chosen = pick_layout(layout, exclude=exclude_layouts)
+        canvas = _render_hero_slide(
+            photo_path=photo_path,
+            layout=chosen,
+            badge=badge,
+            headline=headline,
+            subline=subline,
+            book=book,
+            page_label="",
+            cta_pill=cta_pill,
+        )
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
-    return out_path
+    return out_path, chosen
 
 
 def render_ig_story(
@@ -656,6 +696,26 @@ def render_ig_carousel(
     """
     W, H = 1080, 1350
     os.makedirs(out_dir, exist_ok=True)
+    if focus == "book_launch":
+        return _render_book_launch_carousel(
+            photo_path=photo_path, out_dir=out_dir, prefix=prefix, book=book,
+            badge=badge, headline=headline, subline=subline, pillars=pillars,
+            abc_sample=abc_sample, extra_photos=extra_photos,
+        )
+    if focus == "wip":
+        return _render_wip_carousel(
+            photo_path=photo_path, out_dir=out_dir, prefix=prefix, book=book,
+            badge=badge, headline=headline, subline=subline, abc_sample=abc_sample,
+            extra_photos=extra_photos,
+        )
+    if focus in ("story_kevin", "story_jan"):
+        return _render_founder_carousel(
+            photo_path=photo_path, out_dir=out_dir, prefix=prefix, book=book,
+            person=("kevin" if focus == "story_kevin" else "jan"),
+            badge=badge, headline=headline, subline=subline, abc_sample=abc_sample,
+            extra_photos=extra_photos,
+        )
+
     chosen = pick_layout(layout, exclude=exclude_layouts)
     paths: List[str] = []
 
@@ -1144,3 +1204,761 @@ def render_ig_story(
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
     return out_path
+
+
+# =====================================================================
+# NEUE DESIGN-WELTEN: BUCHVORSTELLUNG, WORK IN PROGRESS, EINZEL-AUTOREN
+# =====================================================================
+
+def _draw_grid_paper_bg(W: int, H: int) -> Image.Image:
+    """Atelier-/Notizbuch-Hintergrund auf warmem Creme mit feinem Mint-Raster."""
+    canvas = Image.new("RGBA", (W, H), CREAM + (255,))
+    d = ImageDraw.Draw(canvas)
+    step = 48
+    for x in range(0, W, step):
+        d.line([(x, 0), (x, H)], fill=(214, 232, 229, 255), width=2)
+    for y in range(0, H, step):
+        d.line([(0, y), (W, y)], fill=(214, 232, 229, 255), width=2)
+    # Dezente Atelier-Kleckse in Sanftgelb
+    d.ellipse((-90, H - 240, 210, H + 60), fill=YELLOW + (150,))
+    d.ellipse((W - 180, -90, W + 90, 180), fill=MINT_LIGHT + (220,))
+    return canvas
+
+
+def _draw_masking_tape(canvas: Image.Image, cx: int, cy: int, angle: float = -8.0, w: int = 160, h: int = 44) -> None:
+    tape = Image.new("RGBA", (w + 20, h + 20), (0, 0, 0, 0))
+    td = ImageDraw.Draw(tape)
+    td.rounded_rectangle((10, 10, 10 + w, 10 + h), radius=6, fill=YELLOW + (220,), outline=(228, 206, 120, 220), width=2)
+    rot = tape.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True)
+    canvas.alpha_composite(rot, (cx - rot.width // 2, cy - rot.height // 2))
+
+
+def _draw_starburst_badge(canvas: Image.Image, cx: int, cy: int, radius: int, line1: str, line2: str = "") -> None:
+    d = ImageDraw.Draw(canvas)
+    pts = []
+    spikes = 20
+    for i in range(spikes * 2):
+        ang = (math.pi * 2 * i) / (spikes * 2)
+        r = radius if i % 2 == 0 else int(radius * 0.84)
+        pts.append((cx + math.cos(ang) * r, cy + math.sin(ang) * r))
+    d.polygon(pts, fill=YELLOW + (255,), outline=WHITE + (255,))
+    f1 = _load_font("display", 26 if not line2 else 22, "Bold")
+    f2 = _load_font("display", 32, "Bold")
+    if line2:
+        tb1 = d.textbbox((0, 0), line1, font=f1)
+        tb2 = d.textbbox((0, 0), line2, font=f2)
+        d.text((cx - (tb1[2] - tb1[0]) // 2, cy - 30), line1, font=f1, fill=TEXT_DARK + (255,))
+        d.text((cx - (tb2[2] - tb2[0]) // 2, cy - 2), line2, font=f2, fill=MINT_DARK + (255,))
+    else:
+        tb1 = d.textbbox((0, 0), line1, font=f1)
+        d.text((cx - (tb1[2] - tb1[0]) // 2, cy - (tb1[3] - tb1[1]) // 2), line1, font=f1, fill=TEXT_DARK + (255,))
+
+
+def _draw_highlight_title(canvas: Image.Image, center_x: int, top_y: int, text: str, max_w: int, font_size: int = 56, text_col: Tuple[int, int, int] = TEXT_DARK, bar_col: Tuple[int, int, int] = YELLOW) -> int:
+    d = ImageDraw.Draw(canvas)
+    f = _load_font("display", font_size, "Bold")
+    y = top_y
+    for idx, ln in enumerate(_wrap_text(d, text, f, max_w)[:2]):
+        tb = d.textbbox((0, 0), ln, font=f)
+        tw, th = tb[2] - tb[0], tb[3] - tb[1]
+        lx = center_x - tw // 2
+        if idx == 1 or len(ln) <= 22:
+            d.rounded_rectangle((lx - 14, y + th // 2 - 4, lx + tw + 14, y + th + 10), radius=10, fill=bar_col + (245,))
+        d.text((lx, y), ln, font=f, fill=text_col + (255,))
+        y += th + 18
+    return y
+
+
+# ---------------- 1. NEUE BUCHVORSTELLUNG ----------------
+
+def _render_book_launch_hero(
+    photo_path: str,
+    badge: str,
+    headline: str,
+    subline: str,
+    book: Dict,
+    page_label: str = "",
+    cta_pill: Optional[str] = None,
+    abc_sample: Optional[Dict[str, str]] = None,
+) -> Image.Image:
+    W, H = 1080, 1350
+    canvas = Image.new("RGBA", (W, H), CREAM + (255,))
+    d = ImageDraw.Draw(canvas)
+
+    # Diagonal zweigeteilter Buch-Buehnen-Hintergrund (massiv anders als bisherige Bogen/Karten)
+    d.polygon([(0, 0), (W, 0), (W, 430), (0, 690)], fill=MINT + (255,))
+    d.polygon([(0, 690), (W, 430), (W, 470), (0, 730)], fill=YELLOW + (255,))
+
+    # Dezentes Riesen-Wasserzeichen unten rechts
+    sample_L = (abc_sample or {}).get("letter", "K")
+    f_wm = _load_font("display", 430, "Bold")
+    d.text((W - 290, H - 460), sample_L, font=f_wm, fill=(238, 229, 208, 255))
+
+    y = _draw_pill(canvas, 300, 48, badge.upper(), fill=YELLOW, text_color=TEXT_DARK, font_size=22, pad_x=24, pad_y=10) + 22
+    f_h = _load_font("display", 56, "Bold")
+    for ln in _wrap_text(d, headline, f_h, W - 130)[:2]:
+        d.text((64, y), ln, font=f_h, fill=WHITE + (255,))
+        y += 68
+
+    # Grosse schraege Buchcover-Buehne links + rundes Einblick-Foto rechts ueberlappend
+    cov_p = _cover_path_for_book(book)
+    if os.path.exists(cov_p):
+        _paste_tilted_card_image(canvas, cov_p, center=(365, 695), img_size=(500, 500), angle=-4.0, border=18, bottom_extra=0, radius=24)
+
+    # Foto als kreisrundes/abgerundetes Detail-Fenster rechts ueberlappend
+    fbox = (555, 515, 1015, 975)
+    _draw_rounded_card(canvas, (fbox[0] - 12, fbox[1] - 12, fbox[2] + 12, fbox[3] + 12), radius=235, fill=WHITE, outline=MINT, outline_w=8)
+    mask = Image.new("L", (460, 460), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, 460, 460), fill=255)
+    im = ImageOps.exif_transpose(Image.open(photo_path)).convert("RGBA")
+    fitted = ImageOps.fit(im, (460, 460), method=Image.Resampling.LANCZOS)
+    canvas.paste(fitted, (fbox[0], fbox[1]), mask)
+
+    # Preis-Siegel (Starburst)
+    _draw_starburst_badge(canvas, 895, 470, 88, f"BAND {book.get('band', '1')}", book.get("price_eur", "11,99 €"))
+
+    # Highlight-Unterzeile unten auf heller Flaeche
+    _draw_rounded_card(canvas, (58, 1025, W - 58, 1210), radius=28, fill=WHITE)
+    f_sub = _load_font("body", 30, "ExtraBold")
+    sy = 1052
+    for ln in _wrap_text(d, subline, f_sub, W - 180)[:2]:
+        tb = d.textbbox((0, 0), ln, font=f_sub)
+        d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_sub, fill=TEXT_DARK + (255,))
+        sy += 40
+    if cta_pill:
+        _draw_pill(canvas, W // 2, 1138, cta_pill, fill=MINT, text_color=WHITE, font_size=24)
+    else:
+        _draw_pill(canvas, W // 2, 1138, f"{book.get('short_name', 'ABC')}-Buch bei Amazon entdecken", fill=MINT, text_color=WHITE, font_size=24)
+
+    _draw_footer_brand(canvas, W, H, page_label)
+    return canvas
+
+
+def _render_book_launch_carousel(
+    photo_path: str,
+    out_dir: str,
+    prefix: str,
+    book: Dict,
+    badge: str,
+    headline: str,
+    subline: str,
+    pillars: List[str],
+    abc_sample: Dict[str, str],
+    extra_photos: Optional[List[str]] = None,
+) -> Tuple[List[str], str]:
+    W, H = 1080, 1350
+    paths: List[str] = []
+
+    # Slide 1: Buch-Buehne
+    c1 = _render_book_launch_hero(photo_path, badge, headline, subline, book, page_label="1 / 4  >", abc_sample=abc_sample)
+    p1 = os.path.join(out_dir, f"{prefix}_slide1.jpg")
+    c1.convert("RGB").save(p1, "JPEG", quality=92, optimize=True)
+    paths.append(p1)
+
+    # Slide 2: Aufgeschlagene Doppelseite ("Wie im echten Buch")
+    c2 = _draw_flyer_bg(W, H, mode="mint_full")
+    d2 = ImageDraw.Draw(c2)
+    y2 = _draw_pill(c2, W // 2, 48, "Blick ins aufgeschlagene Buch", fill=YELLOW, text_color=TEXT_DARK, font_size=25) + 20
+    f_h2 = _load_font("display", 48, "Bold")
+    t2 = "Links klare Sätze · Rechts bunt entdecken"
+    tb2 = d2.textbbox((0, 0), t2, font=f_h2)
+    d2.text(((W - (tb2[2] - tb2[0])) // 2, y2), t2, font=f_h2, fill=WHITE + (255,))
+
+    # Aufgeschlagenes Buch als Doppelseite
+    book_box = (46, 225, W - 46, 1085)
+    _draw_rounded_card(c2, (36, 215, W - 36, 1098), radius=26, fill=YELLOW)
+    _draw_rounded_card(c2, book_box, radius=20, fill=CREAM)
+    # Buchruecken-Falz in der Mitte
+    mid_x = W // 2
+    for dx in range(-18, 19):
+        alpha = int(42 * (1 - abs(dx) / 19))
+        d2.line([(mid_x + dx, 215), (mid_x + dx, 1098)], fill=(31, 58, 55, alpha))
+
+    # Linke Buchseite: Grosser bunter ABC-Buchstabe + Text + Aufgabe
+    L = abc_sample.get("letter", "L")
+    word = abc_sample.get("word", "Löwe")
+    lcol = LETTER_RGB.get(L, MINT_DARK)
+    d2.text((88, 255), L, font=_load_font("display", 170, "Bold"), fill=lcol + (255,))
+    d2.text((88, 445), f"wie {word}", font=_load_font("display", 44, "Bold"), fill=TEXT_DARK + (255,))
+    f_b2 = _load_font("body", 26, "SemiBold")
+    by = 530
+    for ln in _wrap_text(d2, abc_sample.get("text", ""), f_b2, mid_x - 135)[:7]:
+        d2.text((88, by), ln, font=f_b2, fill=TEXT_DARK + (255,))
+        by += 38
+    if abc_sample.get("task"):
+        d2.rounded_rectangle((78, 865, mid_x - 28, 1050), radius=18, fill=MINT_LIGHT + (255,))
+        ty = 885
+        for ln in _wrap_text(d2, f"Aufgabe: {abc_sample['task']}", _load_font("body", 24, "Bold"), mid_x - 138)[:4]:
+            d2.text((96, ty), ln, font=_load_font("body", 24, "Bold"), fill=MINT_DARK + (255,))
+            ty += 34
+
+    # Rechte Buchseite: Foto/Illustration vollflaechig gerahmt
+    right_img = extra_photos[1] if (extra_photos and len(extra_photos) > 1 and os.path.exists(extra_photos[1])) else photo_path
+    _paste_photo_rounded(c2, right_img, (mid_x + 22, 248, W - 70, 1062), radius=16)
+
+    _draw_rounded_card(c2, (46, 1135, W - 46, 1255), radius=24, fill=WHITE, shadow=False)
+    f_n2 = _load_font("body", 28, "Bold")
+    note2 = "Jeder Buchstabe folgt derselben ruhigen Struktur – ohne Schulgefühl."
+    tb_n2 = d2.textbbox((0, 0), note2, font=f_n2)
+    d2.text(((W - (tb_n2[2] - tb_n2[0])) // 2, 1178), note2, font=f_n2, fill=TEXT_DARK + (255,))
+    _draw_footer_brand(c2, W, H, "2 / 4  >", light_text=True)
+    p2 = os.path.join(out_dir, f"{prefix}_slide2.jpg")
+    c2.convert("RGB").save(p2, "JPEG", quality=92, optimize=True)
+    paths.append(p2)
+
+    # Slide 3: Buntes Alphabet-Band + Highlight-Streifen
+    c3 = _draw_flyer_bg(W, H, mode="cream_dots")
+    d3 = ImageDraw.Draw(c3)
+    # Buntes A-Z Buchstabenband oben
+    alpha_letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    ax = 48
+    f_az = _load_font("display", 34, "Bold")
+    for ch in alpha_letters:
+        col = LETTER_RGB.get(ch, MINT_DARK)
+        d3.text((ax, 54), ch, font=f_az, fill=col + (255,))
+        ax += 38
+
+    y3 = _draw_highlight_title(c3, W // 2, 130, f"Das macht „{book.get('short_name', 'K wie Kinderbuch')}“ besonders", W - 120, font_size=48)
+    y3 += 18
+    for idx, pt in enumerate(pillars[:4], 1):
+        _draw_rounded_card(c3, (64, y3, W - 64, y3 + 170), radius=26, fill=WHITE)
+        d3.rounded_rectangle((88, y3 + 42, 174, y3 + 128), radius=22, fill=(YELLOW if idx % 2 else MINT) + (255,))
+        f_num = _load_font("display", 42, "Bold")
+        d3.text((117, y3 + 58), f"0{idx}" if idx < 10 else str(idx), font=f_num, fill=(TEXT_DARK if idx % 2 else WHITE) + (255,))
+        f_pt = _load_font("body", 28, "Bold")
+        lines = _wrap_text(d3, pt, f_pt, W - 290)[:3]
+        py = y3 + (170 - len(lines) * 38) // 2
+        for ln in lines:
+            d3.text((202, py), ln, font=f_pt, fill=TEXT_DARK + (255,))
+            py += 38
+        y3 += 192
+
+    _draw_pill(c3, W // 2, y3 + 22, "26 Seiten von A bis Z · Mitmach-Fragen inklusive", fill=MINT, text_color=WHITE, font_size=26)
+    _draw_footer_brand(c3, W, H, "3 / 4  >")
+    p3 = os.path.join(out_dir, f"{prefix}_slide3.jpg")
+    c3.convert("RGB").save(p3, "JPEG", quality=92, optimize=True)
+    paths.append(p3)
+
+    # Slide 4: Duo / Einzel Showcase & Amazon-CTA
+    c4 = _draw_flyer_bg(W, H, mode="mint_arc")
+    d4 = ImageDraw.Draw(c4)
+    y4 = _draw_pill(c4, W // 2, 48, f"Taschenbuch · {book.get('price_eur', '11,99 €')} bei Amazon", fill=YELLOW, text_color=TEXT_DARK, font_size=26) + 22
+    f_h4 = _load_font("display", 50, "Bold")
+    for ln in _wrap_text(d4, book.get("title", "K wie Kinderbuch"), f_h4, W - 120)[:2]:
+        tb4 = d4.textbbox((0, 0), ln, font=f_h4)
+        d4.text(((W - (tb4[2] - tb4[0])) // 2, y4), ln, font=f_h4, fill=WHITE + (255,))
+        y4 += 64
+
+    cov = _cover_path_for_book(book)
+    if os.path.exists(cov):
+        _paste_tilted_card_image(c4, cov, center=(W // 2, 575), img_size=(510, 510), angle=2.5, border=20, bottom_extra=0, radius=24)
+    _draw_starburst_badge(c4, 835, 395, 86, "NUR", book.get("price_eur", "11,99 €"))
+
+    kw = book.get("dm_keyword", "TIERE")
+    _draw_rounded_card(c4, (64, 900, W - 64, 1110), radius=30, fill=WHITE)
+    f_c1 = _load_font("display", 42, "Bold")
+    t_c1 = f"Kommentiere „{kw}“"
+    tb_c1 = d4.textbbox((0, 0), t_c1, font=f_c1)
+    d4.text(((W - (tb_c1[2] - tb_c1[0])) // 2, 935), t_c1, font=f_c1, fill=MINT_DARK + (255,))
+    f_c2 = _load_font("body", 28, "Bold")
+    t_c2 = "und wir senden dir sofort den Amazon-Link per Nachricht!"
+    cy = 1005
+    for ln in _wrap_text(d4, t_c2, f_c2, W - 200):
+        tb_c2 = d4.textbbox((0, 0), ln, font=f_c2)
+        d4.text(((W - (tb_c2[2] - tb_c2[0])) // 2, cy), ln, font=f_c2, fill=TEXT_DARK + (255,))
+        cy += 38
+    _paste_logo(c4, W // 2, 1135, max_h=125)
+    _draw_footer_brand(c4, W, H, "4 / 4")
+    p4 = os.path.join(out_dir, f"{prefix}_slide4.jpg")
+    c4.convert("RGB").save(p4, "JPEG", quality=92, optimize=True)
+    paths.append(p4)
+    return paths, "book_launch"
+
+
+# ---------------- 2. WORK IN PROGRESS ----------------
+
+def _render_wip_hero(
+    photo_path: str,
+    badge: str,
+    headline: str,
+    subline: str,
+    book: Dict,
+    page_label: str = "",
+    cta_pill: Optional[str] = None,
+) -> Image.Image:
+    W, H = 1080, 1350
+    canvas = _draw_grid_paper_bg(W, H)
+    d = ImageDraw.Draw(canvas)
+
+    # Top Werkstatt-Banner
+    d.rectangle((0, 0, W, 132), fill=MINT + (255,))
+    _draw_pill(canvas, W // 2, 34, badge.upper(), fill=YELLOW, text_color=TEXT_DARK, font_size=24)
+
+    y = _draw_highlight_title(canvas, W // 2, 165, headline, W - 120, font_size=50)
+    # Fortschritts-Leiste 01 - 02 - 03 - 04 (mit sauberem Abstand unter Titel)
+    sy_dots = max(y + 42, 290)
+    d.line([(210, sy_dots), (W - 210, sy_dots)], fill=MINT + (255,), width=6)
+    for idx, x in enumerate((210, 430, 650, 870), 1):
+        fill_c = MINT if idx == 1 else WHITE
+        txt_c = WHITE if idx == 1 else MINT_DARK
+        d.ellipse((x - 26, sy_dots - 26, x + 26, sy_dots + 26), fill=fill_c + (255,), outline=MINT + (255,), width=4)
+        d.text((x - 14, sy_dots - 17), f"0{idx}", font=_load_font("body", 22, "ExtraBold"), fill=txt_c + (255,))
+
+    # Gekipptes Werkstatt-Foto mit Tape-Streifen
+    _paste_tilted_card_image(canvas, photo_path, center=(W // 2, 725), img_size=(780, 520), angle=-1.8, border=24, bottom_extra=38, radius=18)
+    _draw_masking_tape(canvas, 300, 450, angle=-22.0, w=150, h=40)
+    _draw_masking_tape(canvas, 785, 460, angle=19.0, w=150, h=40)
+
+    _draw_rounded_card(canvas, (64, 1065, W - 64, 1235), radius=26, fill=WHITE)
+    f_sub = _load_font("body", 28, "Bold")
+    sy = 1090
+    for ln in _wrap_text(d, subline, f_sub, W - 180)[:2]:
+        tb = d.textbbox((0, 0), ln, font=f_sub)
+        d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_sub, fill=TEXT_DARK + (255,))
+        sy += 38
+    _draw_pill(canvas, W // 2, 1168, cta_pill or "Einblick in unsere Buch-Entstehung", fill=MINT, text_color=WHITE, font_size=23)
+    _draw_footer_brand(canvas, W, H, page_label)
+    return canvas
+
+
+def _render_wip_carousel(
+    photo_path: str,
+    out_dir: str,
+    prefix: str,
+    book: Dict,
+    badge: str,
+    headline: str,
+    subline: str,
+    abc_sample: Dict[str, str],
+    extra_photos: Optional[List[str]] = None,
+) -> Tuple[List[str], str]:
+    W, H = 1080, 1350
+    paths: List[str] = []
+
+    c1 = _render_wip_hero(photo_path, badge, headline, subline, book, page_label="1 / 4  >")
+    p1 = os.path.join(out_dir, f"{prefix}_slide1.jpg")
+    c1.convert("RGB").save(p1, "JPEG", quality=92, optimize=True)
+    paths.append(p1)
+
+    # Slide 2: Schritt 1 & 2 (Idee + 3-Satz-Struktur)
+    c2 = _draw_grid_paper_bg(W, H)
+    d2 = ImageDraw.Draw(c2)
+    y2 = _draw_pill(c2, W // 2, 48, "Schritt 1 & 2 · Idee & Struktur", fill=MINT, text_color=WHITE, font_size=25) + 22
+    y2 = _draw_highlight_title(c2, W // 2, y2, "So entsteht Text & Konzept", W - 120, font_size=48) + 18
+
+    steps_12 = [
+        ("01", "Wort & Buchstabe wählen", f"Wir suchen Begriffe von A bis Z, die Kinder aus dem Alltag kennen – z. B. {abc_sample.get('letter', 'A')} wie {abc_sample.get('word', 'Affe')}."),
+        ("02", "Feste 3-Satz-Struktur bauen", "Satz 1: Artikel + Singular · Satz 2: Pronomen · Satz 3: Plural oder Arbeitsort – plus eine Mitmach-Frage."),
+    ]
+    for num, stitle, stext in steps_12:
+        _draw_rounded_card(c2, (64, y2, W - 64, y2 + 390), radius=30, fill=WHITE)
+        d2.ellipse((96, y2 + 38, 186, y2 + 128), fill=YELLOW + (255,), outline=MINT + (255,), width=5)
+        d2.text((116, y2 + 56), num, font=_load_font("display", 42, "Bold"), fill=TEXT_DARK + (255,))
+        d2.text((216, y2 + 58), stitle, font=_load_font("display", 38, "Bold"), fill=MINT_DARK + (255,))
+        ty = y2 + 155
+        f_bt = _load_font("body", 29, "SemiBold")
+        for ln in _wrap_text(d2, stext, f_bt, W - 210)[:4]:
+            d2.text((96, ty), ln, font=f_bt, fill=TEXT_DARK + (255,))
+            ty += 42
+        y2 += 435
+
+    _draw_footer_brand(c2, W, H, "2 / 4  >")
+    p2 = os.path.join(out_dir, f"{prefix}_slide2.jpg")
+    c2.convert("RGB").save(p2, "JPEG", quality=92, optimize=True)
+    paths.append(p2)
+
+    # Slide 3: Schritt 3 & 4 (Illustration & Kinder-Check)
+    c3 = _draw_grid_paper_bg(W, H)
+    d3 = ImageDraw.Draw(c3)
+    y3 = _draw_pill(c3, W // 2, 48, "Schritt 3 & 4 · Illustration & Drucktest", fill=MINT, text_color=WHITE, font_size=25) + 22
+    y3 = _draw_highlight_title(c3, W // 2, y3, "Aus der Skizze wird eine Buchseite", W - 120, font_size=46) + 18
+
+    img3 = extra_photos[1] if (extra_photos and len(extra_photos) > 1 and os.path.exists(extra_photos[1])) else photo_path
+    _draw_rounded_card(c3, (64, y3, W - 64, y3 + 600), radius=30, fill=WHITE)
+    _paste_photo_rounded(c3, img3, (84, y3 + 20, W - 84, y3 + 580), radius=22)
+    _draw_masking_tape(c3, 210, y3 + 10, angle=-14.0, w=140, h=38)
+    _draw_masking_tape(c3, W - 210, y3 + 10, angle=14.0, w=140, h=38)
+
+    box_y3 = y3 + 632
+    _draw_rounded_card(c3, (64, box_y3, W - 64, H - 115), radius=28, fill=WHITE)
+    d3.text((98, box_y3 + 28), "03 & 04 · Farbe, Layout & Kinder-Check", font=_load_font("display", 34, "Bold"), fill=MINT_DARK + (255,))
+    f_t3 = _load_font("body", 27, "SemiBold")
+    ty3 = box_y3 + 88
+    for ln in _wrap_text(d3, "Erst wenn Illustration, Schriftgröße und Farben im Probedruck stimmen und Kinder direkt mitraten wollen, geht das Buch online.", f_t3, W - 200)[:3]:
+        d3.text((98, ty3), ln, font=f_t3, fill=TEXT_DARK + (255,))
+        ty3 += 38
+    _draw_footer_brand(c3, W, H, "3 / 4  >")
+    p3 = os.path.join(out_dir, f"{prefix}_slide3.jpg")
+    c3.convert("RGB").save(p3, "JPEG", quality=92, optimize=True)
+    paths.append(p3)
+
+    # Slide 4: Vom Entwurf zum fertigen Buch + Community Frage
+    c4 = _draw_flyer_bg(W, H, mode="mint_arc")
+    d4 = ImageDraw.Draw(c4)
+    y4 = _draw_pill(c4, W // 2, 48, "Vom Schreibtisch ins Kinderzimmer", fill=YELLOW, text_color=TEXT_DARK, font_size=25) + 22
+    t4 = "Welches Thema wünscht ihr euch?"
+    tb4 = d4.textbbox((0, 0), t4, font=_load_font("display", 48, "Bold"))
+    d4.text(((W - (tb4[2] - tb4[0])) // 2, y4), t4, font=_load_font("display", 48, "Bold"), fill=WHITE + (255,))
+
+    # Vorher / Entwurf links -> Fertiges Buch rechts
+    _draw_rounded_card(c4, (64, 295, 484, 735), radius=26, fill=WHITE)
+    _paste_photo_rounded(c4, photo_path, (80, 311, 468, 719), radius=18)
+    _draw_pill(c4, 274, 755, "ENTWURF", fill=YELLOW, text_color=TEXT_DARK, font_size=22, pad_x=20, pad_y=8)
+
+    d4.text((512, 485), "→", font=_load_font("display", 68, "Bold"), fill=MINT_DARK + (255,))
+
+    cov = _cover_path_for_book(book)
+    _draw_rounded_card(c4, (596, 295, W - 64, 735), radius=26, fill=WHITE)
+    if os.path.exists(cov):
+        _paste_photo_rounded(c4, cov, (612, 311, W - 80, 719), radius=18)
+    _draw_pill(c4, 806, 755, "FERTIGES BUCH", fill=MINT, text_color=WHITE, font_size=22, pad_x=20, pad_y=8)
+
+    _draw_rounded_card(c4, (64, 855, W - 64, 1085), radius=28, fill=WHITE)
+    kw = book.get("dm_keyword", "TIERE")
+    tb_k = d4.textbbox((0, 0), f"Kommentiere „{kw}“", font=_load_font("display", 40, "Bold"))
+    d4.text(((W - (tb_k[2] - tb_k[0])) // 2, 888), f"Kommentiere „{kw}“", font=_load_font("display", 40, "Bold"), fill=MINT_DARK + (255,))
+    msg4 = f"für den Amazon-Link ({book.get('price_eur', '11,99 €')}) oder verrate uns deine Wunsch-Idee!"
+    cy4 = 955
+    for ln in _wrap_text(d4, msg4, _load_font("body", 27, "Bold"), W - 180):
+        tb_m4 = d4.textbbox((0, 0), ln, font=_load_font("body", 27, "Bold"))
+        d4.text(((W - (tb_m4[2] - tb_m4[0])) // 2, cy4), ln, font=_load_font("body", 27, "Bold"), fill=TEXT_DARK + (255,))
+        cy4 += 36
+    _paste_logo(c4, W // 2, 1115, max_h=130)
+    _draw_footer_brand(c4, W, H, "4 / 4")
+    p4 = os.path.join(out_dir, f"{prefix}_slide4.jpg")
+    c4.convert("RGB").save(p4, "JPEG", quality=92, optimize=True)
+    paths.append(p4)
+    return paths, "wip_studio"
+
+
+# ---------------- 3. EINZELVORSTELLUNG KEVIN / JAN ----------------
+
+def _render_founder_hero(
+    photo_path: str,
+    person: str,
+    badge: str,
+    headline: str,
+    subline: str,
+    book: Dict,
+    page_label: str = "",
+    cta_pill: Optional[str] = None,
+) -> Image.Image:
+    W, H = 1080, 1350
+    name = "KEVIN" if person == "kevin" else "JAN"
+    quote = (
+        "„Ich liebe es, Dinge verständlich zu strukturieren.“"
+        if person == "kevin"
+        else "„Wie zeige ich meinem Kind die Welt am besten?“"
+    )
+    canvas = _draw_flyer_bg(W, H, mode="visitenkarte")
+    d = ImageDraw.Draw(canvas)
+
+    # Kraeftiges Autoren-Kopffeld
+    d.rectangle((0, 0, W, 240), fill=MINT + (255,))
+    _draw_pill(canvas, W // 2, 38, badge.upper(), fill=YELLOW, text_color=TEXT_DARK, font_size=24)
+    f_name = _load_font("display", 72, "Bold")
+    t_name = f"DAS IST {name}"
+    tb_n = d.textbbox((0, 0), t_name, font=f_name)
+    d.text(((W - (tb_n[2] - tb_n[0])) // 2, 108), t_name, font=f_name, fill=WHITE + (255,))
+
+    # Grosses Portrait in Visitenkarten-Rahmen
+    pbox = (170, 275, W - 170, 885)
+    _draw_rounded_card(canvas, (pbox[0] - 16, pbox[1] - 16, pbox[2] + 16, pbox[3] + 16), radius=42, fill=WHITE, outline=MINT, outline_w=8)
+    _paste_photo_rounded(canvas, photo_path, pbox, radius=30)
+
+    # Steckbrief-Zitatkarte darunter
+    _draw_rounded_card(canvas, (64, 920, W - 64, 1230), radius=30, fill=WHITE)
+    _draw_pill(canvas, W // 2, 945, subline[:46], fill=MINT_LIGHT, text_color=MINT_DARK, font_size=24, pad_x=24, pad_y=10)
+    f_q = _load_font("display", 38, "Bold")
+    qy = 1020
+    for ln in _wrap_text(d, quote, f_q, W - 180)[:2]:
+        tb_q = d.textbbox((0, 0), ln, font=f_q)
+        d.text(((W - (tb_q[2] - tb_q[0])) // 2, qy), ln, font=f_q, fill=TEXT_DARK + (255,))
+        qy += 48
+    if cta_pill:
+        _draw_pill(canvas, W // 2, 1142, cta_pill, fill=YELLOW, text_color=TEXT_DARK, font_size=23)
+    else:
+        _draw_pill(canvas, W // 2, 1142, f"Autoren-Team von K wie Kinderbuch", fill=YELLOW, text_color=TEXT_DARK, font_size=23)
+
+    _draw_footer_brand(canvas, W, H, page_label)
+    return canvas
+
+
+def _render_founder_carousel(
+    photo_path: str,
+    out_dir: str,
+    prefix: str,
+    book: Dict,
+    person: str,
+    badge: str,
+    headline: str,
+    subline: str,
+    abc_sample: Dict[str, str],
+    extra_photos: Optional[List[str]] = None,
+) -> Tuple[List[str], str]:
+    W, H = 1080, 1350
+    paths: List[str] = []
+    name = "Kevin" if person == "kevin" else "Jan"
+
+    c1 = _render_founder_hero(photo_path, person, badge, headline, subline, book, page_label="1 / 4  >")
+    p1 = os.path.join(out_dir, f"{prefix}_slide1.jpg")
+    c1.convert("RGB").save(p1, "JPEG", quality=92, optimize=True)
+    paths.append(p1)
+
+    # Slide 2: Steckbrief-Fakten (Kevin vs Jan strikt verifiziert)
+    c2 = _draw_flyer_bg(W, H, mode="mint_full")
+    d2 = ImageDraw.Draw(c2)
+    y2 = _draw_pill(c2, W // 2, 50, f"Steckbrief · {name}", fill=YELLOW, text_color=TEXT_DARK, font_size=26) + 22
+    t2 = f"Wer steckt hinter {name}?"
+    tb2 = d2.textbbox((0, 0), t2, font=_load_font("display", 52, "Bold"))
+    d2.text(((W - (tb2[2] - tb2[0])) // 2, y2), t2, font=_load_font("display", 52, "Bold"), fill=WHITE + (255,))
+    y2 += 95
+
+    if person == "kevin":
+        cards = [
+            ("BERUF & ALLTAG", "Gelernter Kfz-Mechatroniker & Ingenieur in der Automobilindustrie."),
+            ("MEINE STÄRKE IM BUCH", "Klare Struktur & verständliche Regeln – daraus entstand das 3-Satz-Prinzip."),
+            ("ABSEITS DES SCHREIBTISCHS", "Mit Kumpel Jan und den Hündinnen Lucie & Skadi am liebsten draußen unterwegs."),
+        ]
+    else:
+        cards = [
+            ("DER AUSLÖSER", "Als frischgebackener Papa stellte ich mir die Frage: Wie zeige ich meinem Kind die Welt?"),
+            ("BERUF & TEAMWORK", "Gelernter Kfz-Mechatroniker & Ingenieur – zusammen mit Kevin entstand die Idee im Urlaub."),
+            ("ABSEITS DES SCHREIBTISCHS", "Mit Familie, Kevin und den Hündinnen Lucie & Skadi Ideen sammeln."),
+        ]
+
+    for tag, body in cards:
+        _draw_rounded_card(c2, (64, y2, W - 64, y2 + 275), radius=30, fill=WHITE)
+        _draw_pill(c2, 260, y2 + 26, tag, fill=MINT_LIGHT, text_color=MINT_DARK, font_size=22, pad_x=22, pad_y=8)
+        f_cb = _load_font("body", 30, "Bold")
+        cy = y2 + 95
+        for ln in _wrap_text(d2, body, f_cb, W - 200)[:3]:
+            d2.text((98, cy), ln, font=f_cb, fill=TEXT_DARK + (255,))
+            cy += 44
+        y2 += 310
+
+    _draw_footer_brand(c2, W, H, "2 / 4  >", light_text=True)
+    p2 = os.path.join(out_dir, f"{prefix}_slide2.jpg")
+    c2.convert("RGB").save(p2, "JPEG", quality=92, optimize=True)
+    paths.append(p2)
+
+    # Slide 3: Was mir beim Buch am wichtigsten ist + Buchbeispiel / 2. Foto
+    c3 = _draw_flyer_bg(W, H, mode="cream_dots")
+    d3 = ImageDraw.Draw(c3)
+    y3 = _draw_pill(c3, W // 2, 50, f"Darauf achtet {name} besonders", fill=MINT, text_color=WHITE, font_size=25) + 22
+    t3 = f"{name}s Lieblings-Prinzip im Buch"
+    y3 = _draw_highlight_title(c3, W // 2, y3, t3, W - 120, font_size=48) + 24
+
+    if extra_photos and len(extra_photos) > 1 and os.path.exists(extra_photos[1]):
+        _draw_rounded_card(c3, (64, y3, W - 64, y3 + 640), radius=32, fill=WHITE)
+        _paste_photo_rounded(c3, extra_photos[1], (84, y3 + 20, W - 84, y3 + 620), radius=24)
+        _draw_rounded_card(c3, (64, y3 + 670, W - 64, H - 120), radius=26, fill=WHITE)
+        d3.text((100, y3 + 725), f"Große Buchstaben, klare Sätze & Mitmach-Fragen ({abc_sample.get('letter', 'A')} wie {abc_sample.get('word', 'Affe')}).", font=_load_font("body", 26, "Bold"), fill=TEXT_DARK + (255,))
+    else:
+        L = abc_sample.get("letter", "B")
+        word = abc_sample.get("word", "Bär")
+        lcol = LETTER_RGB.get(L, MINT_DARK)
+        _draw_rounded_card(c3, (64, y3, W - 64, y3 + 520), radius=32, fill=WHITE)
+        d3.text((112, y3 + 32), L, font=_load_font("display", 150, "Bold"), fill=lcol + (255,))
+        d3.text((235, y3 + 96), f"wie {word}", font=_load_font("display", 50, "Bold"), fill=TEXT_DARK + (255,))
+        by3 = y3 + 220
+        for ln in _wrap_text(d3, abc_sample.get("text", ""), _load_font("body", 30, "SemiBold"), W - 210)[:4]:
+            d3.text((112, by3), ln, font=_load_font("body", 30, "SemiBold"), fill=TEXT_DARK + (255,))
+            by3 += 44
+        _draw_rounded_card(c3, (64, y3 + 555, W - 64, H - 120), radius=28, fill=MINT_LIGHT, shadow=False)
+        reason = (
+            "Warum mir das wichtig ist: Klare Sätze geben Kindern Halt – ohne dass es sich nach Schule anfühlt."
+            if person == "kevin"
+            else "Warum mir das wichtig ist: Gemeinsames Staunen, Zählen und Erzählen am Vorlesetisch."
+        )
+        ry = y3 + 600
+        for ln in _wrap_text(d3, reason, _load_font("body", 29, "Bold"), W - 200)[:3]:
+            d3.text((100, ry), ln, font=_load_font("body", 29, "Bold"), fill=TEXT_DARK + (255,))
+            ry += 42
+
+    _draw_footer_brand(c3, W, H, "3 / 4  >")
+    p3 = os.path.join(out_dir, f"{prefix}_slide3.jpg")
+    c3.convert("RGB").save(p3, "JPEG", quality=92, optimize=True)
+    paths.append(p3)
+
+    # Slide 4: Empfehlung von Kevin / Jan + Buchcover & CTA
+    c4 = _draw_flyer_bg(W, H, mode="mint_arc")
+    d4 = ImageDraw.Draw(c4)
+    y4 = _draw_pill(c4, W // 2, 48, f"Buchtipp von {name} · {book.get('price_eur', '11,99 €')}", fill=YELLOW, text_color=TEXT_DARK, font_size=26) + 22
+    t4 = f"Entdecke unsere ABC-Bücher!"
+    tb4 = d4.textbbox((0, 0), t4, font=_load_font("display", 50, "Bold"))
+    d4.text(((W - (tb4[2] - tb4[0])) // 2, y4), t4, font=_load_font("display", 50, "Bold"), fill=WHITE + (255,))
+
+    cov = _cover_path_for_book(book)
+    if os.path.exists(cov):
+        _paste_tilted_card_image(c4, cov, center=(W // 2, 575), img_size=(510, 510), angle=-2.5, border=20, bottom_extra=0, radius=24)
+
+    kw = book.get("dm_keyword", "TIERE")
+    _draw_rounded_card(c4, (64, 900, W - 64, 1105), radius=30, fill=WHITE)
+    tb_c = d4.textbbox((0, 0), f"Kommentiere „{kw}“", font=_load_font("display", 40, "Bold"))
+    d4.text(((W - (tb_c[2] - tb_c[0])) // 2, 930), f"Kommentiere „{kw}“", font=_load_font("display", 40, "Bold"), fill=MINT_DARK + (255,))
+    t4_sub = f"und {name} schickt dir direkt den Amazon-Link per Nachricht!"
+    cy4 = 1000
+    for ln in _wrap_text(d4, t4_sub, _load_font("body", 27, "Bold"), W - 180):
+        tb_m = d4.textbbox((0, 0), ln, font=_load_font("body", 27, "Bold"))
+        d4.text(((W - (tb_m[2] - tb_m[0])) // 2, cy4), ln, font=_load_font("body", 27, "Bold"), fill=TEXT_DARK + (255,))
+        cy4 += 36
+    _paste_logo(c4, W // 2, 1130, max_h=125)
+    _draw_footer_brand(c4, W, H, "4 / 4")
+    p4 = os.path.join(out_dir, f"{prefix}_slide4.jpg")
+    c4.convert("RGB").save(p4, "JPEG", quality=92, optimize=True)
+    paths.append(p4)
+    return paths, f"portrait_{person}"
+
+
+# ---------------- 4. HOCHKANT-SZENEN (1080x1920) FUER FOTO-ZU-REEL ----------------
+
+def render_reel_scene_cards(
+    photo_paths: List[str],
+    out_dir: str,
+    book: Dict,
+    copy: Dict,
+    focus: str,
+) -> List[str]:
+    """
+    Erzeugt 3 Hochkant-Szenen (1080x1920 PNG) passend zum Thema (Buchvorstellung, WIP,
+    Kevin, Jan oder Standard), die in FFmpeg mit Ken-Burns-Zoom + Musik zum Reel werden.
+    """
+    os.makedirs(out_dir, exist_ok=True)
+    W, H = 1080, 1920
+    primary = photo_paths[0]
+    secondary = photo_paths[1] if len(photo_paths) > 1 else photo_paths[0]
+    abc = copy.get("abc_sample") or {"letter": "A", "word": "Affe", "text": "Spielerisch das Alphabet entdecken.", "task": ""}
+
+    scenes: List[str] = []
+
+    # Szene 1: Themenspezifisches Hero-Intro (Hochkant 1080x1920)
+    if focus == "book_launch":
+        c1 = Image.new("RGBA", (W, H), CREAM + (255,))
+        d1 = ImageDraw.Draw(c1)
+        d1.polygon([(0, 0), (W, 0), (W, 660), (0, 960)], fill=MINT + (255,))
+        d1.polygon([(0, 960), (W, 660), (W, 710), (0, 1010)], fill=YELLOW + (255,))
+        _draw_pill(c1, W // 2, 150, copy.get("badge", "NEUE BUCHVORSTELLUNG").upper(), fill=YELLOW, text_color=TEXT_DARK, font_size=28)
+        f1 = _load_font("display", 62, "Bold")
+        y1 = 230
+        for ln in _wrap_text(d1, copy.get("headline", book.get("title", "")), f1, W - 120)[:2]:
+            tb = d1.textbbox((0, 0), ln, font=f1)
+            d1.text(((W - (tb[2] - tb[0])) // 2, y1), ln, font=f1, fill=WHITE + (255,))
+            y1 += 76
+        cov = _cover_path_for_book(book)
+        if os.path.exists(cov):
+            _paste_tilted_card_image(c1, cov, center=(360, 1020), img_size=(540, 540), angle=-4.0, border=18, bottom_extra=0, radius=24)
+        _draw_rounded_card(c1, (540, 760, 1020, 1240), radius=240, fill=WHITE, outline=MINT, outline_w=8)
+        msk = Image.new("L", (450, 450), 0)
+        ImageDraw.Draw(msk).ellipse((0, 0, 450, 450), fill=255)
+        im1 = ImageOps.fit(ImageOps.exif_transpose(Image.open(primary)).convert("RGBA"), (450, 450), method=Image.Resampling.LANCZOS)
+        c1.paste(im1, (555, 775), msk)
+        _draw_starburst_badge(c1, 880, 680, 96, f"BAND {book.get('band', '1')}", book.get("price_eur", "11,99 €"))
+        _draw_pill(c1, W // 2, 1490, copy.get("subline", "")[:46], fill=WHITE, text_color=TEXT_DARK, font_size=28)
+    elif focus == "wip":
+        c1 = _draw_grid_paper_bg(W, H)
+        d1 = ImageDraw.Draw(c1)
+        d1.rectangle((0, 0, W, 195), fill=MINT + (255,))
+        _draw_pill(c1, W // 2, 95, "WORK IN PROGRESS · BEHIND THE SCENES", fill=YELLOW, text_color=TEXT_DARK, font_size=26)
+        _draw_highlight_title(c1, W // 2, 240, copy.get("headline", "So entsteht unser Kinderbuch"), W - 120, font_size=58)
+        _paste_tilted_card_image(c1, primary, center=(W // 2, 930), img_size=(820, 720), angle=-2.0, border=26, bottom_extra=40, radius=22)
+        _draw_masking_tape(c1, 280, 545, angle=-20.0, w=170, h=46)
+        _draw_masking_tape(c1, 800, 555, angle=18.0, w=170, h=46)
+        _draw_pill(c1, W // 2, 1510, "Schritt für Schritt zur fertigen Buchseite", fill=MINT, text_color=WHITE, font_size=28)
+    elif focus in ("story_kevin", "story_jan"):
+        person = "kevin" if focus == "story_kevin" else "jan"
+        c1 = _draw_flyer_bg(W, H, mode="visitenkarte")
+        d1 = ImageDraw.Draw(c1)
+        d1.rectangle((0, 0, W, 330), fill=MINT + (255,))
+        _draw_pill(c1, W // 2, 100, f"AUTOREN-VORSTELLUNG", fill=YELLOW, text_color=TEXT_DARK, font_size=26)
+        t_n = f"DAS IST {'KEVIN' if person == 'kevin' else 'JAN'}"
+        tb_n = d1.textbbox((0, 0), t_n, font=_load_font("display", 78, "Bold"))
+        d1.text(((W - (tb_n[2] - tb_n[0])) // 2, 185), t_n, font=_load_font("display", 78, "Bold"), fill=WHITE + (255,))
+        _draw_rounded_card(c1, (140, 390, W - 140, 1220), radius=46, fill=WHITE, outline=MINT, outline_w=8)
+        _paste_photo_rounded(c1, primary, (158, 408, W - 158, 1202), radius=34)
+        _draw_rounded_card(c1, (80, 1295, W - 80, 1570), radius=32, fill=WHITE)
+        q = "„Ich liebe klare Strukturen & verständliche Erklärungen!“" if person == "kevin" else "„Wie zeige ich meinem Kind die Welt am besten?“"
+        qy = 1355
+        for ln in _wrap_text(d1, q, _load_font("display", 40, "Bold"), W - 220)[:2]:
+            tb_q = d1.textbbox((0, 0), ln, font=_load_font("display", 40, "Bold"))
+            d1.text(((W - (tb_q[2] - tb_q[0])) // 2, qy), ln, font=_load_font("display", 40, "Bold"), fill=TEXT_DARK + (255,))
+            qy += 54
+        _draw_pill(c1, W // 2, 1485, copy.get("subline", "")[:46], fill=YELLOW, text_color=TEXT_DARK, font_size=25)
+    else:
+        c1 = Image.new("RGBA", (W, H), CREAM + (255,))
+        c1_bg = _draw_flyer_bg(W, H, mode="mint_arc")
+        c1.alpha_composite(c1_bg)
+        d1 = ImageDraw.Draw(c1)
+        y1 = _draw_pill(c1, W // 2, 130, copy.get("badge", "K wie Kinderbuch"), fill=YELLOW, text_color=TEXT_DARK, font_size=28) + 28
+        f1 = _load_font("display", 60, "Bold")
+        for ln in _wrap_text(d1, copy.get("headline", "K wie Kinderbuch"), f1, W - 120)[:2]:
+            tb = d1.textbbox((0, 0), ln, font=f1)
+            d1.text(((W - (tb[2] - tb[0])) // 2, y1), ln, font=f1, fill=WHITE + (255,))
+            y1 += 76
+        _draw_rounded_card(c1, (70, 440, W - 70, 1370), radius=38, fill=WHITE)
+        _paste_photo_rounded(c1, primary, (90, 460, W - 90, 1350), radius=28)
+        _draw_pill(c1, W // 2, 1470, copy.get("subline", "")[:46], fill=MINT, text_color=WHITE, font_size=27)
+
+    p_s1 = os.path.join(out_dir, "scene_0.png")
+    c1.convert("RGB").save(p_s1, "PNG")
+    scenes.append(p_s1)
+
+    # Szene 2: Doppelseite / Steckbrief-Detail / WIP-Prozess
+    c2 = _draw_flyer_bg(W, H, mode="mint_full")
+    d2 = ImageDraw.Draw(c2)
+    if focus == "wip":
+        _draw_pill(c2, W // 2, 135, "SO ENTSTEHT JEDE SEITE", fill=YELLOW, text_color=TEXT_DARK, font_size=28)
+        items2 = [
+            ("01", "Wortwahl von A–Z", "Passende Begriffe für kleine Entdecker"),
+            ("02", "3-Satz-Struktur", "Artikel, Pronomen, Plural & Mitmach-Frage"),
+            ("03", "Illustration & Kinder-Check", "Erst wenn Kinder strahlen, geht es in den Druck"),
+        ]
+        y2 = 290
+        for num, ttl, desc in items2:
+            _draw_rounded_card(c2, (64, y2, W - 64, y2 + 340), radius=32, fill=WHITE)
+            d2.ellipse((96, y2 + 46, 196, y2 + 146), fill=YELLOW + (255,), outline=MINT + (255,), width=6)
+            d2.text((120, y2 + 68), num, font=_load_font("display", 48, "Bold"), fill=TEXT_DARK + (255,))
+            d2.text((226, y2 + 62), ttl, font=_load_font("display", 42, "Bold"), fill=MINT_DARK + (255,))
+            ty = y2 + 172
+            for ln in _wrap_text(d2, desc, _load_font("body", 32, "SemiBold"), W - 200)[:3]:
+                d2.text((96, ty), ln, font=_load_font("body", 32, "SemiBold"), fill=TEXT_DARK + (255,))
+                ty += 46
+            y2 += 385
+    elif focus in ("story_kevin", "story_jan"):
+        person = "kevin" if focus == "story_kevin" else "jan"
+        _draw_pill(c2, W // 2, 135, f"STECKBRIEF · {'KEVIN' if person == 'kevin' else 'JAN'}", fill=YELLOW, text_color=TEXT_DARK, font_size=28)
+        cards2 = (
+            [("BERUF", "Kfz-Mechatroniker & Ingenieur"), ("MEINE MISSION", "Klare 3-Satz-Struktur ohne Schulgefühl"), ("PRIVAT", "Mit Hündinnen Lucie & Skadi unterwegs")]
+            if person == "kevin"
+            else [("ALS PAPA", "Idee im gemeinsamen Kroatien-Urlaub"), ("BERUF", "Kfz-Mechatroniker & Ingenieur"), ("PRIVAT", "Mit Familie & Lucie & Skadi draußen")]
+        )
+        y2 = 300
+        for tag, txt in cards2:
+            _draw_rounded_card(c2, (64, y2, W - 64, y2 + 330), radius=32, fill=WHITE)
+            _draw_pill(c2, 260, y2 + 36, tag, fill=MINT_LIGHT, text_color=MINT_DARK, font_size=25)
+            cy = y2 + 125
+            for ln in _wrap_text(d2, txt, _load_font("display", 42, "Bold"), W - 180)[:2]:
+                d2.text((96, cy), ln, font=_load_font("display", 42, "Bold"), fill=TEXT_DARK + (255,))
+                cy += 58
+            y2 += 375
+    else:
+        _draw_pill(c2, W // 2, 135, "BLICK INS BUCH · 3-SATZ-PRINZIP", fill=YELLOW, text_color=TEXT_DARK, font_size=28)
+        L = abc.get("letter", "A")
+        lcol = LETTER_RGB.get(L, MINT_DARK)
+        _draw_rounded_card(c2, (64, 270, W - 64, 960), radius=36, fill=WHITE)
+        d2.text((116, 300), L, font=_load_font("display", 170, "Bold"), fill=lcol + (255,))
+        d2.text((255, 375), f"wie {abc.get('word', 'Affe')}", font=_load_font("display", 54, "Bold"), fill=TEXT_DARK + (255,))
+        by = 515
+        for ln in _wrap_text(d2, abc.get("text", ""), _load_font("body", 34, "SemiBold"), W - 210)[:4]:
+            d2.text((116, by), ln, font=_load_font("body", 34, "SemiBold"), fill=TEXT_DARK + (255,))
+            by += 50
+        if abc.get("task"):
+            d2.text((116, by + 24), f"Frage: {abc['task']}", font=_load_font("body", 32, "Bold"), fill=lcol + (255,))
+        _draw_rounded_card(c2, (64, 1005, W - 64, 1595), radius=36, fill=CREAM)
+        _paste_photo_rounded(c2, secondary, (84, 1025, W - 84, 1575), radius=26)
+
+    p_s2 = os.path.join(out_dir, "scene_1.png")
+    c2.convert("RGB").save(p_s2, "PNG")
+    scenes.append(p_s2)
+
+    return scenes

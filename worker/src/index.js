@@ -109,34 +109,36 @@ async function sendFormatStep(env, chatId, sess) {
   const count = (sess.file_ids || []).length || 1;
   const formatButtons = hasVideo
     ? [
-        [{ text: `🎬 Video-Reel schneiden (${count} Video${count > 1 ? "s" : ""}) + Pinterest`, callback_data: "fmt:reel" }],
-        [{ text: "📚 Bilder-Karussell aus Video + Pinterest", callback_data: "fmt:carousel" }],
+        [{ text: `🎬 Smart-Reel (${count} Video${count > 1 ? "s" : ""} + Musik & Untertitel)`, callback_data: "fmt:reel" }],
+        [{ text: "📚 Bilder-Karussell aus Video (+ Pinterest)", callback_data: "fmt:carousel" }],
         [{ text: "❌ Abbrechen", callback_data: "wizard:cancel" }],
       ]
     : [
         [{ text: `📚 Mehrere Bilder zum Wischen (${count} Foto${count > 1 ? "s" : ""} → Karussell)`, callback_data: "fmt:carousel" }],
+        [{ text: "🎬 Animiertes Reel mit Musik (+ Pinterest)", callback_data: "fmt:reel" }],
         [{ text: "🖼️ 1 einzelnes Beitrags-Bild (+ Pinterest)", callback_data: "fmt:single" }],
         [{ text: "❌ Abbrechen", callback_data: "wizard:cancel" }],
       ];
 
   await tgApi(env, "sendMessage", {
     chat_id: chatId,
-    text: "Schritt 1 von 3 🎨 *Welches Format möchtest du erstellen?*",
+    text: "Schritt 1 🎨 *Welches Format möchtest du erstellen?*",
     parse_mode: "Markdown",
     reply_markup: { inline_keyboard: formatButtons },
   });
 }
 
-async function sendBookStep(env, chatId) {
+async function sendBookStep(env, chatId, sess = {}) {
+  const totalSteps = sess.format === "reel" ? 4 : 3;
   await tgApi(env, "sendMessage", {
     chat_id: chatId,
-    text: "Schritt 2 von 3 📚 *Welches Buch soll beworben werden?*",
+    text: `Schritt 2 von ${totalSteps} 📚 *Welches Buch soll im Mittelpunkt stehen?*`,
     parse_mode: "Markdown",
     reply_markup: {
       inline_keyboard: [
         [{ text: "🐾 Band 1: Tiere (11,99 €)", callback_data: "book:tiere" }],
         [{ text: "🚒 Band 2: Berufe (11,99 €)", callback_data: "book:berufe" }],
-        [{ text: "📚 Beide Bücher zusammen", callback_data: "book:both" }],
+        [{ text: "📚 Beide Bücher / Reihe allgemein", callback_data: "book:both" }],
         [
           { text: "⬅️ Zurück", callback_data: "back:fmt" },
           { text: "❌ Abbrechen", callback_data: "wizard:cancel" },
@@ -146,17 +148,28 @@ async function sendBookStep(env, chatId) {
   });
 }
 
-async function sendFocusStep(env, chatId) {
+async function sendFocusStep(env, chatId, sess = {}) {
+  const totalSteps = sess.format === "reel" ? 4 : 3;
   await tgApi(env, "sendMessage", {
     chat_id: chatId,
-    text: "Schritt 3 von 3 🎯 *Worum soll es im Beitrag hauptsächlich gehen?*",
+    text: `Schritt 3 von ${totalSteps} 🎯 *Welchen Beitrags-Typ möchtest du erstellen?*`,
     parse_mode: "Markdown",
     reply_markup: {
       inline_keyboard: [
-        [{ text: "👀 Blick ins Buch & Rätselfrage", callback_data: "focus:peek" }],
-        [{ text: "✍️ Wie das 3-Satz-Prinzip hilft", callback_data: "focus:grammar" }],
-        [{ text: "👨‍👦 Über Kevin & Jan (eure Geschichte)", callback_data: "focus:story" }],
-        [{ text: "🎁 Geschenk-Idee & Kaufen", callback_data: "focus:buy" }],
+        [{ text: "🌟 Neue Buchvorstellung (neues Design!)", callback_data: "focus:book_launch" }],
+        [{ text: "🛠️ Work in Progress (Buch-Entstehung)", callback_data: "focus:wip" }],
+        [
+          { text: "👨‍🔧 Über Kevin", callback_data: "focus:story_kevin" },
+          { text: "👨‍👧 Über Jan", callback_data: "focus:story_jan" },
+        ],
+        [
+          { text: "👀 Blick ins Buch", callback_data: "focus:peek" },
+          { text: "✍️ 3-Satz-Prinzip", callback_data: "focus:grammar" },
+        ],
+        [
+          { text: "🎁 Geschenk & Kaufen", callback_data: "focus:buy" },
+          { text: "👨‍👦 Kevin & Jan Team", callback_data: "focus:story" },
+        ],
         [
           { text: "⬅️ Zurück", callback_data: "back:book" },
           { text: "❌ Abbrechen", callback_data: "wizard:cancel" },
@@ -164,6 +177,59 @@ async function sendFocusStep(env, chatId) {
       ],
     },
   });
+}
+
+async function sendMusicStep(env, chatId) {
+  await tgApi(env, "sendMessage", {
+    chat_id: chatId,
+    text: "Schritt 4 von 4 🎵 *Hintergrundmusik für dein Reel:*\n_(Falls gesprochen wird, wird die Musik automatisch leise geduckt und deutsche Untertitel werden eingeblendet!)_",
+    parse_mode: "Markdown",
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "🎵 Mit sanfter Hintergrundmusik (Empfohlen)", callback_data: "music:on" }],
+        [{ text: "🔇 Ohne Musik (nur Originalton)", callback_data: "music:off" }],
+        [
+          { text: "⬅️ Zurück", callback_data: "back:focus" },
+          { text: "❌ Abbrechen", callback_data: "wizard:cancel" },
+        ],
+      ],
+    },
+  });
+}
+
+async function launchRenderDraft(env, chatId, sess) {
+  const draftId = makeDraftId();
+  sess.draft_id = draftId;
+  await env.STATE_KV.put(`draft:${draftId}`, JSON.stringify(sess), { expirationTtl: 604800 });
+  await env.STATE_KV.delete(`wizard:${chatId}`);
+  const hasVideo = (sess.media_types || []).includes("video") || sess.media_type === "video";
+  await tgApi(env, "sendMessage", {
+    chat_id: chatId,
+    text:
+      sess.format === "reel"
+        ? hasVideo
+          ? "⏳ Alles klar! Dein Video wird jetzt analysiert, professionell geschnitten, mit Untertiteln & Musik versehen und vorbereitet (ca. 60–90 Sekunden)…"
+          : "⏳ Alles klar! Ich erstelle jetzt aus deinen Fotos ein animiertes Hochkant-Reel mit sanfter Musik & Design (ca. 45–60 Sekunden)…"
+        : "⏳ Alles klar! Ich gestalte jetzt dein neues Design, prüfe alle Texte und schicke dir gleich die Vorschau zur Freigabe (ca. 45–60 Sekunden)…",
+    reply_markup: MAIN_KEYBOARD,
+  });
+  const ok = await triggerGitHub(env, "render_draft", {
+    draft_id: draftId,
+    chat_id: chatId,
+    file_id: (sess.file_ids && sess.file_ids[0]) || sess.file_id || "ARCHIVE",
+    file_ids: sess.file_ids || [sess.file_id || "ARCHIVE"],
+    format: sess.format || "carousel",
+    book_key: sess.book_key || "tiere",
+    focus: sess.focus || "peek",
+    music: sess.music || "on",
+    user_note: sess.user_note || "",
+  });
+  if (!ok) {
+    await tgApi(env, "sendMessage", {
+      chat_id: chatId,
+      text: "❌ Hoppla, der Erstellungs-Auftrag konnte nicht gestartet werden. Bitte gleich noch einmal versuchen.",
+    });
+  }
 }
 
 async function handleTelegram(request, env) {
@@ -248,7 +314,12 @@ async function handleTelegram(request, env) {
     }
 
     if (data === "back:book") {
-      await sendBookStep(env, chatId);
+      await sendBookStep(env, chatId, sess);
+      return new Response("OK");
+    }
+
+    if (data === "back:focus") {
+      await sendFocusStep(env, chatId, sess);
       return new Response("OK");
     }
 
@@ -256,47 +327,31 @@ async function handleTelegram(request, env) {
       sess.format = data.split(":")[1];
       sess.collecting = false;
       await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(sess), { expirationTtl: 86400 });
-      await sendBookStep(env, chatId);
+      await sendBookStep(env, chatId, sess);
       return new Response("OK");
     }
 
     if (data.startsWith("book:")) {
       sess.book_key = data.split(":")[1];
       await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(sess), { expirationTtl: 86400 });
-      await sendFocusStep(env, chatId);
+      await sendFocusStep(env, chatId, sess);
       return new Response("OK");
     }
 
     if (data.startsWith("focus:")) {
       sess.focus = data.split(":")[1];
-      const draftId = makeDraftId();
-      sess.draft_id = draftId;
-      await env.STATE_KV.put(`draft:${draftId}`, JSON.stringify(sess), { expirationTtl: 604800 });
-      await env.STATE_KV.delete(`wizard:${chatId}`);
-      await tgApi(env, "sendMessage", {
-        chat_id: chatId,
-        text:
-          sess.format === "reel"
-            ? "⏳ Alles klar! Dein Video wird jetzt Sekunde für Sekunde analysiert, schön geschnitten und für Instagram & Pinterest vorbereitet (dauert ca. 60–90 Sekunden)…"
-            : "⏳ Alles klar! Ich gestalte jetzt dein Design, prüfe alle Texte und schicke dir gleich die Vorschau zur Freigabe (dauert ca. 45–60 Sekunden)…",
-        reply_markup: MAIN_KEYBOARD,
-      });
-      const ok = await triggerGitHub(env, "render_draft", {
-        draft_id: draftId,
-        chat_id: chatId,
-        file_id: (sess.file_ids && sess.file_ids[0]) || sess.file_id || "ARCHIVE",
-        file_ids: sess.file_ids || [sess.file_id || "ARCHIVE"],
-        format: sess.format || "carousel",
-        book_key: sess.book_key || "tiere",
-        focus: sess.focus || "peek",
-        user_note: sess.user_note || "",
-      });
-      if (!ok) {
-        await tgApi(env, "sendMessage", {
-          chat_id: chatId,
-          text: "❌ Hoppla, der Erstellungs-Auftrag konnte nicht gestartet werden. Bitte gleich noch einmal versuchen.",
-        });
+      await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(sess), { expirationTtl: 86400 });
+      if (sess.format === "reel") {
+        await sendMusicStep(env, chatId);
+      } else {
+        await launchRenderDraft(env, chatId, sess);
       }
+      return new Response("OK");
+    }
+
+    if (data.startsWith("music:")) {
+      sess.music = data.split(":")[1];
+      await launchRenderDraft(env, chatId, sess);
       return new Response("OK");
     }
 
@@ -353,6 +408,7 @@ async function handleTelegram(request, env) {
         format: old.format || "carousel",
         book_key: old.book_key || "tiere",
         focus: old.focus || "peek",
+        music: old.music || "on",
         user_note: old.user_note || "",
       });
       return new Response("OK");
