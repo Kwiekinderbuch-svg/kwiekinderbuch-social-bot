@@ -1,0 +1,58 @@
+{
+  "draft_id": "d_20261212231315_vv17",
+  "chat_id": "9090186025",
+  "format": "carousel",
+  "layout": "book_launch",
+  "book_key": "fahrzeuge",
+  "custom_book": "",
+  "focus": "book_launch",
+  "music": "on",
+  "file_ids": [
+    "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA"
+  ],
+  "file_id": "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+  "user_note": "",
+  "cut_summary": "",
+  "book": {
+    "band": 3,
+    "title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "short_name": "Fahrzeuge",
+    "status": "live",
+    "asin": "B0HGQF4626",
+    "amazon_url": "https://www.amazon.de/dp/B0HGQF4626",
+    "price_eur": "11,99 €",
+    "dm_keyword": "FAHRZEUGE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "Mein erstes Fahrzeuge-ABC",
+    "headline": "K wie Kinderbuch: Fahrzeuge",
+    "subline": "Spielerisch Sprache entdecken mit unserem Fahrzeuge-ABC.",
+    "ig_caption": "Manchmal fragen uns Eltern, warum unsere Sätze in jedem Band ähnlich aufgebaut sind: Satz 1 startet mit dem Artikel im Singular, Satz 2 knüpft mit dem Pronomen an und Satz 3 zeigt den Plural. Genau diese Wiederkehr gibt kleinen Weltentdeckern Halt und stärkt das Sprachgefühl, ohne dass es sich nach Schule anfühlt!\n\nHeute nehmen wir euch kurz mit an unseren Vorlesetisch auf dem Foto seht ihr unser frisch eingetroffenes „K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC“ für 11,99 €. Auf der linken Seite startet jeder Buchstabe ganz ruhig und übersichtlich – rechts wartet dann die passende Illustration zum gemeinsamen Entdecken zusammen mit einer kleinen Mitmach-Frage.\n\nPerfekt für gemütliche Vorlesestunden im Advent und als liebevolle Geschenkidee für unter den Weihnachtsbaum. \n\n👉 Kommentiere FAHRZEUGE und wir schicken dir direkt den Amazon-Link per Nachricht (oder schau in unsere Bio 🔗).\n\nHerzliche Grüße, Jan und Kevin 📚\n\n#kinderbuch #fahrzeuge #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC zum Vorlesen",
+    "pin_description": "Entdecke unser Fahrzeuge-ABC mit klarer 3-Satz-Struktur und liebevollen Illustrationen. Ideal für Kindergarten & Vorschule und gemütliche Vorlesestunden.",
+    "pin_bullets": [
+      "Klares Fahrzeuge-ABC von A bis Z",
+      "Feste 3-Satz-Struktur für Sprachgefühl",
+      "Mit liebevoller Mitmach-Frage"
+    ],
+    "abc_sample": {
+      "letter": "F",
+      "word": "Flugzeug",
+      "text": "Das Flugzeug hat große Flügel und Turbinen. Es fliegt in Höhen von über 10.000 Metern. Flugzeuge starten und landen auf Flughäfen.",
+      "task": "Wie viele Wolken siehst du am Himmel?",
+      "is_page_matched": false
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212231315_vv17/ig_slide1.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212231315_vv17/ig_slide2.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212231315_vv17/ig_slide3.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212231315_vv17/ig_slide4.jpg"
+  ],
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212231315_vv17/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212231315_vv17/ig_story.jpg",
+  "status": "pending_approval"
+}
