@@ -218,14 +218,14 @@ def _build_varied_fallback(
             f"Neu! Unser {book.get('short_name', 'ABC')}-ABC entdecken",
             f"Vorhang auf für Band {book.get('band', '1')}: {book.get('short_name', 'ABC')}!",
         ])
-        subline = "26 bunte Seiten A bis Z · Mitmach-Buch für Kinder"
+        subline = "26 Buchstaben- & 26 Bildseiten · Mitmach-Buch für Kinder"
         hash_key = book_key if book_key in hash_sets else "general_books"
         bodies = [
             (
                 f"Vorhang auf für unser {label}! 🎉📖\n\n"
-                f"Heute stellen wir euch „{book['title']}“ ganz genau vor: Auf 26 liebevoll gestalteten "
-                "Buchstaben-Seiten verbinden wir große Buchstaben, farbenfrohe Bilder und unsere bewährte "
-                f"3-Satz-Struktur mit kleinen Mitmach-Fragen. Perfekt für gemeinsame Vorlesemomente ({book.get('price_eur', '11,99 €')} bei Amazon)."
+                f"Heute stellen wir euch „{book['title']}“ ganz genau vor: Auf 52 ABC-Seiten "
+                "(26 Buchstabenseiten & 26 bunte Bildseiten) verbinden wir große Buchstaben, "
+                f"klare Bilder und unsere bewährte 3-Satz-Struktur mit Mitmach-Fragen ({book.get('price_eur', '11,99 €')} bei Amazon)."
             ),
             (
                 f"Ihr möchtet sehen, was in „{book['title']}“ steckt? ✨📚\n\n"
@@ -321,7 +321,7 @@ def _build_varied_fallback(
             (
                 "Hi ihr Lieben 💛📚\n\n"
                 f"ihr sucht ein liebevolles Vorlesebuch für kleine Entdecker? "
-                f"In „{book['title']}“ erwarten euch 26 bunte Seiten von A bis Z – mit klaren "
+                f"In „{book['title']}“ erwarten euch 52 ABC-Seiten (26 Buchstabenseiten & 26 Bildseiten) – mit klaren "
                 "Wörtern, leicht verständlichen Sätzen und Fragen zum gemeinsamen Überlegen."
             ),
             (
@@ -437,6 +437,7 @@ STRENGE REGELN:
    - Verwende bei der Grußformel am Ende NIEMALS „Eure Jan und Kevin“ oder „Eure Kevin und Jan“, sondern z. B. genau diese variierende Grußformel: „{chosen_signoff}“.
 2. NICHTS NEUES ERFINDEN & KEINE ALTERSEMPFEHLUNG:
    - Erfinde keine neuen Buchfakten, keine anderen Preise als {book.get('price_eur', '11,99 €')} und keine Rabatte.
+   - Wichtig zur Seitenanzahl: Jedes Buch hat 52 ABC-Seiten (26 Buchstabenseiten A–Z + 26 passende Bildseiten) – schreibe NIEMALS „26 Seiten“.
    - Nenne KEINE Altersangaben (kein „ab 3 Jahren“, kein „3–7 Jahre“); schreibe stattdessen z. B. „kleine Weltentdecker“ oder „Kindergarten & Vorschule“.
 3. PERSÖNLICHER STIL AUS VORHANDENEN BESCHREIBUNGEN:
    - Nimm dir echte Formulierungen, Tonfall und Satzbausteine aus euren bisherigen Instagram-Captions als Vorbild, aber formuliere daraus eine eigenständige, abwechslungsreiche, warme Caption (nicht einfach die immer gleiche Standard-Aufzählung kopieren!).

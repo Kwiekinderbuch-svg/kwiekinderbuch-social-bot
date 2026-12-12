@@ -10,6 +10,8 @@ import random
 from typing import Dict, List, Optional, Tuple
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
+from .knowledge import get_pdf_page_image, get_pdf_sample_images
+
 try:
     import pillow_heif
     pillow_heif.register_heif_opener()
@@ -504,13 +506,13 @@ def _render_hero_slide(
 
 
 def _band_badge_lines(book: Optional[Dict]) -> Tuple[str, str]:
-    """Liefert ein kompaktes 2-Zeilen-Band-Badge fuer den Starburst-Sticker (ohne Preis)."""
+    """Liefert ein kompaktes Band-Badge fuer den Starburst-Sticker (nur Band, sonst nichts)."""
     b = book or {}
     if b.get("is_custom"):
-        return "NEU!", "A–Z"
+        return "NEU!", ""
     if b.get("band"):
-        return f"BAND {b['band']}", "A–Z"
-    return "ABC", "REIHE"
+        return f"BAND {b['band']}", ""
+    return "ABC", ""
 
 
 def _brand_band_pill(book: Optional[Dict], prefix: str = "K wie Kinderbuch") -> str:
@@ -521,6 +523,77 @@ def _brand_band_pill(book: Optional[Dict], prefix: str = "K wie Kinderbuch") -> 
     if b.get("band"):
         return f"{prefix} · Band {b['band']}"
     return f"{prefix} · ABC-Reihe"
+
+
+def _infer_book_key(book: Optional[Dict], abc_sample: Optional[Dict] = None) -> str:
+    if abc_sample and abc_sample.get("book_key"):
+        return str(abc_sample["book_key"]).lower()
+    b = book or {}
+    kw = (b.get("dm_keyword") or "").strip().lower()
+    if kw in ("tiere", "berufe", "fahrzeuge"):
+        return kw
+    if "tiere" in kw and "berufe" in kw:
+        return "both"
+    sn = (b.get("short_name") or b.get("title") or "").lower()
+    for k in ("tiere", "berufe", "fahrzeuge"):
+        if k in sn:
+            return k
+    return ""
+
+
+def _resolve_pdf_page(book: Optional[Dict], abc_sample: Optional[Dict] = None) -> Optional[str]:
+    if abc_sample:
+        p = abc_sample.get("pdf_image")
+        if p and os.path.exists(p):
+            return p
+        bk = _infer_book_key(book, abc_sample)
+        ltr = abc_sample.get("letter", "")
+        if bk and ltr:
+            return get_pdf_page_image(bk, ltr)
+    return None
+
+
+def _paste_pdf_sample_grid(
+    canvas: Image.Image,
+    img_paths: List[str],
+    box: Tuple[int, int, int, int],
+    gap: int = 12,
+    radius: int = 16,
+) -> None:
+    """Zeichnet bis zu 4 originale PDF-Bildseiten als saubere 2x2-Galerie."""
+    valid = [p for p in img_paths if p and os.path.exists(p)][:4]
+    if not valid:
+        return
+    if len(valid) == 1:
+        _paste_photo_rounded(canvas, valid[0], box, radius=radius)
+        return
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    cw = (w - gap) // 2
+    ch = (h - gap) // 2
+    coords = [
+        (x0, y0, x0 + cw, y0 + ch),
+        (x0 + cw + gap, y0, x0 + cw * 2 + gap, y0 + ch),
+        (x0, y0 + ch + gap, x0 + cw, y0 + ch * 2 + gap),
+        (x0 + cw + gap, y0 + ch + gap, x0 + cw * 2 + gap, y0 + ch * 2 + gap),
+    ]
+    for path, cbox in zip(valid, coords):
+        _draw_rounded_card(canvas, (cbox[0] - 4, cbox[1] - 4, cbox[2] + 4, cbox[3] + 4), radius=radius + 3, fill=WHITE, shadow=False)
+        _paste_photo_rounded(canvas, path, cbox, radius=radius)
+
+
+def _paste_circular_photo(canvas: Image.Image, photo_path: str, box: Tuple[int, int, int, int], outline_w: int = 8) -> None:
+    """Fuegt ein Foto rund maskiert mit hellem Gelb-Rahmen ein (z. B. reales Buch-Anschauungsfoto)."""
+    if not photo_path or not os.path.exists(photo_path):
+        return
+    x0, y0, x1, y1 = box
+    size = min(x1 - x0, y1 - y0)
+    _draw_rounded_card(canvas, (x0 - 12, y0 - 12, x0 + size + 12, y0 + size + 12), radius=(size + 24) // 2, fill=WHITE, outline=YELLOW, outline_w=outline_w)
+    mask = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, size, size), fill=255)
+    im = ImageOps.exif_transpose(Image.open(photo_path)).convert("RGBA")
+    fitted = ImageOps.fit(im, (size, size), method=Image.Resampling.LANCZOS)
+    canvas.paste(fitted, (x0, y0), mask)
 
 
 def render_ig_single(
@@ -815,6 +888,10 @@ def render_ig_carousel(
     d2.text(((W - (tb2[2] - tb2[0])) // 2, y2), title2, font=f_h2, fill=(WHITE if mint_bg_s2 else TEXT_DARK) + (255,))
     y2 += 84
 
+    bkey = _infer_book_key(book, abc_sample)
+    pdf_matched = _resolve_pdf_page(book, abc_sample) if (abc_sample.get("is_page_matched") or book.get("is_custom")) else None
+    pdf_gallery = get_pdf_sample_images(bkey, count=4) if bkey else []
+
     if abc_sample.get("is_page_matched", True) or book.get("is_custom"):
         L = abc_sample.get("letter", "E")
         word = abc_sample.get("word", "Erzieher")
@@ -824,27 +901,34 @@ def render_ig_carousel(
         d2.text((112, y2 + 24), L, font=f_bigL, fill=l_col + (255,))
         f_wie = _load_font("display", 48, "Bold")
         d2.text((230, y2 + 88), f"wie {word}", font=f_wie, fill=TEXT_DARK + (255,))
+        has_thumb = bool(pdf_matched)
+        if has_thumb:
+            tbox = (W - 278, y2 + 22, W - 88, y2 + 212)
+            _draw_rounded_card(c2, (tbox[0] - 6, tbox[1] - 6, tbox[2] + 6, tbox[3] + 6), radius=20, fill=CREAM, outline=MINT_LIGHT, outline_w=4, shadow=False)
+            _paste_photo_rounded(c2, pdf_matched, tbox, radius=16)
 
-        f_body = _load_font("body", 30, "SemiBold")
-        by = y2 + 205
+        f_body = _load_font("body", 29, "SemiBold")
+        by = y2 + 226
         for ln in _wrap_text(d2, abc_sample.get("text", ""), f_body, W - 210)[:4]:
             d2.text((112, by), ln, font=f_body, fill=TEXT_DARK + (255,))
-            by += 44
+            by += 41
         if abc_sample.get("task"):
-            f_task = _load_font("body", 28, "Bold")
+            f_task = _load_font("body", 27, "Bold")
             for ln in _wrap_text(d2, f"Mitmach-Frage: {abc_sample['task']}", f_task, W - 210)[:2]:
-                d2.text((112, by + 16), ln, font=f_task, fill=l_col + (255,))
-                by += 38
+                d2.text((112, by + 10), ln, font=f_task, fill=l_col + (255,))
+                by += 36
     else:
         _draw_rounded_card(c2, (64, y2, W - 64, y2 + 490), radius=34, fill=WHITE)
-        d2.text((104, y2 + 34), "A–Z", font=_load_font("display", 132, "Bold"), fill=MINT_DARK + (255,))
-        d2.text((345, y2 + 78), book.get("short_name", "Entdecken"), font=_load_font("display", 52, "Bold"), fill=TEXT_DARK + (255,))
-        f_body = _load_font("body", 30, "SemiBold")
-        gen_desc = f"Auf 26 Seiten von A bis Z entdecken Kinder „{book.get('title', 'K wie Kinderbuch')}“ – mit großen Buchstaben, bunten Bildern und Mitmach-Fragen."
-        by = y2 + 215
+        d2.text((104, y2 + 34), "52 ABC", font=_load_font("display", 104, "Bold"), fill=MINT_DARK + (255,))
+        d2.text((104, y2 + 150), "26 Buchstaben & 26 Bilder", font=_load_font("display", 34, "Bold"), fill=TEXT_DARK + (255,))
+        if pdf_gallery:
+            _paste_pdf_sample_grid(c2, pdf_gallery, (W - 298, y2 + 24, W - 94, y2 + 228), gap=8, radius=12)
+        f_body = _load_font("body", 29, "SemiBold")
+        gen_desc = f"Auf 52 ABC-Seiten (26 Buchstaben- & 26 Bildseiten) entdecken Kinder „{book.get('title', 'K wie Kinderbuch')}“ – mit großen Buchstaben, bunten Bildern und Mitmach-Fragen."
+        by = y2 + 248
         for ln in _wrap_text(d2, gen_desc, f_body, W - 200)[:4]:
             d2.text((104, by), ln, font=f_body, fill=TEXT_DARK + (255,))
-            by += 46
+            by += 44
 
     box3_y = y2 + 525
     _draw_rounded_card(
@@ -1331,7 +1415,7 @@ def _draw_starburst_badge(canvas: Image.Image, cx: int, cy: int, radius: int, li
         r = radius if i % 2 == 0 else int(radius * 0.84)
         pts.append((cx + math.cos(ang) * r, cy + math.sin(ang) * r))
     d.polygon(pts, fill=YELLOW + (255,), outline=WHITE + (255,))
-    f1 = _load_font("display", 26 if not line2 else 22, "Bold")
+    f1 = _load_font("display", (30 if len(line1) <= 8 else 24) if not line2 else 22, "Bold")
     f2 = _load_font("display", 32, "Bold")
     if line2:
         tb1 = d.textbbox((0, 0), line1, font=f1)
@@ -1340,7 +1424,7 @@ def _draw_starburst_badge(canvas: Image.Image, cx: int, cy: int, radius: int, li
         d.text((cx - (tb2[2] - tb2[0]) // 2, cy - 2), line2, font=f2, fill=MINT_DARK + (255,))
     else:
         tb1 = d.textbbox((0, 0), line1, font=f1)
-        d.text((cx - (tb1[2] - tb1[0]) // 2, cy - (tb1[3] - tb1[1]) // 2), line1, font=f1, fill=TEXT_DARK + (255,))
+        d.text((cx - (tb1[0] + tb1[2]) // 2, cy - (tb1[1] + tb1[3]) // 2), line1, font=f1, fill=TEXT_DARK + (255,))
 
 
 def _draw_highlight_title(canvas: Image.Image, center_x: int, top_y: int, text: str, max_w: int, font_size: int = 56, text_col: Tuple[int, int, int] = TEXT_DARK, bar_col: Tuple[int, int, int] = YELLOW) -> int:
@@ -1427,7 +1511,7 @@ def _render_book_launch_hero(
     _draw_starburst_badge(canvas, 900, 435, 92, b1, b2)
     chip_y = 955
     for cx, txt_c, bg_c, fg_c in [
-        (210, "+ 26 Seiten A–Z", WHITE, TEXT_DARK),
+        (210, "+ 52 ABC-Seiten", WHITE, TEXT_DARK),
         (540, "+ 3-Satz-Prinzip", YELLOW, TEXT_DARK),
         (870, "+ Mitmach-Fragen", MINT, WHITE),
     ]:
@@ -1488,7 +1572,11 @@ def _render_book_launch_carousel(
         alpha = int(42 * (1 - abs(dx) / 19))
         d2.line([(mid_x + dx, 215), (mid_x + dx, 1098)], fill=(31, 58, 55, alpha))
 
-    # Linke Buchseite: exakte Seite falls eindeutig erkannt, sonst 3-Satz-Aufbau allgemein (nie falsche Zufallsseite!)
+    bkey = _infer_book_key(book, abc_sample)
+    pdf_matched = _resolve_pdf_page(book, abc_sample) if (abc_sample.get("is_page_matched") or book.get("is_custom")) else None
+    pdf_gallery = get_pdf_sample_images(bkey, count=4) if bkey else []
+
+    # Linke Buchseite: exakte Seite falls eindeutig erkannt, sonst 52-ABC-Seiten-Prinzip allgemein (nie falsche Zufallsseite!)
     if abc_sample.get("is_page_matched") or book.get("is_custom"):
         L = abc_sample.get("letter", "L")
         word = abc_sample.get("word", "Löwe")
@@ -1503,7 +1591,7 @@ def _render_book_launch_carousel(
         if abc_sample.get("task"):
             d2.rounded_rectangle((78, 865, mid_x - 28, 1050), radius=18, fill=MINT_LIGHT + (255,))
             ty = 885
-            for ln in _wrap_text(d2, f"Aufgabe: {abc_sample['task']}", _load_font("body", 24, "Bold"), mid_x - 138)[:4]:
+            for ln in _wrap_text(d2, f"Frage: {abc_sample['task']}", _load_font("body", 24, "Bold"), mid_x - 138)[:4]:
                 d2.text((96, ty), ln, font=_load_font("body", 24, "Bold"), fill=MINT_DARK + (255,))
                 ty += 34
     else:
@@ -1522,12 +1610,21 @@ def _render_book_launch_carousel(
                 by += 38
             by += 18
         d2.rounded_rectangle((78, 885, mid_x - 28, 1050), radius=18, fill=MINT_LIGHT + (255,))
-        d2.text((96, 922), "26 bunte Seiten", font=_load_font("display", 32, "Bold"), fill=MINT_DARK + (255,))
-        d2.text((96, 972), "mit großen Buchstaben!", font=_load_font("body", 25, "Bold"), fill=TEXT_DARK + (255,))
+        d2.text((96, 916), "52 ABC-Seiten", font=_load_font("display", 34, "Bold"), fill=MINT_DARK + (255,))
+        d2.text((96, 968), "26 Buchstaben- & 26 Bildseiten", font=_load_font("body", 23, "Bold"), fill=TEXT_DARK + (255,))
 
-    # Rechte Buchseite: Foto/Illustration vollflaechig gerahmt
-    right_img = extra_photos[1] if (extra_photos and len(extra_photos) > 1 and os.path.exists(extra_photos[1])) else photo_path
-    _paste_photo_rounded(c2, right_img, (mid_x + 22, 248, W - 70, 1062), radius=16)
+    # Rechte Buchseite: gestochen scharfe 1:1 PDF-Illustration unbeschnitten + Bildunterschrift
+    right_box = (mid_x + 22, 395, W - 70, 395 + (W - 70 - (mid_x + 22)))
+    if pdf_matched:
+        _draw_rounded_card(c2, (right_box[0] - 8, right_box[1] - 8, right_box[2] + 8, right_box[3] + 8), radius=20, fill=WHITE, shadow=False)
+        _paste_photo_rounded(c2, pdf_matched, right_box, radius=16)
+        _draw_pill(c2, (right_box[0] + right_box[2]) // 2, right_box[3] + 34, "Originale Buch-Illustration", fill=YELLOW, text_color=TEXT_DARK, font_size=22, pad_x=22, pad_y=8)
+    elif pdf_gallery:
+        _paste_pdf_sample_grid(c2, pdf_gallery, (mid_x + 22, 360, W - 70, 825), gap=12, radius=14)
+        _draw_pill(c2, (mid_x + 22 + W - 70) // 2, 875, "Originale Buch-Bildseiten", fill=YELLOW, text_color=TEXT_DARK, font_size=22, pad_x=22, pad_y=8)
+    else:
+        right_img = extra_photos[1] if (extra_photos and len(extra_photos) > 1 and os.path.exists(extra_photos[1])) else photo_path
+        _paste_photo_rounded(c2, right_img, (mid_x + 22, 248, W - 70, 1062), radius=16)
 
     _draw_rounded_card(c2, (46, 1135, W - 46, 1255), radius=24, fill=WHITE, shadow=False)
     f_n2 = _load_font("body", 28, "Bold")
@@ -1566,7 +1663,7 @@ def _render_book_launch_carousel(
             py += 38
         y3 += 192
 
-    _draw_pill(c3, W // 2, y3 + 22, "26 Seiten von A bis Z · Mitmach-Fragen inklusive", fill=MINT, text_color=WHITE, font_size=26)
+    _draw_pill(c3, W // 2, y3 + 22, "52 ABC-Seiten · 26 Buchstaben- & 26 Bildseiten", fill=MINT, text_color=WHITE, font_size=26)
     _draw_footer_brand(c3, W, H, "3 / 4  >")
     p3 = os.path.join(out_dir, f"{prefix}_slide3.jpg")
     c3.convert("RGB").save(p3, "JPEG", quality=92, optimize=True)
@@ -1965,6 +2062,9 @@ def render_reel_scene_cards(
     primary = photo_paths[0]
     secondary = photo_paths[1] if len(photo_paths) > 1 else photo_paths[0]
     abc = copy.get("abc_sample") or {"letter": "A", "word": "Affe", "text": "Spielerisch das Alphabet entdecken.", "task": ""}
+    bkey = _infer_book_key(book, abc)
+    pdf_matched = _resolve_pdf_page(book, abc) if (abc.get("is_page_matched") or book.get("is_custom")) else None
+    pdf_gallery = get_pdf_sample_images(bkey, count=4) if bkey else []
 
     scenes: List[str] = []
 
@@ -1987,13 +2087,19 @@ def render_reel_scene_cards(
             d1.text((lx, y1), ln, font=f1, fill=WHITE + (255,))
             y1 += 80
 
-        _paste_book_or_custom_mockup(c1, book, primary, center=(W // 2, 875), img_size=(660, 660), angle=-3.5, border=22, radius=28)
-        rb1, rb2 = _band_badge_lines(book)
-        _draw_starburst_badge(c1, 865, 560, 102, rb1, rb2)
+        if not book.get("is_custom"):
+            _paste_book_or_custom_mockup(c1, book, primary, center=(385, 860), img_size=(540, 540), angle=-4.5, border=20, radius=26)
+            _paste_circular_photo(c1, primary, (585, 730, 995, 1140), outline_w=8)
+            rb1, rb2 = _band_badge_lines(book)
+            _draw_starburst_badge(c1, 880, 575, 98, rb1, rb2)
+        else:
+            _paste_book_or_custom_mockup(c1, book, primary, center=(W // 2, 875), img_size=(660, 660), angle=-3.5, border=22, radius=28)
+            rb1, rb2 = _band_badge_lines(book)
+            _draw_starburst_badge(c1, 865, 560, 102, rb1, rb2)
         _draw_rounded_card(c1, (84, 1365, W - 84, 1550), radius=32, fill=TEXT_DARK)
-        f_s1 = _load_font("body", 30, "ExtraBold")
-        sub_lines = _wrap_text(d1, copy.get("subline", "26 bunte Seiten von A bis Z"), f_s1, W - 210)
-        sub_txt = sub_lines[0] if sub_lines else "26 bunte Seiten von A bis Z"
+        f_s1 = _load_font("body", 29, "ExtraBold")
+        sub_lines = _wrap_text(d1, copy.get("subline", "52 ABC-Seiten · 26 Buchstaben & 26 Bilder"), f_s1, W - 210)
+        sub_txt = sub_lines[0] if sub_lines else "52 ABC-Seiten · 26 Buchstaben & 26 Bilder"
         tb_s = d1.textbbox((0, 0), sub_txt, font=f_s1)
         d1.text(((W - (tb_s[2] - tb_s[0])) // 2, 1408), sub_txt, font=f_s1, fill=YELLOW + (255,))
         _draw_pill(c1, W // 2, 1475, "Schau mit uns rein!", fill=MINT, text_color=WHITE, font_size=26)
@@ -2002,33 +2108,43 @@ def render_reel_scene_cards(
         c1.convert("RGB").save(p_s1, "PNG")
         scenes.append(p_s1)
 
-        # Szene 2 (Book Launch): Großer Foto-Einblick + exakter passender Buchstabe (kein falscher Zufallsbuchstabe!)
+        # Szene 2 (Book Launch): Gestochen scharfe PDF-Originalillustration + PDF-Text (oder 2x2 PDF-Galerie bei allgemeinem Foto)
         c2b = _draw_flyer_bg(W, H, mode="cream_dots")
         d2b = ImageDraw.Draw(c2b)
         pill_2 = (
             f"{abc['letter']} WIE {abc['word'].upper()}"
             if (abc.get("is_page_matched") or book.get("is_custom"))
-            else "EIN BLICK INS BUCH"
+            else "52 ABC-SEITEN · BLICK INS BUCH"
         )
         _draw_pill(c2b, W // 2, 135, pill_2, fill=MINT, text_color=WHITE, font_size=32, pad_x=34, pad_y=14)
-        _paste_tilted_card_image(c2b, primary, center=(W // 2, 825), img_size=(840, 840), angle=1.8, border=24, bottom_extra=36, radius=24)
-        _draw_rounded_card(c2b, (76, 1345, W - 76, 1595), radius=30, fill=WHITE)
+        if pdf_matched:
+            _paste_tilted_card_image(c2b, pdf_matched, center=(W // 2, 815), img_size=(840, 840), angle=1.8, border=24, bottom_extra=34, radius=24)
+        elif (not abc.get("is_page_matched")) and pdf_gallery:
+            _draw_rounded_card(c2b, (86, 360, W - 86, 1260), radius=34, fill=WHITE)
+            _paste_pdf_sample_grid(c2b, pdf_gallery, (112, 386, W - 112, 1234), gap=18, radius=20)
+        else:
+            _paste_tilted_card_image(c2b, primary, center=(W // 2, 815), img_size=(840, 840), angle=1.8, border=24, bottom_extra=34, radius=24)
+        _draw_rounded_card(c2b, (76, 1335, W - 76, 1615), radius=30, fill=WHITE)
         txt2 = (
             abc.get("text", "")
             if (abc.get("is_page_matched") or book.get("is_custom"))
-            else "Große Buchstaben, bunte Bilder & unsere ruhige 3-Satz-Struktur."
+            else "26 Buchstabenseiten mit ruhiger 3-Satz-Struktur & 26 bunte Bildseiten von A bis Z."
         )
         f_txt2 = _load_font("body", 28, "Bold")
-        ty2 = 1380
+        ty2 = 1368
         for ln in _wrap_text(d2b, txt2, f_txt2, W - 210)[:4]:
             tb2 = d2b.textbbox((0, 0), ln, font=f_txt2)
             d2b.text(((W - (tb2[2] - tb2[0])) // 2, ty2), ln, font=f_txt2, fill=TEXT_DARK + (255,))
-            ty2 += 40
+            ty2 += 38
+        if (abc.get("is_page_matched") or book.get("is_custom")) and abc.get("task"):
+            for ln in _wrap_text(d2b, f"Frage: {abc['task']}", _load_font("body", 26, "Bold"), W - 210)[:1]:
+                tb_t2 = d2b.textbbox((0, 0), ln, font=_load_font("body", 26, "Bold"))
+                d2b.text(((W - (tb_t2[2] - tb_t2[0])) // 2, ty2 + 10), ln, font=_load_font("body", 26, "Bold"), fill=MINT_DARK + (255,))
         p_s2 = os.path.join(out_dir, "scene_1.png")
         c2b.convert("RGB").save(p_s2, "PNG")
         scenes.append(p_s2)
 
-        # Szene 3 (Book Launch): Highlights + Alphabet-Band
+        # Szene 3 (Book Launch): Highlights + 52 ABC-Seiten
         c3b = _draw_flyer_bg(W, H, mode="mint_full")
         d3b = ImageDraw.Draw(c3b)
         ax3 = 52
@@ -2037,7 +2153,7 @@ def render_reel_scene_cards(
             ax3 += 38
         _draw_pill(c3b, W // 2, 235, f"WARUM KINDER „{book.get('short_name', 'K WIE KINDERBUCH').upper()}“ LIEBEN", fill=YELLOW, text_color=TEXT_DARK, font_size=26)
         feats = [
-            ("01", "Große Buchstaben", "Perfekt erkennbar für kleine Kinderaugen"),
+            ("01", "52 ABC-Seiten", "26 Buchstabenseiten A–Z & 26 bunte Bildseiten"),
             ("02", "3-Satz-Struktur", "Artikel, Pronomen & Plural geben Sicherheit"),
             ("03", "Mitmach-Fragen", "Gemeinsam entdecken, zählen & sprechen"),
         ]
@@ -2156,17 +2272,23 @@ def render_reel_scene_cards(
         if abc.get("task"):
             d2.text((116, by + 24), f"Frage: {abc['task']}", font=_load_font("body", 32, "Bold"), fill=lcol + (255,))
         _draw_rounded_card(c2, (64, 1005, W - 64, 1595), radius=36, fill=CREAM)
-        _paste_photo_rounded(c2, secondary, (84, 1025, W - 84, 1575), radius=26)
+        if pdf_matched:
+            _paste_photo_rounded(c2, pdf_matched, (265, 1020, W - 265, 1570), radius=24)
+        else:
+            _paste_photo_rounded(c2, secondary, (84, 1025, W - 84, 1575), radius=26)
     else:
-        _draw_pill(c2, W // 2, 135, "DAS K-WIE-KINDERBUCH-PRINZIP", fill=YELLOW, text_color=TEXT_DARK, font_size=28)
+        _draw_pill(c2, W // 2, 135, "52 ABC-SEITEN · 3-SATZ-PRINZIP", fill=YELLOW, text_color=TEXT_DARK, font_size=28)
         _draw_rounded_card(c2, (64, 270, W - 64, 940), radius=36, fill=WHITE)
-        d2.text((112, 310), "Unsere 3-Satz-Formel:", font=_load_font("display", 46, "Bold"), fill=MINT_DARK + (255,))
+        d2.text((112, 310), "26 Buchstaben & 26 Bilder:", font=_load_font("display", 44, "Bold"), fill=MINT_DARK + (255,))
         by = 415
         for ln_g in ("1. Artikel / Beruf + Singular", "2. Pronomen + einfache Info", "3. Plural / Ort + Mitmach-Frage"):
             d2.text((112, by), ln_g, font=_load_font("body", 34, "Bold"), fill=TEXT_DARK + (255,))
             by += 78
         _draw_rounded_card(c2, (64, 995, W - 64, 1595), radius=36, fill=CREAM)
-        _paste_photo_rounded(c2, secondary, (84, 1015, W - 84, 1575), radius=26)
+        if pdf_gallery:
+            _paste_pdf_sample_grid(c2, pdf_gallery, (94, 1015, W - 94, 1575), gap=14, radius=18)
+        else:
+            _paste_photo_rounded(c2, secondary, (84, 1015, W - 84, 1575), radius=26)
 
     p_s2 = os.path.join(out_dir, "scene_1.png")
     c2.convert("RGB").save(p_s2, "PNG")

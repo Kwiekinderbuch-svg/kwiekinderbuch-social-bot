@@ -8,6 +8,44 @@ from typing import Any, Dict, List, Optional
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_DIR = os.path.join(REPO_ROOT, "config")
+PDF_PAGES_DIR = os.path.join(REPO_ROOT, "assets", "pdf_pages")
+
+
+def get_pdf_page_image(book_key: str, letter: str) -> Optional[str]:
+    """Gibt den Pfad zur originalen PDF-Bildseite (A-Z) eines Live-Buchs zurueck, falls vorhanden."""
+    if not book_key or not letter:
+        return None
+    p = os.path.join(PDF_PAGES_DIR, book_key.lower(), f"{letter.strip().upper()}.jpg")
+    return p if os.path.exists(p) else None
+
+
+def get_pdf_sample_images(
+    book_key: str,
+    count: int = 4,
+    exclude_letters: Optional[List[str]] = None,
+) -> List[str]:
+    """Liefert eine Auswahl echter Original-PDF-Bildseiten fuer Galerien und Buch-Einblicke."""
+    excluded = {x.upper() for x in (exclude_letters or [])}
+    keys = ["tiere", "berufe", "fahrzeuge"] if book_key == "both" else ([book_key] if book_key in ("tiere", "berufe", "fahrzeuge") else [])
+    pool: List[str] = []
+    for k in keys:
+        bdir = os.path.join(PDF_PAGES_DIR, k)
+        if not os.path.isdir(bdir):
+            continue
+        for fn in sorted(os.listdir(bdir)):
+            if not fn.lower().endswith(".jpg"):
+                continue
+            ltr = os.path.splitext(fn)[0].upper()
+            if ltr not in excluded:
+                pool.append(os.path.join(bdir, fn))
+    if not pool:
+        return []
+    if len(pool) <= count:
+        return pool
+    # Deterministisch gestreute bzw. bunte Mischung ueber das Alphabet
+    preferred = [p for p in pool if os.path.splitext(os.path.basename(p))[0].upper() in {"A", "B", "F", "L", "M", "P", "T", "Z"}]
+    src = preferred if len(preferred) >= count else pool
+    return random.sample(src, count)
 
 
 def load_books_config() -> Dict[str, Any]:
@@ -106,6 +144,8 @@ def get_abc_sample(book_key: str, letter: Optional[str] = None, custom_topic: st
         "word": word.strip(),
         "text": body.strip(),
         "task": task.strip(),
+        "book_key": key,
+        "pdf_image": get_pdf_page_image(key, chosen_l) or "",
     }
 
 

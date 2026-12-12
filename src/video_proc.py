@@ -549,9 +549,9 @@ def build_smart_reel_mp4(
         intro_frame = extract_preview_frame(seg_files[0], os.path.join(work_dir, "intro_src.jpg"), timestamp="00:00:01")
         if intro_frame:
             intro_copy = {
-                "badge": f"NEU! Band {book.get('band', '1')} · Endlich da" if book.get("band") else "NEU! Endlich da",
+                "badge": f"Band {book.get('band', '1')}" if book.get("band") else "Neuheiten",
                 "headline": plan.get("hook_text") or f"Endlich da: {book.get('short_name', 'Unser Buch')}!",
-                "subline": "26 Seiten A–Z · Mitmach-Buch für Kinder",
+                "subline": "52 ABC-Seiten · 26 Buchstaben & 26 Bilder",
             }
             scene_intro = render_reel_scene_cards([intro_frame], os.path.join(work_dir, "intro_cards"), book, intro_copy, "book_launch")[0]
             intro_mp4 = os.path.join(work_dir, "seg_intro.mp4")
