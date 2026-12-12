@@ -1,0 +1,59 @@
+{
+  "draft_id": "d_20261212231028_h2wg",
+  "chat_id": "9090186025",
+  "format": "carousel",
+  "layout": "book_launch",
+  "book_key": "fahrzeuge",
+  "custom_book": "",
+  "focus": "book_launch",
+  "music": "on",
+  "file_ids": [
+    "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+    "AgACAgIAAxkBAAN3ax3LLPRZtMUOMHQvQfEgQGB3qPsAAigiaxv3d_BIXin-Rul4p5YBAAMCAAN3AAM9BA"
+  ],
+  "file_id": "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+  "user_note": "",
+  "cut_summary": "",
+  "book": {
+    "band": 3,
+    "title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "short_name": "Fahrzeuge",
+    "status": "live",
+    "asin": "B0HGQF4626",
+    "amazon_url": "https://www.amazon.de/dp/B0HGQF4626",
+    "price_eur": "11,99 €",
+    "dm_keyword": "FAHRZEUGE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "Unser neues Fahrzeuge-ABC",
+    "headline": "Spielerisch das ABC entdecken",
+    "subline": "Mit großer 3-Satz-Struktur für kleine Weltentdecker.",
+    "ig_caption": "Heute nehmen wir euch kurz mit an unseren Vorlesetisch 📖✨ Wenn wir durch unser Buch blättern – wie hier auf der Seite mit dem großen L wie Lastkraftwagen –, freuen wir uns jedes Mal aufs Neue. Auf der linken Seite startet jeder Buchstabe ganz ruhig und übersichtlich, rechts wartet dann die passende Illustration zum gemeinsamen Entdecken. Manchmal fragen uns Eltern, warum unsere Sätze in jedem Band ähnlich aufgebaut sind: Satz 1 startet mit dem Artikel im Singular, Satz 2 knüpft mit dem Pronomen an und Satz 3 zeigt den Plural. Genau diese wiederkehrende Struktur gibt kleinen Weltentdeckern Halt, fördert das Sprachgefühl und fühlt sich niemals nach Schule an. Passend dazu gibt es auf vielen Seiten eine kleine Mitmach-Frage, die zum Sprechen anregt.\n\nDas Buch ist für 11,99 € erhältlich und eignet sich wunderbar als liebevolle Geschenkidee für unter den Weihnachtsbaum – und für gemütliche Vorlesestunden im Advent.\n\n👉 Kommentiere FAHRZEUGE und wir schicken dir direkt den Amazon-Link per Nachricht (oder schau in unsere Bio 🔗).\n\nLiebe Grüße, euer Jan & Kevin 💛\n\n#kinderbuch #fahrzeuge #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "pin_description": "Entdecke unser neues Fahrzeuge-ABC für kleine Weltentdecker! Mit klarer 3-Satz-Struktur, bunten Illustrationen und spannenden Mitmach-Fragen. Ideal zum Vorlesen und gemeinsamen Sprechen lernen im Kindergarten.",
+    "pin_bullets": [
+      "Große, farbige Buchstaben",
+      "Klare 3-Satz-Struktur",
+      "Mit spannenden Mitmach-Fragen"
+    ],
+    "abc_sample": {
+      "letter": "L",
+      "word": "Lastkraftwagen",
+      "text": "Der Lastkraftwagen ist groß, lang und schwer. Er fährt meistens langsamer als ein Auto. Lastkraftwagen transportieren viele Waren und Produkte durch die ganze Welt.",
+      "task": "Was transportiert der Lastkraftwagen auf dem Bild?",
+      "is_page_matched": true
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212231028_h2wg/ig_slide1.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212231028_h2wg/ig_slide2.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212231028_h2wg/ig_slide3.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212231028_h2wg/ig_slide4.jpg"
+  ],
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212231028_h2wg/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212231028_h2wg/ig_story.jpg",
+  "status": "pending_approval"
+}
