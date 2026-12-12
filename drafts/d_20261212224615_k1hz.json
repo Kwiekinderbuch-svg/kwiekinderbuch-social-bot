@@ -1,0 +1,55 @@
+{
+  "draft_id": "d_20261212224615_k1hz",
+  "chat_id": "9090186025",
+  "format": "reel",
+  "layout": "reel_photo_book_launch",
+  "book_key": "fahrzeuge",
+  "custom_book": "",
+  "focus": "book_launch",
+  "music": "on",
+  "file_ids": [
+    "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+    "AgACAgIAAxkBAAN3ax3LLPRZtMUOMHQvQfEgQGB3qPsAAigiaxv3d_BIXin-Rul4p5YBAAMCAAN3AAM9BA"
+  ],
+  "file_id": "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+  "user_note": "",
+  "cut_summary": "Animiertes Themen-Reel (mit Musik)",
+  "book": {
+    "band": 3,
+    "title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "short_name": "Fahrzeuge",
+    "status": "live",
+    "asin": "B0HGQF4626",
+    "amazon_url": "https://www.amazon.de/dp/B0HGQF4626",
+    "price_eur": "11,99 €",
+    "dm_keyword": "FAHRZEUGE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "Neu für kleine Entdecker",
+    "headline": "K wie Kinderbuch: Fahrzeuge",
+    "subline": "Mein erstes Fahrzeuge-ABC für gemütliche Vorlesestunden im Advent.",
+    "ig_caption": "Hi ihr Lieben 💛📚 heute möchten wir euch unser neues ABC-Buch über Fahrzeuge vorstellen! Auf dem Bild seht ihr unser frisch gedrucktes Exemplar neben einer kleinen Aufmerksamkeit – perfekt auch als liebevolle Geschenkidee für unter den Weihnachtsbaum. 🎄✨ Jede Doppelseite folgt unserer bewährten Struktur: Links erklären drei klare Sätze das jeweilige Gefährt, rechts wartet die passende, farbenfrohe Illustration zum Staunen und eine kleine Mitmach-Frage. Das gibt kleinen Weltentdeckern Sicherheit beim Vorlesen und fördert ganz spielerisch das Sprachgefühl, ohne sich je nach Schule anzufühlen 📖🔤 Das Buch ist für 11,99 € erhältlich. Was für ein Fahrzeug fasziniert eure Kinder am meisten? 💬 👉 Kommentiere FAHRZEUGE und wir schicken dir direkt den Amazon-Link per Nachricht (oder schau in unsere Bio 🔗). Bis ganz bald, euer Jan und Kevin 👋\n\n#kinderbuch #fahrzeuge #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "pin_description": "Entdecke unser neues ABC-Buch über Fahrzeuge für kleine Weltentdecker! Mit klarer 3-Satz-Struktur und spannenden Mitmach-Fragen. Ideal als Geschenkidee für unter den Weihnachtsbaum und für gemütliche Vorlesestunden im Advent. Jetzt entdecken für 11,99 €!",
+    "pin_bullets": [
+      "Klares Fahrzeuge-ABC",
+      "Mit spannenden Mitmach-Fragen",
+      "Ideal zum Vorlesen"
+    ],
+    "abc_sample": {
+      "letter": "Q",
+      "word": "Quad",
+      "text": "Das Quad ist ein geländetaugliches Fahrzeug. Es kann durch Sand und Matsch fahren. Quads werden oft für Abenteuerfahrten benutzt.",
+      "task": "Durch was fährt das Quad gerade?"
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212224615_k1hz/reel.mp4"
+  ],
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212224615_k1hz/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212224615_k1hz/ig_story.jpg",
+  "status": "pending_approval"
+}
