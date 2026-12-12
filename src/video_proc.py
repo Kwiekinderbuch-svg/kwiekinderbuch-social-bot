@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import requests
 from PIL import Image, ImageDraw
 
+from .knowledge import load_brand_knowledge
 from .renderer import (
     CREAM,
     MINT,
@@ -36,7 +37,7 @@ MUSIC_DIR = os.path.join(REPO_ROOT, "assets", "music")
 
 
 def _music_path_for_focus(focus: str) -> Optional[str]:
-    fname = "storybook_warm.m4a" if focus in ("story_kevin", "story_jan", "story", "wip", "book_launch", "grammar") else "playful_kalimba.m4a"
+    fname = "storybook_warm.m4a" if focus in ("story_kevin", "story_jan", "story", "wip", "grammar") else "playful_kalimba.m4a"
     p = os.path.join(MUSIC_DIR, fname)
     return p if os.path.exists(p) else None
 
@@ -131,6 +132,7 @@ def analyze_clips_with_gemini(
     book: Dict[str, Any],
     user_note: str = "",
     focus: str = "peek",
+    book_key: str = "",
 ) -> Dict[str, Any]:
     """
     Analysiert alle gesendeten Clips komplett (Video + Audio) mit Gemini 3.8 Flash,
@@ -185,25 +187,32 @@ def analyze_clips_with_gemini(
         "story_jan": "Thema: Einzelvorstellung Jan – Jan (Papa & Mitgründer) stellt sich/das Projekt vor.",
     }.get(focus, f"Thema: {focus}")
 
+    kb = load_brand_knowledge()
+    abc_map = kb.get("books_content", {}).get(book_key) or {}
+    abc_list_str = ", ".join(f"{l}={p[0]}" for l, p in sorted(abc_map.items()) if p) if abc_map else ""
+
     prompt = f"""Du bist Video-Cutter für das Kinderbuch-Projekt 'K wie Kinderbuch' (Buch: {book['title']}).
 {focus_hint}
 Hinweis von Kevin: {user_note or 'keiner'}.
+{f"Bekannte ABC-Seiten in diesem Buch: [{abc_list_str}]" if abc_list_str else ""}
 
 Analysiere ALLE Clips (Bild + gesprochener Ton!) und erstelle einen professionellen, dynamischen Reel-Schnitt (Gesamtziel 12–30 Sekunden).
 Regeln:
 1. Schneide verwackelte Anfänge/Enden, lange Denkpausen, Versprecher oder leere Stellen konsequent weg.
 2. Behalte klare Buch-Einblicke, aufgeschlagene Seiten, Vorlese-Stellen, Entwurfs-Einblicke oder authentische Aussagen von Kevin/Jan.
-3. UNTERTITEL BEI SPRACHE: Wenn in den gewählten Segmenten verständlich Deutsch gesprochen wird, setze "has_speech": true und transkribiere JEDE gesprochene Aussage exakt in kurzen, mobiltauglichen Untertitel-Blöcken (max. 4–6 Wörter pro Block, 100 % korrekte deutsche Rechtschreibung!) mit genauen Zeitstempeln relativ zum jeweiligen Original-Clip ("clip_index", "start_sec", "end_sec"). Wenn NICHT gesprochen wird (nur Musik/Umgebungsgeräusch), setze "has_speech": false und "subtitles": [].
-4. Falls KEIN Clip für Kinderbuch-Werbung taugt (z. B. komplett unbrauchbar/schwarz), setze "approved": false.
+3. BUCHSEITEN-TREUE (EXTREM WICHTIG!): Achte genau darauf, welche aufgeschlagene Buchseite (z. B. "L wie Lastkraftwagen") bzw. welches Motiv wirklich im Video gezeigt oder vorgelesen wird (auch falls die Seite im Video gedreht oder auf dem Kopf steht!). Trage exakt diesen Buchstaben in "visible_letters" ein (z. B. ["L"]) oder [] falls keine konkrete ABC-Seite sichtbar ist. Rate niemals!
+4. UNTERTITEL BEI SPRACHE: Wenn in den gewählten Segmenten verständlich Deutsch gesprochen wird, setze "has_speech": true und transkribiere JEDE gesprochene Aussage exakt in kurzen, mobiltauglichen Untertitel-Blöcken (max. 4–6 Wörter pro Block, 100 % korrekte deutsche Rechtschreibung!) mit genauen Zeitstempeln relativ zum jeweiligen Original-Clip ("clip_index", "start_sec", "end_sec"). Wenn NICHT gesprochen wird (nur Musik/Umgebungsgeräusch), setze "has_speech": false und "subtitles": [].
+5. Falls KEIN Clip für Kinderbuch-Werbung taugt (z. B. komplett unbrauchbar/schwarz), setze "approved": false.
 
 Antworte exakt als JSON:
 {{
   "approved": true,
   "reject_reason": "",
   "has_speech": true,
+  "visible_letters": ["L"],
   "hook_text": "neugieriger Hook-Titel max 6 Wörter (fehlerfreies Deutsch)",
   "segments": [
-    {{"clip_index": 0, "start_sec": 1.2, "end_sec": 7.5, "reason": "Vorstellung im Buch"}}
+    {{"clip_index": 0, "start_sec": 1.2, "end_sec": 7.5, "reason": "L wie Lastkraftwagen wird gezeigt"}}
   ],
   "subtitles": [
     {{"clip_index": 0, "start_sec": 1.3, "end_sec": 3.2, "text": "Wir sind Kevin und Jan."}}
@@ -332,7 +341,7 @@ def _render_endcard_png(book: Dict[str, Any], out_png: str) -> str:
     return out_png
 
 
-def _concat_with_xfade(seg_files: List[str], out_merged: str, fade_dur: float = 0.30) -> Tuple[bool, List[float]]:
+def _concat_with_xfade(seg_files: List[str], out_merged: str, fade_dur: float = 0.30, transition: str = "fade") -> Tuple[bool, List[float]]:
     """
     Fuegt Videosegmente mit weichen xfade/acrossfade-Uebergaengen zusammen
     und gibt (ok, segment_start_offsets_in_output) zurueck.
@@ -358,7 +367,7 @@ def _concat_with_xfade(seg_files: List[str], out_merged: str, fade_dur: float = 
         starts.append(offset)
         nv = f"[vx{i}]"
         na = f"[ax{i}]"
-        v_filters.append(f"{cur_v}[{i}:v]xfade=transition=fade:duration={fd:.3f}:offset={offset:.3f}{nv}")
+        v_filters.append(f"{cur_v}[{i}:v]xfade=transition={transition}:duration={fd:.3f}:offset={offset:.3f}{nv}")
         a_filters.append(f"{cur_a}[{i}:a]acrossfade=d={fd:.3f}:c1=tri:c2=tri{na}")
         cur_v, cur_a = nv, na
         cur_len = offset + durs[i]
@@ -533,6 +542,29 @@ def build_smart_reel_mp4(
     if not seg_files:
         return None
 
+    seg_start_idx = 0
+    if focus == "book_launch":
+        # Hingucker-Intro (1.8s animierte Buch-Buehne) vor die Videoclips schalten
+        intro_frame = extract_preview_frame(seg_files[0], os.path.join(work_dir, "intro_src.jpg"), timestamp="00:00:01")
+        if intro_frame:
+            intro_copy = {
+                "badge": f"NEU! Band {book.get('band', '1')} · Endlich da",
+                "headline": plan.get("hook_text") or f"Endlich da: {book.get('short_name', 'Unser Buch')}!",
+                "subline": f"26 Seiten A–Z · Jetzt für {book.get('price_eur', '11,99 €')}",
+            }
+            scene_intro = render_reel_scene_cards([intro_frame], os.path.join(work_dir, "intro_cards"), book, intro_copy, "book_launch")[0]
+            intro_mp4 = os.path.join(work_dir, "seg_intro.mp4")
+            cmd_in = [
+                "ffmpeg", "-y", "-i", scene_intro,
+                "-f", "lavfi", "-t", "1.9", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+                "-vf", "scale=2160:3840:flags=lanczos,zoompan=z='min(zoom+0.0014,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=57:s=1080x1920:fps=30,format=yuv420p",
+                "-t", "1.9", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+                "-c:a", "aac", "-b:a", "128k", "-shortest", intro_mp4,
+            ]
+            if subprocess.run(cmd_in, capture_output=True, text=True).returncode == 0 and os.path.exists(intro_mp4):
+                seg_files.insert(0, intro_mp4)
+                seg_start_idx = 1
+
     end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"))
     end_mp4 = os.path.join(work_dir, "seg_endcard.mp4")
     cmd_end = [
@@ -547,7 +579,7 @@ def build_smart_reel_mp4(
         seg_files.append(end_mp4)
 
     merged_mp4 = os.path.join(work_dir, "merged.mp4")
-    ok_cat, seg_starts = _concat_with_xfade(seg_files, merged_mp4, fade_dur=0.30)
+    ok_cat, seg_starts = _concat_with_xfade(seg_files, merged_mp4, fade_dur=0.30, transition=("wipeleft" if focus == "book_launch" else "fade"))
     if not ok_cat:
         return None
 
@@ -564,8 +596,8 @@ def build_smart_reel_mp4(
             if sm["clip_index"] == sci and sen > sm["orig_start"] and sst < sm["orig_end"]:
                 rel_st = max(0.0, sst - sm["orig_start"])
                 rel_en = max(rel_st + 0.5, min(sm["orig_end"], sen) - sm["orig_start"])
-                out_st = seg_starts[idx] + rel_st
-                out_en = seg_starts[idx] + rel_en
+                out_st = seg_starts[idx + seg_start_idx] + rel_st
+                out_en = seg_starts[idx + seg_start_idx] + rel_en
                 mapped_subs.append({"text": txt, "out_start": out_st, "out_end": out_en})
                 break
 
@@ -580,6 +612,7 @@ def build_smart_reel_mp4(
         has_speech=has_speech,
         with_music=with_music,
         music_only=False,
+        include_hook=(seg_start_idx == 0),
     )
 
 
@@ -602,13 +635,15 @@ def build_photo_motion_reel_mp4(
     scene_dir = os.path.join(work_dir, "scenes")
     scene_pngs = render_reel_scene_cards(photo_paths, scene_dir, book, copy, focus)
     end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"))
-    all_cards = [(p, 4.0, i % 2 == 0) for i, p in enumerate(scene_pngs)] + [(end_png, 2.4, False)]
+    scene_dur = 2.9 if focus == "book_launch" else 4.0
+    end_dur = 2.3 if focus == "book_launch" else 2.4
+    all_cards = [(p, scene_dur, i % 2 == 0) for i, p in enumerate(scene_pngs)] + [(end_png, end_dur, False)]
 
     seg_files: List[str] = []
     for idx, (card_png, dur, zoom_in) in enumerate(all_cards):
         seg_out = os.path.join(work_dir, f"pseg_{idx}.mp4")
         frames = int(dur * 30)
-        z_expr = f"min(zoom+0.0007,1.07)" if zoom_in else f"if(eq(on,1),1.06,max(1.00,zoom-0.0006))"
+        z_expr = f"min(zoom+0.0009,1.08)" if zoom_in else f"if(eq(on,1),1.07,max(1.00,zoom-0.0008))"
         # Vorher auf 2160x3840 skalieren fuer butterweiches Subpixel-Zoompan ohne Zittern
         vf = (
             f"scale=2160:3840:flags=lanczos,"
@@ -633,7 +668,7 @@ def build_photo_motion_reel_mp4(
         return None
 
     merged_mp4 = os.path.join(work_dir, "merged_photo.mp4")
-    ok_cat, _ = _concat_with_xfade(seg_files, merged_mp4, fade_dur=0.35)
+    ok_cat, _ = _concat_with_xfade(seg_files, merged_mp4, fade_dur=0.32, transition=("wipeleft" if focus == "book_launch" else "fade"))
     if not ok_cat:
         return None
 

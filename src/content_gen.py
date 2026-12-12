@@ -24,23 +24,32 @@ def _strip_json_fences(raw: str) -> str:
     return txt.strip()
 
 
-def _call_gemini(prompt: str, image_path: Optional[str] = None, api_key: Optional[str] = None) -> Optional[str]:
+def _call_gemini(
+    prompt: str,
+    image_path: Optional[str] = None,
+    api_key: Optional[str] = None,
+    image_paths: Optional[List[str]] = None,
+) -> Optional[str]:
     key = (api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
     if not key:
         print("[Gemini] Kein GEMINI_API_KEY gesetzt – nutze lokalen Vorlagen-Mix.")
         return None
 
     parts: List[Dict[str, Any]] = [{"text": prompt}]
-    if image_path and os.path.exists(image_path):
-        with open(image_path, "rb") as f:
-            b64 = base64.b64encode(f.read()).decode("ascii")
-        ext = os.path.splitext(image_path)[1].lower()
-        mime = "image/png" if ext == ".png" else "image/jpeg"
-        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+    imgs = list(image_paths or [])
+    if image_path and image_path not in imgs:
+        imgs.insert(0, image_path)
+    for ip in imgs[:3]:
+        if ip and os.path.exists(ip):
+            with open(ip, "rb") as f:
+                b64 = base64.b64encode(f.read()).decode("ascii")
+            ext = os.path.splitext(ip)[1].lower()
+            mime = "image/png" if ext == ".png" else "image/jpeg"
+            parts.append({"inline_data": {"mime_type": mime, "data": b64}})
 
     payload = {
         "contents": [{"parts": parts}],
-        "generationConfig": {"temperature": 0.55, "responseMimeType": "application/json"},
+        "generationConfig": {"temperature": 0.45, "responseMimeType": "application/json"},
     }
     for model in ("gemini-3.8-flash", "gemini-3.5-flash-lite"):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
@@ -57,17 +66,61 @@ def _call_gemini(prompt: str, image_path: Optional[str] = None, api_key: Optiona
     return None
 
 
-def _detect_visible_letter(image_path: Optional[str], user_note: str) -> Optional[str]:
-    """Erkennt einen explizit im Hinweis oder auf dem Foto sichtbaren ABC-Buchstaben (A-Z)."""
+def _detect_visible_letter(
+    image_path: Optional[str],
+    user_note: str,
+    book_key: str = "tiere",
+    kb: Optional[Dict[str, Any]] = None,
+    extra_images: Optional[List[str]] = None,
+) -> Optional[str]:
+    """
+    Erkennt den wirklich im Bild/Video/Hinweis gezeigten Buchstaben (A-Z) per
+    Hinweis-Text, Dateinamen-Abgleich UND geschlossener A-Z-Gemini-Analyse (auch gedreht/überkopf).
+    """
+    kb = kb or load_brand_knowledge()
+    books_content = kb.get("books_content", {})
+    abc_map = books_content.get(book_key) or {}
+    # Bei 'both' alle Live-Buecher durchsuchen
+    search_maps = [abc_map] if abc_map else [books_content.get(k, {}) for k in ("tiere", "berufe", "fahrzeuge")]
+
+    # 1. Expliziter Hinweis wie "L wie Lastkraftwagen" oder exaktes Wort in user_note
+    note_low = (user_note or "").lower()
     m = re.search(r"\b([A-ZÄÖÜ])\s+wie\b", user_note or "", flags=re.IGNORECASE)
     if m and m.group(1).upper() in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         return m.group(1).upper()
-    if image_path and os.path.exists(image_path) and os.environ.get("GEMINI_API_KEY", "").strip():
-        raw = _call_gemini(
-            'Prüfe dieses Kinderbuch-Foto: Sieht man deutlich eine aufgeschlagene Buchseite wie "Q wie Qualle" oder "N wie Notarzt"? '
-            'Antworte exakt als JSON: {"letter": "Q"} mit einem einzelnen Großbuchstaben A-Z, oder {"letter": ""} falls kein konkreter Buchstabe im Fokus steht.',
-            image_path=image_path,
+    for amap in search_maps:
+        for ltr, pair in amap.items():
+            w = (pair[0] if pair else "").lower()
+            if w and len(w) >= 3 and re.search(rf"\b{re.escape(w)}\b", note_low):
+                return ltr
+
+    # 2. Alle Bilder pruefen (erst Dateinamen, dann Gemini Vision mit A-Z-Liste!)
+    all_imgs = [p for p in ([image_path] + list(extra_images or [])) if p and os.path.exists(p)]
+    for ip in all_imgs:
+        bname = os.path.basename(ip).lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue")
+        for amap in search_maps:
+            for ltr, pair in amap.items():
+                w = (pair[0] if pair else "").lower()
+                w_ascii = w.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue")
+                if w_ascii and len(w_ascii) >= 3 and (w_ascii in bname or w in bname):
+                    return ltr
+        # Zusatz-Kuerzel fuer kurzes Dateinamen-Matching
+        if "polizei" in bname and "P" in abc_map:
+            return "P"
+        if "loewe" in bname and "L" in abc_map:
+            return "L"
+
+    if all_imgs and os.environ.get("GEMINI_API_KEY", "").strip():
+        word_list_str = ", ".join(f"{l}={pair[0]}" for l, pair in sorted(abc_map.items()) if pair) if abc_map else "A-Z Kinderbuch-Motive"
+        prompt = (
+            "Prüfe diese Kinderbuch-Bilder/Video-Frames SEHR GENAU (auch falls Seiten auf dem Kopf stehen oder 90° gedreht sind!).\n"
+            f"Welche konkrete aufgeschlagene Buchseite ('X wie ...') ODER welches eindeutige Einzel-Motiv aus diesem Buch ist sichtbar?\n"
+            f"Bekannte Seiten dieses Buchs: [{word_list_str}]\n\n"
+            "WICHTIG: Rate NICHT! Wenn eindeutig z. B. 'L wie Lastkraftwagen' oder 'B wie Bagger' sichtbar ist, gib exakt diesen Buchstaben zurück. "
+            "Wenn NUR ein geschlossenes Buchcover mit mehreren Motiven oder nur Personen ohne einzelne Seite sichtbar sind, gib {\"letter\": \"\"} zurück.\n"
+            "Antworte exakt als JSON: {\"letter\": \"L\", \"seen_text\": \"L wie Lastkraftwagen\"} oder {\"letter\": \"\", \"seen_text\": \"\"}."
         )
+        raw = _call_gemini(prompt, image_paths=all_imgs[:3])
         if raw:
             try:
                 d = json.loads(_strip_json_fences(raw))
@@ -75,6 +128,7 @@ def _detect_visible_letter(image_path: Optional[str], user_note: str) -> Optiona
                     d = d[0]
                 lt = (d.get("letter") or "").strip().upper()
                 if len(lt) == 1 and "A" <= lt <= "Z":
+                    print(f"[Vision Page-Match] Erkannt: {lt} ({d.get('seen_text', '')})")
                     return lt
             except Exception:
                 pass
@@ -158,9 +212,13 @@ def _build_varied_fallback(
             ),
         ]
     elif focus == "book_launch":
-        badge = f"Neue Buchvorstellung · Band {book.get('band', '1')}"
-        headline = f"Darf ich vorstellen: {book.get('short_name', 'Unser ABC')}-Buch"
-        subline = f"Von A bis Z entdecken – ab sofort für {book.get('price_eur', '11,99 €')}"
+        badge = f"NEU! Band {book.get('band', '1')} · Endlich da"
+        headline = random.choice([
+            f"Endlich da: Das {book.get('short_name', 'ABC')}-Buch!",
+            f"Neu! Unser {book.get('short_name', 'ABC')}-ABC entdecken",
+            f"Vorhang auf für Band {book.get('band', '1')}: {book.get('short_name', 'ABC')}!",
+        ])
+        subline = f"26 Seiten A bis Z · Jetzt für {book.get('price_eur', '11,99 €')}"
         hash_key = book_key if book_key in hash_sets else "general_books"
         bodies = [
             (
@@ -334,6 +392,7 @@ def build_post_copy(
     image_path: Optional[str] = None,
     letter_hint: Optional[str] = None,
     custom_topic: str = "",
+    extra_images: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """
     Erzeugt Slide-Headlines, persoenliche Instagram-Caption und Pinterest-SEO-Text
@@ -341,8 +400,11 @@ def build_post_copy(
     """
     kb = load_brand_knowledge()
     book = get_book_or_series(book_key, custom_topic=custom_topic)
-    detected_letter = letter_hint or _detect_visible_letter(image_path, user_note)
+    detected_letter = letter_hint or _detect_visible_letter(
+        image_path, user_note, book_key=book_key, kb=kb, extra_images=extra_images
+    )
     abc_sample = get_abc_sample(book_key, detected_letter, custom_topic=custom_topic)
+    abc_sample["is_page_matched"] = bool(detected_letter)
     season = get_active_seasonal_event()
 
     result = _build_varied_fallback(book_key, focus, book, abc_sample, kb)
@@ -388,6 +450,7 @@ VERIFIZIERTE WISSENSBASIS:
 - Buch-Erstellung (WIP): {json.dumps(kb.get('wip_process', {}), ensure_ascii=False)}
 - Pädagogik: {json.dumps(kb['pedagogy'], ensure_ascii=False)}
 - Buchseiten-Beispiel: {json.dumps(abc_sample, ensure_ascii=False)}
+- SEITEN-TREUE (EXTREM WICHTIG!): {"Auf dem Foto/Video ist GENAU die Seite '" + abc_sample['letter'] + " wie " + abc_sample['word'] + "' zu sehen! Wenn du eine Buchseite nennst, nenne AUSSCHLIESSLICH '" + abc_sample['letter'] + " wie " + abc_sample['word'] + "' – NIEMALS einen anderen Buchstaben!" if detected_letter else "Auf dem Bild ist keine einzelne spezifische Buchseite eindeutig im Fokus – nenne in der Caption daher KEINE zufällige Einzelseite (wie Q wie Quad oder L wie Löwe), sondern bleibe beim Gesamtkonzept (A bis Z)!"}
 {season_prompt_block}
 - Echte bisherige Instagram-Captions von euch (Stil-Vorbild): {json.dumps(chosen_examples, ensure_ascii=False)}
 - Thema-Anweisung: {focus_guidance}

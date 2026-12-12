@@ -234,7 +234,9 @@ def cmd_render(args: argparse.Namespace) -> None:
 
     # 2. Wenn Reel gewuenscht: Video Smart-Cut (mit Untertiteln + Musik) ODER animiertes Foto-Reel!
     if args.format == "reel" and video_paths:
-        cut_plan = analyze_clips_with_gemini(video_paths, book, args.user_note or "", focus=args.focus)
+        cut_plan = analyze_clips_with_gemini(
+            video_paths, book, args.user_note or "", focus=args.focus, book_key=args.book_key
+        )
         if cut_plan.get("approved") is False:
             reason = cut_plan.get("reject_reason") or "Clip passt inhaltlich nicht zur Kinderbuch-Werbung."
             _tg_call(tg_token, "sendMessage", {"chat_id": chat_id, "text": f"⚠️ Video-Prüfung abgelehnt:\n{reason}"})
@@ -255,13 +257,27 @@ def cmd_render(args: argparse.Namespace) -> None:
             _tg_call(tg_token, "sendMessage", {"chat_id": chat_id, "text": "❌ Video-Schnitt fehlgeschlagen."})
             sys.exit(1)
 
-        best_frame = extract_preview_frame(mp4_path, os.path.join(work_dir, "reel_best.jpg"), timestamp="00:00:02") or primary_photo
+        clean_frames: List[str] = []
+        for s_idx, seg in enumerate((cut_plan.get("segments") or [])[:3]):
+            ci = int(seg.get("clip_index", 0))
+            if 0 <= ci < len(video_paths):
+                mid_t = (float(seg.get("start_sec", 0.0)) + float(seg.get("end_sec", 2.0))) / 2.0
+                mm, ss = divmod(mid_t, 60.0)
+                ts_str = f"00:{int(mm):02d}:{ss:05.2f}"
+                cf = extract_preview_frame(video_paths[ci], os.path.join(work_dir, f"clean_seg_{s_idx}.jpg"), timestamp=ts_str)
+                if cf:
+                    clean_frames.append(cf)
+        best_frame = clean_frames[0] if clean_frames else (extract_preview_frame(mp4_path, os.path.join(work_dir, "reel_best.jpg"), timestamp="00:00:02") or primary_photo)
+        vis_letters = [str(x).strip().upper() for x in (cut_plan.get("visible_letters") or []) if str(x).strip()]
+        letter_hint = vis_letters[0] if (vis_letters and len(vis_letters[0]) == 1 and "A" <= vis_letters[0] <= "Z") else None
         copy = build_post_copy(
             book_key=args.book_key,
             focus=args.focus,
             user_note=f"{args.user_note or ''} | Video-Inhalt: {cut_summary}".strip(" |"),
             image_path=best_frame,
+            letter_hint=letter_hint,
             custom_topic=custom_book,
+            extra_images=clean_frames[1:],
         )
         ig_files = [mp4_path]
         ig_urls = [f"{PAGES_BASE_URL}/media/{draft_id}/reel.mp4"]
@@ -290,6 +306,7 @@ def cmd_render(args: argparse.Namespace) -> None:
             user_note=args.user_note or "",
             image_path=primary_photo,
             custom_topic=custom_book,
+            extra_images=photo_paths[1:],
         )
         mp4_path = os.path.join(media_out_dir, "reel.mp4")
         built = build_photo_motion_reel_mp4(
@@ -331,6 +348,7 @@ def cmd_render(args: argparse.Namespace) -> None:
             user_note=args.user_note or "",
             image_path=primary_photo,
             custom_topic=custom_book,
+            extra_images=photo_paths[1:],
         )
         pillars = get_verified_assets()
 
