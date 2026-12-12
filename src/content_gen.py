@@ -218,7 +218,7 @@ def _build_varied_fallback(
             f"Neu! Unser {book.get('short_name', 'ABC')}-ABC entdecken",
             f"Vorhang auf für Band {book.get('band', '1')}: {book.get('short_name', 'ABC')}!",
         ])
-        subline = f"26 Seiten A bis Z · Jetzt für {book.get('price_eur', '11,99 €')}"
+        subline = "26 bunte Seiten A bis Z · Mitmach-Buch für Kinder"
         hash_key = book_key if book_key in hash_sets else "general_books"
         bodies = [
             (
@@ -313,7 +313,7 @@ def _build_varied_fallback(
             ),
         ]
     elif focus == "buy":
-        badge = f"Band {book.get('band', '')} · {book.get('price_eur', '11,99 €')}"
+        badge = f"Band {book.get('band', '')} · {label}" if book.get("band") else label
         headline = f"Unser {label} spielerisch entdecken"
         subline = "Große Buchstaben, bunte Bilder und Mitmach-Fragen"
         hash_key = book_key if book_key in hash_sets else "general_books"
@@ -369,7 +369,7 @@ def _build_varied_fallback(
         "headline": headline,
         "subline": subline,
         "ig_caption": ig_caption,
-        "pin_title": f"{book['title']} | Spielerisch ABC lernen ({book.get('price_eur', '11,99 €')})",
+        "pin_title": f"{book['title']} | Spielerisch ABC lernen",
         "pin_description": (
             f"Spielerisch das Alphabet, neue Wörter und erste Grammatik (Artikel, Pronomen, Singular & Plural) "
             f"entdecken – mit großen Buchstaben, bunten Illustrationen und Mitmach-Fragen. "
@@ -459,14 +459,15 @@ VERIFIZIERTE WISSENSBASIS:
 FORMATVORGABEN:
 - CTA in der Instagram-Caption muss dieses Kommentar-Stichwort / CTA enthalten: {cta}
 - Am Ende der Instagram-Caption genau 5 passende deutsche Hashtags (Vorschlag: {json.dumps(hashtags, ensure_ascii=False)}).
+- WICHTIG FÜR DIE BILDTEXTE (`badge`, `headline`, `subline`, `pin_title`): Nenne darin KEINEN Preis / keinen €-Betrag (der Preis gehört nur bei Bedarf in die `ig_caption`, nie aufs Bild selbst).
 
 Gib ausschließlich ein gültiges JSON-Objekt mit genau diesen Feldern zurück:
 {{
-  "badge": "kurzes 3-5 Wörter Badge für die Bildkarte (fehlerfreies Deutsch)",
-  "headline": "knackige Headline max 7 Wörter für Slide 1 / Pin (fehlerfreies Deutsch)",
-  "subline": "kurzer Untertitel max 11 Wörter für Slide 1 (fehlerfreies Deutsch)",
+  "badge": "kurzes 3-5 Wörter Badge für die Bildkarte (fehlerfreies Deutsch, ohne Preis)",
+  "headline": "knackige Headline max 7 Wörter für Slide 1 / Pin (fehlerfreies Deutsch, ohne Preis)",
+  "subline": "kurzer Untertitel max 11 Wörter für Slide 1 (fehlerfreies Deutsch, ohne Preis)",
   "ig_caption": "persönliche, abwechslungsreiche Instagram-Caption im Jan-&-Kevin-Stil inkl. CTA, variierter Grußformel ({chosen_signoff}) und genau 5 Hashtags",
-  "pin_title": "SEO-starker Pinterest-Titel max 95 Zeichen",
+  "pin_title": "SEO-starker Pinterest-Titel max 95 Zeichen (ohne Preis)",
   "pin_description": "Pinterest-Beschreibung max 320 Zeichen für Eltern/Kitas",
   "pin_bullets": ["Punkt 1 (max 5 Wörter)", "Punkt 2 (max 5 Wörter)", "Punkt 3 (max 5 Wörter)"]
 }}"""

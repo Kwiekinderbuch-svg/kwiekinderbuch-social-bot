@@ -503,6 +503,26 @@ def _render_hero_slide(
     return canvas
 
 
+def _band_badge_lines(book: Optional[Dict]) -> Tuple[str, str]:
+    """Liefert ein kompaktes 2-Zeilen-Band-Badge fuer den Starburst-Sticker (ohne Preis)."""
+    b = book or {}
+    if b.get("is_custom"):
+        return "NEU!", "A–Z"
+    if b.get("band"):
+        return f"BAND {b['band']}", "A–Z"
+    return "ABC", "REIHE"
+
+
+def _brand_band_pill(book: Optional[Dict], prefix: str = "K wie Kinderbuch") -> str:
+    """Liefert eine einheitliche Dachzeile mit Band-Hinweis (ohne Preis)."""
+    b = book or {}
+    if b.get("is_custom"):
+        return f"{prefix} · Neues Thema"
+    if b.get("band"):
+        return f"{prefix} · Band {b['band']}"
+    return f"{prefix} · ABC-Reihe"
+
+
 def render_ig_single(
     photo_path: str,
     out_path: str,
@@ -958,7 +978,7 @@ def render_ig_carousel(
     c4 = _draw_flyer_bg(W, H, mode="visitenkarte" if s4_visit else "mint_arc")
     d4 = ImageDraw.Draw(c4)
     y4 = _draw_pill(
-        c4, W // 2, 48, f"K wie Kinderbuch · {book.get('price_eur', '11,99 €')} bei Amazon",
+        c4, W // 2, 48, _brand_band_pill(book),
         fill=MINT if s4_visit else YELLOW,
         text_color=WHITE if s4_visit else TEXT_DARK,
         font_size=26,
@@ -1040,7 +1060,7 @@ def render_pinterest_pin(
         _paste_photo_rounded(canvas, photo_path, (0, 0, W, 940), radius=0)
         d = ImageDraw.Draw(canvas)
         _draw_rounded_card(canvas, (44, 860, W - 44, H - 44), radius=38, fill=CREAM)
-        y = _draw_pill(canvas, W // 2, 892, f"K wie Kinderbuch · {book.get('price_eur', '11,99 €')}", fill=YELLOW, text_color=TEXT_DARK, font_size=23) + 18
+        y = _draw_pill(canvas, W // 2, 892, _brand_band_pill(book), fill=YELLOW, text_color=TEXT_DARK, font_size=23) + 18
         f_h = _load_font("display", 44, "Bold")
         for ln in _wrap_text(d, headline, f_h, W - 150)[:2]:
             tb = d.textbbox((0, 0), ln, font=f_h)
@@ -1062,7 +1082,7 @@ def render_pinterest_pin(
     elif chosen == "polaroid":
         canvas = _draw_flyer_bg(W, H, mode="visitenkarte")
         d = ImageDraw.Draw(canvas)
-        y = _draw_pill(canvas, W // 2, 48, f"K wie Kinderbuch · {book.get('price_eur', '11,99 €')} bei Amazon", fill=MINT, text_color=WHITE, font_size=24) + 22
+        y = _draw_pill(canvas, W // 2, 48, _brand_band_pill(book), fill=MINT, text_color=WHITE, font_size=24) + 22
         f_h = _load_font("display", 48, "Bold")
         for ln in _wrap_text(d, headline, f_h, W - 110)[:2]:
             tb = d.textbbox((0, 0), ln, font=f_h)
@@ -1088,7 +1108,7 @@ def render_pinterest_pin(
         # Standard "arc" Flyer-Bogen Pin
         canvas = _draw_flyer_bg(W, H, mode="mint_arc")
         d = ImageDraw.Draw(canvas)
-        y = _draw_pill(canvas, W // 2, 46, f"K wie Kinderbuch · {book.get('price_eur', '11,99 €')} bei Amazon", fill=YELLOW, text_color=TEXT_DARK, font_size=24) + 22
+        y = _draw_pill(canvas, W // 2, 46, _brand_band_pill(book), fill=YELLOW, text_color=TEXT_DARK, font_size=24) + 22
         f_h = _load_font("display", 50, "Bold")
         for ln in _wrap_text(d, headline, f_h, W - 110)[:3]:
             tb = d.textbbox((0, 0), ln, font=f_h)
@@ -1402,8 +1422,9 @@ def _render_book_launch_hero(
     fitted = ImageOps.fit(im, (450, 450), method=Image.Resampling.LANCZOS)
     canvas.paste(fitted, (fbox[0], fbox[1]), mask)
 
-    # Preis-Siegel (Starburst) + Feature-Sticker
-    _draw_starburst_badge(canvas, 900, 435, 92, "NEU!" if book.get("is_custom") else f"BAND {book.get('band', '1')}", book.get("price_eur", "11,99 €"))
+    # Band-Siegel (Starburst) + Feature-Sticker
+    b1, b2 = _band_badge_lines(book)
+    _draw_starburst_badge(canvas, 900, 435, 92, b1, b2)
     chip_y = 955
     for cx, txt_c, bg_c, fg_c in [
         (210, "+ 26 Seiten A–Z", WHITE, TEXT_DARK),
@@ -1554,7 +1575,7 @@ def _render_book_launch_carousel(
     # Slide 4: Duo / Einzel Showcase & Amazon-CTA
     c4 = _draw_flyer_bg(W, H, mode="mint_arc")
     d4 = ImageDraw.Draw(c4)
-    y4 = _draw_pill(c4, W // 2, 48, f"Taschenbuch · {book.get('price_eur', '11,99 €')} bei Amazon", fill=YELLOW, text_color=TEXT_DARK, font_size=26) + 22
+    y4 = _draw_pill(c4, W // 2, 48, _brand_band_pill(book, prefix="Taschenbuch") if not book.get("is_custom") else "Neues Kinderbuch-Thema", fill=YELLOW, text_color=TEXT_DARK, font_size=26) + 22
     f_h4 = _load_font("display", 50, "Bold")
     for ln in _wrap_text(d4, book.get("title", "K wie Kinderbuch"), f_h4, W - 120)[:2]:
         tb4 = d4.textbbox((0, 0), ln, font=f_h4)
@@ -1562,7 +1583,8 @@ def _render_book_launch_carousel(
         y4 += 64
 
     _paste_book_or_custom_mockup(c4, book, photo_path, center=(W // 2, 575), img_size=(510, 510), angle=2.5, border=20, radius=24)
-    _draw_starburst_badge(c4, 835, 395, 86, "NEU" if book.get("is_custom") else "NUR", book.get("price_eur", "11,99 €"))
+    sb1, sb2 = _band_badge_lines(book)
+    _draw_starburst_badge(c4, 835, 395, 86, sb1, sb2)
 
     kw = book.get("dm_keyword", "TIERE")
     _draw_rounded_card(c4, (64, 900, W - 64, 1110), radius=30, fill=WHITE)
@@ -1731,7 +1753,7 @@ def _render_wip_carousel(
     kw = book.get("dm_keyword", "TIERE")
     tb_k = d4.textbbox((0, 0), f"Kommentiere „{kw}“", font=_load_font("display", 40, "Bold"))
     d4.text(((W - (tb_k[2] - tb_k[0])) // 2, 888), f"Kommentiere „{kw}“", font=_load_font("display", 40, "Bold"), fill=MINT_DARK + (255,))
-    msg4 = f"für den Amazon-Link ({book.get('price_eur', '11,99 €')}) oder verrate uns deine Wunsch-Idee!"
+    msg4 = "für den Amazon-Link oder verrate uns deine Wunsch-Idee!"
     cy4 = 955
     for ln in _wrap_text(d4, msg4, _load_font("body", 27, "Bold"), W - 180):
         tb_m4 = d4.textbbox((0, 0), ln, font=_load_font("body", 27, "Bold"))
@@ -1898,7 +1920,7 @@ def _render_founder_carousel(
     # Slide 4: Empfehlung von Kevin / Jan + Buchcover & CTA
     c4 = _draw_flyer_bg(W, H, mode="mint_arc")
     d4 = ImageDraw.Draw(c4)
-    y4 = _draw_pill(c4, W // 2, 48, f"Buchtipp von {name} · {book.get('price_eur', '11,99 €')}", fill=YELLOW, text_color=TEXT_DARK, font_size=26) + 22
+    y4 = _draw_pill(c4, W // 2, 48, _brand_band_pill(book, prefix=f"Buchtipp von {name}"), fill=YELLOW, text_color=TEXT_DARK, font_size=26) + 22
     t4 = f"Entdecke unsere ABC-Bücher!"
     tb4 = d4.textbbox((0, 0), t4, font=_load_font("display", 50, "Bold"))
     d4.text(((W - (tb4[2] - tb4[0])) // 2, y4), t4, font=_load_font("display", 50, "Bold"), fill=WHITE + (255,))
@@ -1966,7 +1988,8 @@ def render_reel_scene_cards(
             y1 += 80
 
         _paste_book_or_custom_mockup(c1, book, primary, center=(W // 2, 875), img_size=(660, 660), angle=-3.5, border=22, radius=28)
-        _draw_starburst_badge(c1, 865, 560, 102, "NEU!" if book.get("is_custom") else f"BAND {book.get('band', '1')}", book.get("price_eur", "11,99 €"))
+        rb1, rb2 = _band_badge_lines(book)
+        _draw_starburst_badge(c1, 865, 560, 102, rb1, rb2)
         _draw_rounded_card(c1, (84, 1365, W - 84, 1550), radius=32, fill=TEXT_DARK)
         f_s1 = _load_font("body", 30, "ExtraBold")
         sub_lines = _wrap_text(d1, copy.get("subline", "26 bunte Seiten von A bis Z"), f_s1, W - 210)

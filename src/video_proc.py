@@ -24,6 +24,7 @@ from .renderer import (
     TEXT_DARK,
     WHITE,
     YELLOW,
+    _brand_band_pill,
     _cover_path_for_book,
     _draw_pill,
     _load_font,
@@ -322,7 +323,7 @@ def _render_endcard_png(book: Dict[str, Any], out_png: str) -> str:
     d.rectangle((0, 0, W, 520), fill=MINT + (255,))
     d.ellipse((-160, 400, W + 160, 650), fill=CREAM + (255,))
 
-    y = _draw_pill(canvas, W // 2, 150, f"K wie Kinderbuch · {book.get('price_eur', '11,99 €')} bei Amazon", fill=YELLOW, text_color=TEXT_DARK, font_size=30) + 34
+    y = _draw_pill(canvas, W // 2, 150, _brand_band_pill(book), fill=YELLOW, text_color=TEXT_DARK, font_size=30) + 34
     f_h = _load_font("display", 58, "Bold")
     for ln in _wrap_text(d, book.get("title", "K wie Kinderbuch"), f_h, W - 140)[:2]:
         tb = d.textbbox((0, 0), ln, font=f_h)
@@ -544,21 +545,21 @@ def build_smart_reel_mp4(
 
     seg_start_idx = 0
     if focus == "book_launch":
-        # Hingucker-Intro (1.8s animierte Buch-Buehne) vor die Videoclips schalten
+        # Hingucker-Intro (2.8s animierte Buch-Buehne) vor die Videoclips schalten
         intro_frame = extract_preview_frame(seg_files[0], os.path.join(work_dir, "intro_src.jpg"), timestamp="00:00:01")
         if intro_frame:
             intro_copy = {
-                "badge": f"NEU! Band {book.get('band', '1')} · Endlich da",
+                "badge": f"NEU! Band {book.get('band', '1')} · Endlich da" if book.get("band") else "NEU! Endlich da",
                 "headline": plan.get("hook_text") or f"Endlich da: {book.get('short_name', 'Unser Buch')}!",
-                "subline": f"26 Seiten A–Z · Jetzt für {book.get('price_eur', '11,99 €')}",
+                "subline": "26 Seiten A–Z · Mitmach-Buch für Kinder",
             }
             scene_intro = render_reel_scene_cards([intro_frame], os.path.join(work_dir, "intro_cards"), book, intro_copy, "book_launch")[0]
             intro_mp4 = os.path.join(work_dir, "seg_intro.mp4")
             cmd_in = [
                 "ffmpeg", "-y", "-i", scene_intro,
-                "-f", "lavfi", "-t", "1.9", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
-                "-vf", "scale=2160:3840:flags=lanczos,zoompan=z='min(zoom+0.0014,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=57:s=1080x1920:fps=30,format=yuv420p",
-                "-t", "1.9", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+                "-f", "lavfi", "-t", "2.8", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+                "-vf", "scale=2160:3840:flags=lanczos,zoompan=z='min(zoom+0.0009,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=84:s=1080x1920:fps=30,format=yuv420p",
+                "-t", "2.8", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
                 "-c:a", "aac", "-b:a", "128k", "-shortest", intro_mp4,
             ]
             if subprocess.run(cmd_in, capture_output=True, text=True).returncode == 0 and os.path.exists(intro_mp4):
@@ -568,8 +569,8 @@ def build_smart_reel_mp4(
     end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"))
     end_mp4 = os.path.join(work_dir, "seg_endcard.mp4")
     cmd_end = [
-        "ffmpeg", "-y", "-loop", "1", "-t", "2.0", "-i", end_png,
-        "-f", "lavfi", "-t", "2.0", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+        "ffmpeg", "-y", "-loop", "1", "-t", "2.8", "-i", end_png,
+        "-f", "lavfi", "-t", "2.8", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
         "-vf", "fps=30,format=yuv420p",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
         "-c:a", "aac", "-b:a", "128k", "-shortest",
@@ -635,15 +636,17 @@ def build_photo_motion_reel_mp4(
     scene_dir = os.path.join(work_dir, "scenes")
     scene_pngs = render_reel_scene_cards(photo_paths, scene_dir, book, copy, focus)
     end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"))
-    scene_dur = 2.9 if focus == "book_launch" else 4.0
-    end_dur = 2.3 if focus == "book_launch" else 2.4
-    all_cards = [(p, scene_dur, i % 2 == 0) for i, p in enumerate(scene_pngs)] + [(end_png, end_dur, False)]
+    # Genug ruhige Lesezeit pro Karte (Titelkarte 3.8s, Detail-/Textkarten 5.5s-5.8s, Endcard 3.2s)
+    all_cards = [
+        (p, (3.8 if i == 0 else (5.8 if i == 1 else 5.5)), i % 2 == 0)
+        for i, p in enumerate(scene_pngs)
+    ] + [(end_png, 3.2, False)]
 
     seg_files: List[str] = []
     for idx, (card_png, dur, zoom_in) in enumerate(all_cards):
         seg_out = os.path.join(work_dir, f"pseg_{idx}.mp4")
         frames = int(dur * 30)
-        z_expr = f"min(zoom+0.0009,1.08)" if zoom_in else f"if(eq(on,1),1.07,max(1.00,zoom-0.0008))"
+        z_expr = f"min(zoom+0.0005,1.08)" if zoom_in else f"if(eq(on,1),1.06,max(1.00,zoom-0.0004))"
         # Vorher auf 2160x3840 skalieren fuer butterweiches Subpixel-Zoompan ohne Zittern
         vf = (
             f"scale=2160:3840:flags=lanczos,"
