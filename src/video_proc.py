@@ -28,6 +28,7 @@ from .renderer import (
     _cover_path_for_book,
     _draw_pill,
     _load_font,
+    _paste_3d_book_mockup,
     _paste_logo,
     _paste_photo_rounded,
     _wrap_text,
@@ -332,11 +333,9 @@ def _render_endcard_png(book: Dict[str, Any], out_png: str) -> str:
 
     cov = _cover_path_for_book(book)
     if os.path.exists(cov):
-        d.rounded_rectangle((220, 560, W - 220, 1200), radius=34, fill=WHITE + (255,))
-        _paste_photo_rounded(canvas, cov, (240, 580, W - 240, 1180), radius=24)
+        _paste_3d_book_mockup(canvas, book, cov, center=(W // 2, 875), img_size=(580, 580), angle=-2.5)
 
-    kw = book.get("dm_keyword", "TIERE")
-    _draw_pill(canvas, W // 2, 1275, f"Kommentiere \"{kw}\" für den Link", fill=MINT, text_color=WHITE, font_size=34, pad_x=38, pad_y=18)
+    _draw_pill(canvas, W // 2, 1275, "Welches Motiv liebt ihr? · Link in Bio!", fill=MINT, text_color=WHITE, font_size=30, pad_x=34, pad_y=16)
     _paste_logo(canvas, W // 2, 1460, max_h=170)
     canvas.convert("RGB").save(out_png, "PNG")
     return out_png

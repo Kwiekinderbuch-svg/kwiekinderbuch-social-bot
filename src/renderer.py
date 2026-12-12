@@ -32,7 +32,21 @@ WHITE = (255, 255, 255)
 TEXT_DARK = (31, 58, 55)    # #1F3A37
 TEXT_MUTED = (85, 112, 109)
 
-LAYOUT_VARIANTS = ("arc", "editorial", "polaroid", "split", "cover_badge", "magazine", "collage_dual")
+LAYOUT_VARIANTS = ("clean_photo", "spread_open", "warm_sun", "editorial", "polaroid", "magazine", "arc")
+
+LAYOUT_FAMILIES = {
+    "clean_photo": "photo_native",
+    "editorial": "photo_native",
+    "magazine": "photo_native",
+    "spread_open": "book_spread",
+    "warm_sun": "warm_sun",
+    "polaroid": "flyer_card",
+    "arc": "flyer_card",
+    "book_launch": "flyer_card",
+    "wip_studio": "flyer_card",
+    "portrait_kevin": "flyer_card",
+    "portrait_jan": "flyer_card",
+}
 
 LETTER_RGB = {
     "A": (254, 0, 0), "B": (0, 117, 254), "C": (212, 175, 0), "D": (55, 117, 28),
@@ -47,7 +61,13 @@ LETTER_RGB = {
 def pick_layout(layout: Optional[str] = None, exclude: Optional[List[str]] = None) -> str:
     if layout in LAYOUT_VARIANTS:
         return layout
-    pool = [l for l in LAYOUT_VARIANTS if l not in (exclude or [])]
+    excl = list(exclude or [])
+    pool = [l for l in LAYOUT_VARIANTS if l not in excl]
+    if excl:
+        last_fam = LAYOUT_FAMILIES.get(excl[-1])
+        diff_fam = [l for l in pool if LAYOUT_FAMILIES.get(l) != last_fam]
+        if diff_fam:
+            pool = diff_fam
     if not pool:
         pool = list(LAYOUT_VARIANTS)
     return random.choice(pool)
@@ -291,8 +311,107 @@ def _render_hero_slide(
     book: Optional[Dict] = None,
     page_label: str = "",
     cta_pill: Optional[str] = None,
+    abc_sample: Optional[Dict[str, str]] = None,
 ) -> Image.Image:
     W, H = 1080, 1350
+
+    if layout == "clean_photo":
+        # Natives Vollformat-Foto ohne Flyer-Kasten/Pillen/Logo-Stempel + 1 emotionale Eltern-Hook-Zeile
+        canvas = Image.new("RGBA", (W, H), CREAM + (255,))
+        _paste_photo_rounded(canvas, photo_path, (0, 0, W, H), radius=0)
+        grad = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(grad)
+        grad_h = 460
+        for i in range(grad_h):
+            alpha = int(200 * ((i / grad_h) ** 1.25))
+            gd.line([(0, H - grad_h + i), (W, H - grad_h + i)], fill=(20, 44, 40, alpha))
+        canvas.alpha_composite(grad)
+
+        d = ImageDraw.Draw(canvas)
+        f_head = _load_font("display", 56, "Bold")
+        h_lines = _wrap_text(d, headline, f_head, W - 130)[:2]
+        f_sub = _load_font("body", 27, "SemiBold")
+        s_lines = _wrap_text(d, subline, f_sub, W - 150)[:1] if subline else []
+        block_h = len(h_lines) * 66 + (42 if s_lines else 0)
+        y = H - block_h - 92
+        for ln in h_lines:
+            tb = d.textbbox((0, 0), ln, font=f_head)
+            lx = (W - (tb[2] - tb[0])) // 2
+            d.text((lx + 2, y + 3), ln, font=f_head, fill=(14, 30, 27, 170))
+            d.text((lx, y), ln, font=f_head, fill=WHITE + (255,))
+            y += 66
+        if s_lines:
+            tb_s = d.textbbox((0, 0), s_lines[0], font=f_sub)
+            d.text(((W - (tb_s[2] - tb_s[0])) // 2, y + 10), s_lines[0], font=f_sub, fill=YELLOW + (255,))
+        if page_label:
+            f_pl = _load_font("body", 22, "Bold")
+            tb_pl = d.textbbox((0, 0), page_label, font=f_pl)
+            d.text((W - 54 - (tb_pl[2] - tb_pl[0]), H - 56), page_label, font=f_pl, fill=WHITE + (220,))
+        return canvas
+
+    if layout == "warm_sun":
+        # Sonniger Warmgelb/Buttercreme-Kontrast statt Pastell-Mint (ohne Pillen-Baukasten)
+        canvas = Image.new("RGBA", (W, H), (253, 244, 212, 255))
+        d = ImageDraw.Draw(canvas)
+        d.ellipse((680, -160, 1240, 400), fill=(250, 229, 158, 175))
+        d.ellipse((-180, 940, 320, 1440), fill=(247, 232, 180, 150))
+
+        f_eye = _load_font("body", 23, "ExtraBold")
+        eye_txt = badge.upper()
+        tb_e = d.textbbox((0, 0), eye_txt, font=f_eye)
+        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 54), eye_txt, font=f_eye, fill=MINT_DARK + (255,))
+
+        f_head = _load_font("display", 52, "Bold")
+        y = 100
+        for ln in _wrap_text(d, headline, f_head, W - 130)[:2]:
+            tb = d.textbbox((0, 0), ln, font=f_head)
+            d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_head, fill=TEXT_DARK + (255,))
+            y += 62
+
+        card_top = max(y + 28, 255)
+        card_bot = H - 205
+        _draw_rounded_card(canvas, (64, card_top, W - 64, card_bot), radius=30, fill=WHITE)
+        _paste_photo_rounded(canvas, photo_path, (78, card_top + 14, W - 78, card_bot - 14), radius=22)
+
+        f_sub = _load_font("body", 27, "Bold")
+        sub_lns = _wrap_text(d, subline, f_sub, W - 140)[:1]
+        if sub_lns:
+            tb_s = d.textbbox((0, 0), sub_lns[0], font=f_sub)
+            d.text(((W - (tb_s[2] - tb_s[0])) // 2, card_bot + 36), sub_lns[0], font=f_sub, fill=TEXT_DARK + (255,))
+        _draw_footer_brand(canvas, W, H, page_label)
+        return canvas
+
+    if layout == "spread_open":
+        # Helle warme Tischbuehne mit direkt aufgeschlagenem Buch (PDF + Anschauung)
+        canvas = Image.new("RGBA", (W, H), (247, 239, 224, 255))
+        d = ImageDraw.Draw(canvas)
+        f_eye = _load_font("body", 23, "ExtraBold")
+        eye_txt = badge.upper()
+        tb_e = d.textbbox((0, 0), eye_txt, font=f_eye)
+        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 52), eye_txt, font=f_eye, fill=MINT_DARK + (255,))
+
+        f_head = _load_font("display", 50, "Bold")
+        y = 96
+        for ln in _wrap_text(d, headline, f_head, W - 120)[:2]:
+            tb = d.textbbox((0, 0), ln, font=f_head)
+            d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_head, fill=TEXT_DARK + (255,))
+            y += 60
+
+        _draw_open_book_spread(
+            canvas,
+            box=(46, max(y + 28, 250), W - 46, 1110),
+            book=book or {},
+            abc_sample=abc_sample or {},
+            photo_path=photo_path,
+        )
+
+        f_sub = _load_font("body", 27, "Bold")
+        sub_lns = _wrap_text(d, subline, f_sub, W - 140)[:1]
+        if sub_lns:
+            tb_s = d.textbbox((0, 0), sub_lns[0], font=f_sub)
+            d.text(((W - (tb_s[2] - tb_s[0])) // 2, 1152), sub_lns[0], font=f_sub, fill=TEXT_DARK + (255,))
+        _draw_footer_brand(canvas, W, H, page_label)
+        return canvas
 
     if layout == "editorial":
         # Vollbild-Foto mit kompakter schwebender Headline-Box oben & CTA/Handle unten
@@ -582,6 +701,137 @@ def _paste_pdf_sample_grid(
         _paste_photo_rounded(canvas, path, cbox, radius=radius)
 
 
+def _paste_3d_book_mockup(
+    canvas: Image.Image,
+    book: Optional[Dict],
+    photo_path: str,
+    center: Tuple[int, int],
+    img_size: Tuple[int, int] = (460, 460),
+    angle: float = -4.0,
+) -> None:
+    """Rendert ein reales 3D-Taschenbuch-Mockup (Seitenblock, Buchfalz, Bodenschatten)."""
+    cov = _cover_path_for_book(book)
+    src_path = cov if (cov and os.path.exists(cov) and not (book or {}).get("is_custom")) else photo_path
+    if not src_path or not os.path.exists(src_path):
+        return
+    w, h = img_size
+    depth_x, depth_y = 20, 16
+    pad = 72
+    layer_w = w + depth_x + pad * 2
+    layer_h = h + depth_y + pad * 2
+    layer = Image.new("RGBA", (layer_w, layer_h), (0, 0, 0, 0))
+
+    sh = Image.new("RGBA", (layer_w, layer_h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sh)
+    sd.rounded_rectangle(
+        (pad + 12, pad + 26, pad + w + depth_x + 12, pad + h + depth_y + 22),
+        radius=18,
+        fill=(22, 46, 42, 105),
+    )
+    sh = sh.filter(ImageFilter.GaussianBlur(22))
+    layer.alpha_composite(sh)
+
+    ld = ImageDraw.Draw(layer)
+    ld.rounded_rectangle(
+        (pad + 8, pad + 6, pad + w + depth_x, pad + h + depth_y),
+        radius=12,
+        fill=(238, 229, 209, 255),
+        outline=(214, 203, 180, 255),
+        width=2,
+    )
+    for px in range(pad + w + 3, pad + w + depth_x - 2, 4):
+        ld.line([(px, pad + 14), (px, pad + h + depth_y - 8)], fill=(219, 208, 185, 220), width=1)
+    for py in range(pad + h + 3, pad + h + depth_y - 2, 4):
+        ld.line([(pad + 14, py), (pad + w + depth_x - 6, py)], fill=(219, 208, 185, 220), width=1)
+
+    im = ImageOps.exif_transpose(Image.open(src_path)).convert("RGBA")
+    cov_fit = ImageOps.fit(im, (w, h), method=Image.Resampling.LANCZOS)
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w, h), radius=12, fill=255)
+    cov_rgba = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    cov_rgba.paste(cov_fit, (0, 0), mask)
+    cd = ImageDraw.Draw(cov_rgba)
+    cd.line([(16, 4), (16, h - 4)], fill=(0, 0, 0, 48), width=3)
+    cd.line([(19, 4), (19, h - 4)], fill=(255, 255, 255, 70), width=2)
+    layer.alpha_composite(cov_rgba, (pad, pad))
+
+    rot = layer.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True)
+    canvas.alpha_composite(rot, (center[0] - rot.width // 2, center[1] - rot.height // 2))
+
+
+def _draw_open_book_spread(
+    canvas: Image.Image,
+    box: Tuple[int, int, int, int],
+    book: Dict,
+    abc_sample: Dict[str, str],
+    photo_path: str,
+    extra_photos: Optional[List[str]] = None,
+) -> None:
+    """Zeichnet eine aufgeschlagene Doppelseite (links Text/Prinzip, rechts PDF-Bild oder Galerie)."""
+    x0, y0, x1, y1 = box
+    mid_x = (x0 + x1) // 2
+    d = ImageDraw.Draw(canvas)
+    _draw_rounded_card(canvas, (x0 - 10, y0 - 10, x1 + 10, y1 + 12), radius=26, fill=YELLOW)
+    _draw_rounded_card(canvas, box, radius=20, fill=CREAM)
+    for dx in range(-18, 19):
+        alpha = int(42 * (1 - abs(dx) / 19))
+        d.line([(mid_x + dx, y0 - 10), (mid_x + dx, y1 + 12)], fill=(31, 58, 55, alpha))
+
+    bkey = _infer_book_key(book, abc_sample)
+    pdf_matched = _resolve_pdf_page(book, abc_sample) if (abc_sample.get("is_page_matched") or book.get("is_custom")) else None
+    pdf_gallery = get_pdf_sample_images(bkey, count=4) if bkey else []
+
+    if abc_sample.get("is_page_matched") or book.get("is_custom"):
+        L = abc_sample.get("letter", "L")
+        word = abc_sample.get("word", "Lastkraftwagen")
+        lcol = LETTER_RGB.get(L, MINT_DARK)
+        d.text((x0 + 42, y0 + 28), L, font=_load_font("display", 165, "Bold"), fill=lcol + (255,))
+        d.text((x0 + 42, y0 + 215), f"wie {word}", font=_load_font("display", 42, "Bold"), fill=TEXT_DARK + (255,))
+        f_b = _load_font("body", 26, "SemiBold")
+        by = y0 + 298
+        for ln in _wrap_text(d, abc_sample.get("text", ""), f_b, mid_x - x0 - 84)[:7]:
+            d.text((x0 + 42, by), ln, font=f_b, fill=TEXT_DARK + (255,))
+            by += 37
+        if abc_sample.get("task"):
+            d.rounded_rectangle((x0 + 32, y1 - 215, mid_x - 28, y1 - 35), radius=18, fill=MINT_LIGHT + (255,))
+            ty = y1 - 195
+            for ln in _wrap_text(d, f"Frage: {abc_sample['task']}", _load_font("body", 23, "Bold"), mid_x - x0 - 92)[:4]:
+                d.text((x0 + 48, ty), ln, font=_load_font("body", 23, "Bold"), fill=MINT_DARK + (255,))
+                ty += 33
+    else:
+        d.text((x0 + 38, y0 + 42), "A–Z", font=_load_font("display", 122, "Bold"), fill=MINT_DARK + (255,))
+        d.text((x0 + 38, y0 + 195), "Das 3-Satz-Prinzip", font=_load_font("display", 38, "Bold"), fill=TEXT_DARK + (255,))
+        f_b = _load_font("body", 25, "Bold")
+        steps_gen = [
+            "1. Satz: Klarer Einstieg im Singular bzw. mit Artikel",
+            "2. Satz: Passendes Pronomen & kurze Erklärung",
+            "3. Satz: Plural oder Ort plus Mitmach-Frage",
+        ]
+        by = y0 + 280
+        for st_txt in steps_gen:
+            for ln in _wrap_text(d, st_txt, f_b, mid_x - x0 - 80)[:3]:
+                d.text((x0 + 38, by), ln, font=f_b, fill=TEXT_DARK + (255,))
+                by += 36
+            by += 16
+        d.rounded_rectangle((x0 + 32, y1 - 198, mid_x - 28, y1 - 35), radius=18, fill=MINT_LIGHT + (255,))
+        d.text((x0 + 50, y1 - 168), "52 ABC-Seiten", font=_load_font("display", 33, "Bold"), fill=MINT_DARK + (255,))
+        d.text((x0 + 50, y1 - 118), "26 Buchstaben- & 26 Bildseiten", font=_load_font("body", 22, "Bold"), fill=TEXT_DARK + (255,))
+
+    sq_size = (x1 - 24) - (mid_x + 22)
+    sq_top = y0 + max(30, ((y1 - y0) - sq_size) // 2 - 24)
+    right_box = (mid_x + 22, sq_top, x1 - 24, sq_top + sq_size)
+    if pdf_matched:
+        _draw_rounded_card(canvas, (right_box[0] - 8, right_box[1] - 8, right_box[2] + 8, right_box[3] + 8), radius=20, fill=WHITE, shadow=False)
+        _paste_photo_rounded(canvas, pdf_matched, right_box, radius=16)
+        _draw_pill(canvas, (right_box[0] + right_box[2]) // 2, right_box[3] + 34, "Originale Buch-Illustration", fill=YELLOW, text_color=TEXT_DARK, font_size=22, pad_x=22, pad_y=8)
+    elif pdf_gallery:
+        _paste_pdf_sample_grid(canvas, pdf_gallery, right_box, gap=12, radius=14)
+        _draw_pill(canvas, (right_box[0] + right_box[2]) // 2, right_box[3] + 34, "Originale Buch-Bildseiten", fill=YELLOW, text_color=TEXT_DARK, font_size=22, pad_x=22, pad_y=8)
+    else:
+        right_img = extra_photos[1] if (extra_photos and len(extra_photos) > 1 and os.path.exists(extra_photos[1])) else photo_path
+        _paste_photo_rounded(canvas, right_img, (mid_x + 22, y0 + 24, x1 - 24, y1 - 24), radius=16)
+
+
 def _paste_circular_photo(canvas: Image.Image, photo_path: str, box: Tuple[int, int, int, int], outline_w: int = 8) -> None:
     """Fuegt ein Foto rund maskiert mit hellem Gelb-Rahmen ein (z. B. reales Buch-Anschauungsfoto)."""
     if not photo_path or not os.path.exists(photo_path):
@@ -656,6 +906,7 @@ def render_ig_single(
             book=book,
             page_label="",
             cta_pill=cta_pill,
+            abc_sample=abc_sample,
         )
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
@@ -867,6 +1118,7 @@ def render_ig_carousel(
         subline=subline,
         book=book,
         page_label="1 / 4  >",
+        abc_sample=abc_sample,
     )
     p1 = os.path.join(out_dir, f"{prefix}_slide1.jpg")
     c1.convert("RGB").save(p1, "JPEG", quality=92, optimize=True)
@@ -1104,15 +1356,14 @@ def render_ig_carousel(
 
     cta_y = cov_bot + 30
     _draw_rounded_card(c4, (68, cta_y, W - 68, cta_y + 188), radius=30, fill=WHITE)
-    kw = book.get("dm_keyword", "TIERE")
-    f_cta1 = _load_font("display", 40, "Bold")
-    f_cta2 = _load_font("body", 27, "SemiBold")
-    t_cta1 = f"Kommentiere \"{kw}\""
+    f_cta1 = _load_font("display", 38, "Bold")
+    f_cta2 = _load_font("body", 26, "SemiBold")
+    t_cta1 = f"Entdecke unser {book.get('short_name', 'ABC')}-Buch!"
     tb_c1 = d4.textbbox((0, 0), t_cta1, font=f_cta1)
     d4.text(((W - (tb_c1[2] - tb_c1[0])) // 2, cta_y + 28), t_cta1, font=f_cta1, fill=MINT_DARK + (255,))
-    t_cta2 = "und wir senden dir den direkten Amazon-Link per Nachricht!"
+    t_cta2 = "Schreib uns dein Lieblingsmotiv in die Kommentare · Link in der Bio!"
     cy = cta_y + 88
-    for ln in _wrap_text(d4, t_cta2, f_cta2, W - 200):
+    for ln in _wrap_text(d4, t_cta2, f_cta2, W - 180):
         tb_c2 = d4.textbbox((0, 0), ln, font=f_cta2)
         d4.text(((W - (tb_c2[2] - tb_c2[0])) // 2, cy), ln, font=f_cta2, fill=TEXT_DARK + (255,))
         cy += 36
@@ -1469,64 +1720,61 @@ def _render_book_launch_hero(
     abc_sample: Optional[Dict[str, str]] = None,
 ) -> Image.Image:
     W, H = 1080, 1350
-    canvas = Image.new("RGBA", (W, H), MINT_DARK + (255,))
-    _draw_spotlight_rays(canvas, center=(420, 650), count=28, radius=1400)
+    canvas = Image.new("RGBA", (W, H), CREAM + (255,))
     d = ImageDraw.Draw(canvas)
 
-    # Kraeftiger zweifarbiger Creme-/Gelb-Unterbau mit schraeger Dynamik-Linie
-    d.polygon([(0, 860), (W, 560), (W, H), (0, H)], fill=CREAM + (255,))
-    d.polygon([(0, 860), (W, 560), (W, 598), (0, 898)], fill=YELLOW + (255,))
+    # Luftige zweifarbige Studio-Buehne: weiches Warm-Mint oben -> helle Creme-Tischflaeche unten
+    d.rectangle((0, 0, W, 620), fill=MINT + (255,))
+    for step in range(180):
+        t = step / 180.0
+        col = tuple(int(MINT[i] * (1 - t) + CREAM[i] * t) for i in range(3)) + (255,)
+        d.line([(0, 520 + step), (W, 520 + step)], fill=col)
 
-    # Dezentes Alphabet-Wasserzeichen rechts unten
-    sample_L = (abc_sample or {}).get("letter", "K")
-    f_wm = _load_font("display", 380, "Bold")
-    d.text((W - 255, H - 410), sample_L, font=f_wm, fill=(238, 229, 208, 255))
+    halo = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(halo).ellipse((80, 320, 980, 1080), fill=YELLOW + (95,))
+    halo = halo.filter(ImageFilter.GaussianBlur(45))
+    canvas.alpha_composite(halo)
+    d = ImageDraw.Draw(canvas)
 
-    # Warmer Spotlight-Schein hinter dem Buch
-    d.ellipse((90, 385, 670, 965), fill=YELLOW + (95,))
+    # Aufgeraeumter Kopfbereich: dezente Dachzeile + mutige Eltern-Hook-Headline mit Luft zum Atmen
+    f_eye = _load_font("body", 24, "ExtraBold")
+    eye = badge.upper()
+    tb_e = d.textbbox((0, 0), eye, font=f_eye)
+    d.text(((W - (tb_e[2] - tb_e[0])) // 2, 54), eye, font=f_eye, fill=YELLOW + (255,))
 
-    # Starker Kopfbereich mit Drop-Shadow Titel
-    y = _draw_pill(canvas, W // 2, 42, badge.upper(), fill=YELLOW, text_color=TEXT_DARK, font_size=24, pad_x=30, pad_y=10) + 18
     f_h = _load_font("display", 58, "Bold")
-    for ln in _wrap_text(d, headline, f_h, W - 110)[:2]:
+    y = 104
+    for ln in _wrap_text(d, headline, f_h, W - 120)[:2]:
         tb = d.textbbox((0, 0), ln, font=f_h)
         lx = (W - (tb[2] - tb[0])) // 2
-        d.text((lx + 3, y + 4), ln, font=f_h, fill=(24, 52, 48, 175))
+        d.text((lx + 2, y + 3), ln, font=f_h, fill=(24, 54, 49, 130))
         d.text((lx, y), ln, font=f_h, fill=WHITE + (255,))
         y += 68
 
-    # Grosse schraege Buchcover-Buehne links + rundes Einblick-Foto rechts ueberlappend
-    _paste_book_or_custom_mockup(canvas, book, photo_path, center=(365, 645), img_size=(510, 510), angle=-4.5, border=18, radius=24)
+    # Mittelpunkt: echtes 3D-Taschenbuch + harmonisch ueberlappendes Real-Foto (Anschauung)
+    _paste_3d_book_mockup(canvas, book, photo_path, center=(365, 680), img_size=(480, 480), angle=-4.0)
 
-    fbox = (555, 480, 1005, 930)
-    _draw_rounded_card(canvas, (fbox[0] - 12, fbox[1] - 12, fbox[2] + 12, fbox[3] + 12), radius=235, fill=WHITE, outline=YELLOW, outline_w=8)
-    mask = Image.new("L", (450, 450), 0)
-    ImageDraw.Draw(mask).ellipse((0, 0, 450, 450), fill=255)
+    fbox = (595, 535, 1005, 945)
+    _draw_rounded_card(canvas, (fbox[0] - 10, fbox[1] - 10, fbox[2] + 10, fbox[3] + 10), radius=215, fill=WHITE)
+    mask = Image.new("L", (410, 410), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, 410, 410), fill=255)
     im = ImageOps.exif_transpose(Image.open(photo_path)).convert("RGBA")
-    fitted = ImageOps.fit(im, (450, 450), method=Image.Resampling.LANCZOS)
+    fitted = ImageOps.fit(im, (410, 410), method=Image.Resampling.LANCZOS)
     canvas.paste(fitted, (fbox[0], fbox[1]), mask)
 
-    # Band-Siegel (Starburst) + Feature-Sticker
+    # Genau EIN schlanker BAND-Badge (nichts anderes)
     b1, b2 = _band_badge_lines(book)
-    _draw_starburst_badge(canvas, 900, 435, 92, b1, b2)
-    chip_y = 955
-    for cx, txt_c, bg_c, fg_c in [
-        (210, "+ 52 ABC-Seiten", WHITE, TEXT_DARK),
-        (540, "+ 3-Satz-Prinzip", YELLOW, TEXT_DARK),
-        (870, "+ Mitmach-Fragen", MINT, WHITE),
-    ]:
-        _draw_pill(canvas, cx, chip_y, txt_c, fill=bg_c, text_color=fg_c, font_size=22, pad_x=20, pad_y=10)
+    _draw_starburst_badge(canvas, 895, 455, 78, b1, b2)
 
-    # Kontraststarke Action-Leiste unten
-    _draw_rounded_card(canvas, (56, 1038, W - 56, 1222), radius=30, fill=TEXT_DARK)
-    f_sub = _load_font("body", 29, "ExtraBold")
-    sy = 1062
-    for ln in _wrap_text(d, subline, f_sub, W - 170)[:2]:
+    # Aufgeraeumte weiche Info-Leiste unten (ohne 3 Mini-Pillen & ohne schweren Schwarz-Balken)
+    _draw_rounded_card(canvas, (76, 1045, W - 76, 1218), radius=30, fill=WHITE)
+    f_sub = _load_font("body", 28, "Bold")
+    sy = 1072
+    for ln in _wrap_text(d, subline, f_sub, W - 190)[:1]:
         tb = d.textbbox((0, 0), ln, font=f_sub)
-        d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_sub, fill=WHITE + (255,))
-        sy += 38
-    pill_txt = cta_pill or ("Jetzt entdecken & nach rechts wischen >>" if page_label else f"{book.get('short_name', 'ABC')}-Buch bei Amazon entdecken")
-    _draw_pill(canvas, W // 2, 1144, pill_txt, fill=YELLOW, text_color=TEXT_DARK, font_size=24)
+        d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_sub, fill=TEXT_DARK + (255,))
+    cta_txt = cta_pill or ("Jetzt entdecken & nach rechts wischen >>" if page_label else "Alle Infos über den Link in unserer Bio")
+    _draw_pill(canvas, W // 2, 1132, cta_txt, fill=MINT, text_color=WHITE, font_size=24)
 
     _draw_footer_brand(canvas, W, H, page_label)
     return canvas
@@ -1547,7 +1795,7 @@ def _render_book_launch_carousel(
     W, H = 1080, 1350
     paths: List[str] = []
 
-    # Slide 1: Buch-Buehne
+    # Slide 1: Luftige 3D-Buch-Buehne
     c1 = _render_book_launch_hero(photo_path, badge, headline, subline, book, page_label="1 / 4  >", abc_sample=abc_sample)
     p1 = os.path.join(out_dir, f"{prefix}_slide1.jpg")
     c1.convert("RGB").save(p1, "JPEG", quality=92, optimize=True)
@@ -1562,69 +1810,14 @@ def _render_book_launch_carousel(
     tb2 = d2.textbbox((0, 0), t2, font=f_h2)
     d2.text(((W - (tb2[2] - tb2[0])) // 2, y2), t2, font=f_h2, fill=WHITE + (255,))
 
-    # Aufgeschlagenes Buch als Doppelseite
-    book_box = (46, 225, W - 46, 1085)
-    _draw_rounded_card(c2, (36, 215, W - 36, 1098), radius=26, fill=YELLOW)
-    _draw_rounded_card(c2, book_box, radius=20, fill=CREAM)
-    # Buchruecken-Falz in der Mitte
-    mid_x = W // 2
-    for dx in range(-18, 19):
-        alpha = int(42 * (1 - abs(dx) / 19))
-        d2.line([(mid_x + dx, 215), (mid_x + dx, 1098)], fill=(31, 58, 55, alpha))
-
-    bkey = _infer_book_key(book, abc_sample)
-    pdf_matched = _resolve_pdf_page(book, abc_sample) if (abc_sample.get("is_page_matched") or book.get("is_custom")) else None
-    pdf_gallery = get_pdf_sample_images(bkey, count=4) if bkey else []
-
-    # Linke Buchseite: exakte Seite falls eindeutig erkannt, sonst 52-ABC-Seiten-Prinzip allgemein (nie falsche Zufallsseite!)
-    if abc_sample.get("is_page_matched") or book.get("is_custom"):
-        L = abc_sample.get("letter", "L")
-        word = abc_sample.get("word", "Löwe")
-        lcol = LETTER_RGB.get(L, MINT_DARK)
-        d2.text((88, 255), L, font=_load_font("display", 170, "Bold"), fill=lcol + (255,))
-        d2.text((88, 445), f"wie {word}", font=_load_font("display", 44, "Bold"), fill=TEXT_DARK + (255,))
-        f_b2 = _load_font("body", 26, "SemiBold")
-        by = 530
-        for ln in _wrap_text(d2, abc_sample.get("text", ""), f_b2, mid_x - 135)[:7]:
-            d2.text((88, by), ln, font=f_b2, fill=TEXT_DARK + (255,))
-            by += 38
-        if abc_sample.get("task"):
-            d2.rounded_rectangle((78, 865, mid_x - 28, 1050), radius=18, fill=MINT_LIGHT + (255,))
-            ty = 885
-            for ln in _wrap_text(d2, f"Frage: {abc_sample['task']}", _load_font("body", 24, "Bold"), mid_x - 138)[:4]:
-                d2.text((96, ty), ln, font=_load_font("body", 24, "Bold"), fill=MINT_DARK + (255,))
-                ty += 34
-    else:
-        d2.text((84, 270), "A–Z", font=_load_font("display", 126, "Bold"), fill=MINT_DARK + (255,))
-        d2.text((84, 425), "Das 3-Satz-Prinzip", font=_load_font("display", 40, "Bold"), fill=TEXT_DARK + (255,))
-        f_b2 = _load_font("body", 26, "Bold")
-        steps_gen = [
-            "1. Satz: Klarer Einstieg im Singular bzw. mit Artikel",
-            "2. Satz: Passendes Pronomen & kurze Erklärung",
-            "3. Satz: Plural oder Ort plus Mitmach-Frage",
-        ]
-        by = 515
-        for st_txt in steps_gen:
-            for ln in _wrap_text(d2, st_txt, f_b2, mid_x - 125)[:3]:
-                d2.text((84, by), ln, font=f_b2, fill=TEXT_DARK + (255,))
-                by += 38
-            by += 18
-        d2.rounded_rectangle((78, 885, mid_x - 28, 1050), radius=18, fill=MINT_LIGHT + (255,))
-        d2.text((96, 916), "52 ABC-Seiten", font=_load_font("display", 34, "Bold"), fill=MINT_DARK + (255,))
-        d2.text((96, 968), "26 Buchstaben- & 26 Bildseiten", font=_load_font("body", 23, "Bold"), fill=TEXT_DARK + (255,))
-
-    # Rechte Buchseite: gestochen scharfe 1:1 PDF-Illustration unbeschnitten + Bildunterschrift
-    right_box = (mid_x + 22, 395, W - 70, 395 + (W - 70 - (mid_x + 22)))
-    if pdf_matched:
-        _draw_rounded_card(c2, (right_box[0] - 8, right_box[1] - 8, right_box[2] + 8, right_box[3] + 8), radius=20, fill=WHITE, shadow=False)
-        _paste_photo_rounded(c2, pdf_matched, right_box, radius=16)
-        _draw_pill(c2, (right_box[0] + right_box[2]) // 2, right_box[3] + 34, "Originale Buch-Illustration", fill=YELLOW, text_color=TEXT_DARK, font_size=22, pad_x=22, pad_y=8)
-    elif pdf_gallery:
-        _paste_pdf_sample_grid(c2, pdf_gallery, (mid_x + 22, 360, W - 70, 825), gap=12, radius=14)
-        _draw_pill(c2, (mid_x + 22 + W - 70) // 2, 875, "Originale Buch-Bildseiten", fill=YELLOW, text_color=TEXT_DARK, font_size=22, pad_x=22, pad_y=8)
-    else:
-        right_img = extra_photos[1] if (extra_photos and len(extra_photos) > 1 and os.path.exists(extra_photos[1])) else photo_path
-        _paste_photo_rounded(c2, right_img, (mid_x + 22, 248, W - 70, 1062), radius=16)
+    _draw_open_book_spread(
+        c2,
+        box=(46, 225, W - 46, 1085),
+        book=book,
+        abc_sample=abc_sample,
+        photo_path=photo_path,
+        extra_photos=extra_photos,
+    )
 
     _draw_rounded_card(c2, (46, 1135, W - 46, 1255), radius=24, fill=WHITE, shadow=False)
     f_n2 = _load_font("body", 28, "Bold")
@@ -1679,21 +1872,20 @@ def _render_book_launch_carousel(
         d4.text(((W - (tb4[2] - tb4[0])) // 2, y4), ln, font=f_h4, fill=WHITE + (255,))
         y4 += 64
 
-    _paste_book_or_custom_mockup(c4, book, photo_path, center=(W // 2, 575), img_size=(510, 510), angle=2.5, border=20, radius=24)
+    _paste_3d_book_mockup(c4, book, photo_path, center=(W // 2, 575), img_size=(500, 500), angle=2.5)
     sb1, sb2 = _band_badge_lines(book)
-    _draw_starburst_badge(c4, 835, 395, 86, sb1, sb2)
+    _draw_starburst_badge(c4, 835, 395, 80, sb1, sb2)
 
-    kw = book.get("dm_keyword", "TIERE")
     _draw_rounded_card(c4, (64, 900, W - 64, 1110), radius=30, fill=WHITE)
-    f_c1 = _load_font("display", 42, "Bold")
-    t_c1 = f"Thema: {book.get('short_name', 'Neu')}" if book.get("is_custom") else f"Kommentiere „{kw}“"
+    f_c1 = _load_font("display", 40, "Bold")
+    t_c1 = f"Thema: {book.get('short_name', 'Neu')}" if book.get("is_custom") else "Schreib’s in die Kommentare!"
     tb_c1 = d4.textbbox((0, 0), t_c1, font=f_c1)
     d4.text(((W - (tb_c1[2] - tb_c1[0])) // 2, 935), t_c1, font=f_c1, fill=MINT_DARK + (255,))
-    f_c2 = _load_font("body", 28, "Bold")
+    f_c2 = _load_font("body", 27, "Bold")
     t_c2 = (
         "Verrate uns in den Kommentaren, wie dir unser neues Thema gefällt!"
         if book.get("is_custom")
-        else "und wir senden dir sofort den Amazon-Link per Nachricht!"
+        else "Welches Motiv ist euer Favorit? Den Link zum Buch findest du in unserer Bio!"
     )
     cy = 1005
     for ln in _wrap_text(d4, t_c2, f_c2, W - 200):
@@ -1847,10 +2039,9 @@ def _render_wip_carousel(
     _draw_pill(c4, 806, 755, "FERTIGES BUCH", fill=MINT, text_color=WHITE, font_size=22, pad_x=20, pad_y=8)
 
     _draw_rounded_card(c4, (64, 855, W - 64, 1085), radius=28, fill=WHITE)
-    kw = book.get("dm_keyword", "TIERE")
-    tb_k = d4.textbbox((0, 0), f"Kommentiere „{kw}“", font=_load_font("display", 40, "Bold"))
-    d4.text(((W - (tb_k[2] - tb_k[0])) // 2, 888), f"Kommentiere „{kw}“", font=_load_font("display", 40, "Bold"), fill=MINT_DARK + (255,))
-    msg4 = "für den Amazon-Link oder verrate uns deine Wunsch-Idee!"
+    tb_k = d4.textbbox((0, 0), "Was sollen wir als Nächstes malen?", font=_load_font("display", 38, "Bold"))
+    d4.text(((W - (tb_k[2] - tb_k[0])) // 2, 888), "Was sollen wir als Nächstes malen?", font=_load_font("display", 38, "Bold"), fill=MINT_DARK + (255,))
+    msg4 = "Schreibt uns eure Wunsch-Idee in die Kommentare · Link zum Buch in der Bio!"
     cy4 = 955
     for ln in _wrap_text(d4, msg4, _load_font("body", 27, "Bold"), W - 180):
         tb_m4 = d4.textbbox((0, 0), ln, font=_load_font("body", 27, "Bold"))
@@ -2026,11 +2217,10 @@ def _render_founder_carousel(
     if os.path.exists(cov):
         _paste_tilted_card_image(c4, cov, center=(W // 2, 575), img_size=(510, 510), angle=-2.5, border=20, bottom_extra=0, radius=24)
 
-    kw = book.get("dm_keyword", "TIERE")
     _draw_rounded_card(c4, (64, 900, W - 64, 1105), radius=30, fill=WHITE)
-    tb_c = d4.textbbox((0, 0), f"Kommentiere „{kw}“", font=_load_font("display", 40, "Bold"))
-    d4.text(((W - (tb_c[2] - tb_c[0])) // 2, 930), f"Kommentiere „{kw}“", font=_load_font("display", 40, "Bold"), fill=MINT_DARK + (255,))
-    t4_sub = f"und {name} schickt dir direkt den Amazon-Link per Nachricht!"
+    tb_c = d4.textbbox((0, 0), f"Frage an euch von {name}:", font=_load_font("display", 38, "Bold"))
+    d4.text(((W - (tb_c[2] - tb_c[0])) // 2, 930), f"Frage an euch von {name}:", font=_load_font("display", 38, "Bold"), fill=MINT_DARK + (255,))
+    t4_sub = "Welcher Buchstabe gefällt euren Kindern am besten? Alle Bände in der Bio!"
     cy4 = 1000
     for ln in _wrap_text(d4, t4_sub, _load_font("body", 27, "Bold"), W - 180):
         tb_m = d4.textbbox((0, 0), ln, font=_load_font("body", 27, "Bold"))
@@ -2070,39 +2260,48 @@ def render_reel_scene_cards(
 
     # Szene 1: Themenspezifisches Hero-Intro (Hochkant 1080x1920)
     if focus == "book_launch":
-        c1 = Image.new("RGBA", (W, H), MINT_DARK + (255,))
-        _draw_spotlight_rays(c1, center=(W // 2, 920), count=28, radius=1600)
+        c1 = Image.new("RGBA", (W, H), CREAM + (255,))
         d1 = ImageDraw.Draw(c1)
-        d1.polygon([(0, 1260), (W, 960), (W, H), (0, H)], fill=CREAM + (255,))
-        d1.polygon([(0, 1260), (W, 960), (W, 1005), (0, 1305)], fill=YELLOW + (255,))
-        d1.ellipse((140, 520, W - 140, 1320), fill=YELLOW + (100,))
+        d1.rectangle((0, 0, W, 940), fill=MINT + (255,))
+        for step in range(220):
+            t = step / 220.0
+            col = tuple(int(MINT[i] * (1 - t) + CREAM[i] * t) for i in range(3)) + (255,)
+            d1.line([(0, 820 + step), (W, 820 + step)], fill=col)
+        halo1 = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(halo1).ellipse((80, 480, W - 80, 1340), fill=YELLOW + (90,))
+        halo1 = halo1.filter(ImageFilter.GaussianBlur(45))
+        c1.alpha_composite(halo1)
+        d1 = ImageDraw.Draw(c1)
 
-        _draw_pill(c1, W // 2, 135, copy.get("badge", "NEUE BUCHVORSTELLUNG").upper(), fill=YELLOW, text_color=TEXT_DARK, font_size=28, pad_x=34, pad_y=12)
-        f1 = _load_font("display", 66, "Bold")
-        y1 = 228
+        f_e1 = _load_font("body", 26, "ExtraBold")
+        eye1 = copy.get("badge", "K WIE KINDERBUCH").upper()
+        tb_e1 = d1.textbbox((0, 0), eye1, font=f_e1)
+        d1.text(((W - (tb_e1[2] - tb_e1[0])) // 2, 165), eye1, font=f_e1, fill=YELLOW + (255,))
+        f1 = _load_font("display", 64, "Bold")
+        y1 = 225
         for ln in _wrap_text(d1, copy.get("headline", book.get("title", "")), f1, W - 110)[:2]:
             tb = d1.textbbox((0, 0), ln, font=f1)
             lx = (W - (tb[2] - tb[0])) // 2
-            d1.text((lx + 4, y1 + 4), ln, font=f1, fill=(24, 52, 48, 170))
+            d1.text((lx + 3, y1 + 4), ln, font=f1, fill=(24, 54, 49, 130))
             d1.text((lx, y1), ln, font=f1, fill=WHITE + (255,))
-            y1 += 80
+            y1 += 78
 
         if not book.get("is_custom"):
-            _paste_book_or_custom_mockup(c1, book, primary, center=(385, 860), img_size=(540, 540), angle=-4.5, border=20, radius=26)
-            _paste_circular_photo(c1, primary, (585, 730, 995, 1140), outline_w=8)
+            _paste_3d_book_mockup(c1, book, primary, center=(365, 890), img_size=(500, 500), angle=-4.0)
+            _paste_circular_photo(c1, primary, (595, 765, 1005, 1175), outline_w=8)
             rb1, rb2 = _band_badge_lines(book)
-            _draw_starburst_badge(c1, 880, 575, 98, rb1, rb2)
+            _draw_starburst_badge(c1, 895, 635, 86, rb1, rb2)
         else:
-            _paste_book_or_custom_mockup(c1, book, primary, center=(W // 2, 875), img_size=(660, 660), angle=-3.5, border=22, radius=28)
+            _paste_3d_book_mockup(c1, book, primary, center=(W // 2, 900), img_size=(620, 620), angle=-3.5)
             rb1, rb2 = _band_badge_lines(book)
-            _draw_starburst_badge(c1, 865, 560, 102, rb1, rb2)
-        _draw_rounded_card(c1, (84, 1365, W - 84, 1550), radius=32, fill=TEXT_DARK)
-        f_s1 = _load_font("body", 29, "ExtraBold")
+            _draw_starburst_badge(c1, 865, 595, 92, rb1, rb2)
+        _draw_rounded_card(c1, (84, 1380, W - 84, 1555), radius=32, fill=WHITE)
+        f_s1 = _load_font("body", 29, "Bold")
         sub_lines = _wrap_text(d1, copy.get("subline", "52 ABC-Seiten · 26 Buchstaben & 26 Bilder"), f_s1, W - 210)
         sub_txt = sub_lines[0] if sub_lines else "52 ABC-Seiten · 26 Buchstaben & 26 Bilder"
         tb_s = d1.textbbox((0, 0), sub_txt, font=f_s1)
-        d1.text(((W - (tb_s[2] - tb_s[0])) // 2, 1408), sub_txt, font=f_s1, fill=YELLOW + (255,))
-        _draw_pill(c1, W // 2, 1475, "Schau mit uns rein!", fill=MINT, text_color=WHITE, font_size=26)
+        d1.text(((W - (tb_s[2] - tb_s[0])) // 2, 1416), sub_txt, font=f_s1, fill=TEXT_DARK + (255,))
+        _draw_pill(c1, W // 2, 1482, "Schau mit uns rein!", fill=MINT, text_color=WHITE, font_size=26)
 
         p_s1 = os.path.join(out_dir, "scene_0.png")
         c1.convert("RGB").save(p_s1, "PNG")
@@ -2295,3 +2494,61 @@ def render_reel_scene_cards(
     scenes.append(p_s2)
 
     return scenes
+
+
+def render_reel_cover(
+    photo_path: str,
+    out_path: str,
+    book: Dict,
+    badge: str,
+    headline: str,
+    subline: str,
+    focus: str = "peek",
+    abc_sample: Optional[Dict[str, str]] = None,
+    exclude_layouts: Optional[List[str]] = None,
+) -> Tuple[str, str]:
+    """
+    Rendert ein sauberes 9:16 Reel-Cover (1080x1920), dessen zentrale 4:5-Zone (1080x1350)
+    mit dem Feed-Stil harmoniert – damit Reels im Instagram-Profilraster ordentlich aussehen.
+    """
+    W, H = 1080, 1920
+    if focus == "book_launch":
+        hero = _render_book_launch_hero(
+            photo_path=photo_path, badge=badge, headline=headline, subline=subline,
+            book=book, page_label="", cta_pill="Reel ansehen", abc_sample=abc_sample,
+        )
+        chosen = "reel_cover_book_launch"
+    elif focus == "wip":
+        hero = _render_wip_hero(
+            photo_path=photo_path, badge=badge, headline=headline, subline=subline,
+            book=book, page_label="", cta_pill="Behind the Scenes",
+        )
+        chosen = "reel_cover_wip"
+    elif focus in ("story_kevin", "story_jan"):
+        person = "kevin" if focus == "story_kevin" else "jan"
+        hero = _render_founder_hero(
+            photo_path=photo_path, person=person, badge=badge, headline=headline, subline=subline,
+            book=book, page_label="", cta_pill="Reel ansehen",
+        )
+        chosen = f"reel_cover_{person}"
+    else:
+        chosen = pick_layout(exclude=exclude_layouts)
+        hero = _render_hero_slide(
+            photo_path=photo_path, layout=chosen, badge=badge, headline=headline,
+            subline=subline, book=book, page_label="", cta_pill=None, abc_sample=abc_sample,
+        )
+
+    canvas = Image.new("RGBA", (W, H), (247, 239, 224, 255))
+    top_pad = (H - 1350) // 2
+    if chosen == "clean_photo":
+        _paste_photo_rounded(canvas, photo_path, (0, 0, W, H), radius=0)
+    else:
+        bg_top = hero.getpixel((W // 2, 10))
+        bg_bot = hero.getpixel((W // 2, 1340))
+        d = ImageDraw.Draw(canvas)
+        d.rectangle((0, 0, W, top_pad), fill=bg_top)
+        d.rectangle((0, top_pad + 1350, W, H), fill=bg_bot)
+    canvas.alpha_composite(hero, (0, top_pad))
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
+    return out_path, chosen

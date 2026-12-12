@@ -123,17 +123,22 @@ def publish_instagram_reel(
     access_token: str,
     video_url: str,
     caption: str,
+    cover_url: Optional[str] = None,
 ) -> Dict[str, Any]:
-    _wait_public_urls([video_url])
+    wait_list = [video_url] + ([cover_url] if cover_url else [])
+    _wait_public_urls(wait_list)
+    payload: Dict[str, Any] = {
+        "media_type": "REELS",
+        "video_url": video_url,
+        "caption": caption,
+        "share_to_feed": "true",
+        "access_token": access_token,
+    }
+    if cover_url:
+        payload["cover_url"] = cover_url
     c = requests.post(
         f"{GRAPH_BASE}/{ig_user_id}/media",
-        data={
-            "media_type": "REELS",
-            "video_url": video_url,
-            "caption": caption,
-            "share_to_feed": "true",
-            "access_token": access_token,
-        },
+        data=payload,
         timeout=30,
     ).json()
     if "id" not in c:

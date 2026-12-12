@@ -191,8 +191,12 @@ def _build_varied_fallback(
     hashtags = hash_sets.get(book_key, hash_sets["general_books"])[:5]
 
     if focus == "grammar":
-        badge = "Sprachförderung · K wie Kinderbuch"
-        headline = "Warum Kinder unsere 3-Satz-Struktur lieben"
+        badge = "Vorlesetipp · K wie Kinderbuch"
+        headline = random.choice([
+            "Warum 3 kurze Sätze beim Vorlesen Wunder wirken",
+            "Spielend sprechen lernen – ganz ohne Druck",
+            "Warum Kinder ruhige Wiederholung lieben",
+        ])
         subline = "Spielerisch Artikel, Pronomen und Plural entdecken"
         hash_key = "pedagogy_grammar"
         bodies = [
@@ -212,12 +216,28 @@ def _build_varied_fallback(
             ),
         ]
     elif focus == "book_launch":
-        badge = f"NEU! Band {book.get('band', '1')} · Endlich da"
-        headline = random.choice([
-            f"Endlich da: Das {book.get('short_name', 'ABC')}-Buch!",
-            f"Neu! Unser {book.get('short_name', 'ABC')}-ABC entdecken",
-            f"Vorhang auf für Band {book.get('band', '1')}: {book.get('short_name', 'ABC')}!",
-        ])
+        badge = f"Band {book.get('band', '1')} · K wie Kinderbuch" if book.get("band") else "Neu · K wie Kinderbuch"
+        launch_hooks = {
+            "tiere": [
+                "Für kleine Tier- & Staun-Entdecker!",
+                "Tierischer Vorlesespaß von A bis Z",
+            ],
+            "berufe": [
+                "Wer macht was? Berufe spielerisch entdecken!",
+                "Für neugierige Entdecker ab dem Kindergarten",
+            ],
+            "fahrzeuge": [
+                "Für alle kleinen Baustellen- & Blaulicht-Fans!",
+                "Vollgas beim Entdecken von A bis Z!",
+            ],
+        }
+        headline = random.choice(
+            launch_hooks.get(book_key)
+            or [
+                f"52 Seiten Staunen: Unser {book.get('short_name', 'ABC')}-Buch!",
+                f"Für gemeinsame Vorlesemomente: {book.get('short_name', 'ABC')}!",
+            ]
+        )
         subline = "26 Buchstaben- & 26 Bildseiten · Mitmach-Buch für Kinder"
         hash_key = book_key if book_key in hash_sets else "general_books"
         bodies = [
@@ -313,8 +333,12 @@ def _build_varied_fallback(
             ),
         ]
     elif focus == "buy":
-        badge = f"Band {book.get('band', '')} · {label}" if book.get("band") else label
-        headline = f"Unser {label} spielerisch entdecken"
+        badge = f"Band {book.get('band', '')} · Geschenk-Tipp" if book.get("band") else "Geschenk-Tipp"
+        headline = random.choice([
+            "Kleine Geschenkidee für echte Vorlesemomente",
+            f"Das {label} als liebevolles Mitbringsel",
+            "Ein Buch zum Mitraten, Zählen & Staunen",
+        ])
         subline = "Große Buchstaben, bunte Bilder und Mitmach-Fragen"
         hash_key = book_key if book_key in hash_sets else "general_books"
         bodies = [
@@ -332,7 +356,17 @@ def _build_varied_fallback(
         ]
     else:  # peek
         badge = f"{label} · Blick ins Buch"
-        headline = f"{abc_sample['letter']} wie {abc_sample['word']} entdecken"
+        headline = (
+            random.choice([
+                f"Erkennt dein Kind {abc_sample['letter']} wie {abc_sample['word']} sofort?",
+                f"Rätsel-Moment: {abc_sample['letter']} wie {abc_sample['word']}",
+            ])
+            if abc_sample.get("is_page_matched")
+            else random.choice([
+                "Welches Motiv entdeckt ihr als Erstes?",
+                f"Ein Blick in unser {label}!",
+            ])
+        )
         subline = "Mit bunten Illustrationen und eigener Mitmach-Frage"
         hash_key = book_key if book_key in hash_sets else "general_books"
         bodies = [
@@ -456,6 +490,10 @@ VERIFIZIERTE WISSENSBASIS:
 - Echte bisherige Instagram-Captions von euch (Stil-Vorbild): {json.dumps(chosen_examples, ensure_ascii=False)}
 - Thema-Anweisung: {focus_guidance}
 - Hinweis von Kevin: {user_note or 'keiner'}
+
+4. REICHWEITEN-HOOKS FÜR ELTERN, GROSSELTERN & KITAS:
+   - Die `headline` auf Bild 1 muss sofort neugierig machen oder eine Alltagssituation ansprechen (z. B. Vorlesen am Abend, Baustellen-Fans, Sprachförderung ohne Schulgefühl, Geschenkidee/Mitbringsel) – NICHT bloß trocken „Neu: Buch X“ schreiben.
+   - Verwende als `cta` eine echte Frage an Eltern/Großeltern + Bio-Link-Hinweis (kein „Wir senden automatisch per DM“ versprechen!).
 
 FORMATVORGABEN:
 - CTA in der Instagram-Caption muss dieses Kommentar-Stichwort / CTA enthalten: {cta}

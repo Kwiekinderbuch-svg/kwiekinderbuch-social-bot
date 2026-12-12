@@ -32,7 +32,7 @@ from src.publishers import (
     publish_pinterest_image_pin,
     resolve_pinterest_board_id,
 )
-from src.renderer import render_ig_carousel, render_ig_single, render_ig_story, render_pinterest_pin
+from src.renderer import render_ig_carousel, render_ig_single, render_ig_story, render_pinterest_pin, render_reel_cover
 from src.seasons import get_active_seasonal_event
 from src.video_proc import (
     analyze_clips_with_gemini,
@@ -226,6 +226,7 @@ def cmd_render(args: argparse.Namespace) -> None:
     ig_urls: List[str] = []
     pin_file: str = ""
     pin_url: str = ""
+    reel_cover_url: str = ""
     chosen_layout = "reel_smart"
     cut_summary = ""
 
@@ -281,6 +282,18 @@ def cmd_render(args: argparse.Namespace) -> None:
         )
         ig_files = [mp4_path]
         ig_urls = [f"{PAGES_BASE_URL}/media/{draft_id}/reel.mp4"]
+        _, chosen_layout = render_reel_cover(
+            photo_path=best_frame,
+            out_path=os.path.join(media_out_dir, "reel_cover.jpg"),
+            book=book,
+            badge=copy["badge"],
+            headline=cut_plan.get("hook_text") or copy["headline"],
+            subline=copy["subline"],
+            focus=args.focus,
+            abc_sample=copy.get("abc_sample"),
+            exclude_layouts=exclude_layouts,
+        )
+        reel_cover_url = f"{PAGES_BASE_URL}/media/{draft_id}/reel_cover.jpg"
         pin_file = render_pinterest_pin(
             photo_path=best_frame,
             out_path=os.path.join(media_out_dir, "pinterest_pin.jpg"),
@@ -325,6 +338,18 @@ def cmd_render(args: argparse.Namespace) -> None:
         cut_summary = f"Animiertes Themen-Reel ({'mit Musik' if with_music else 'ohne Musik'})"
         ig_files = [mp4_path]
         ig_urls = [f"{PAGES_BASE_URL}/media/{draft_id}/reel.mp4"]
+        _, chosen_layout = render_reel_cover(
+            photo_path=primary_photo,
+            out_path=os.path.join(media_out_dir, "reel_cover.jpg"),
+            book=book,
+            badge=copy["badge"],
+            headline=copy["headline"],
+            subline=copy["subline"],
+            focus=args.focus,
+            abc_sample=copy.get("abc_sample"),
+            exclude_layouts=exclude_layouts,
+        )
+        reel_cover_url = f"{PAGES_BASE_URL}/media/{draft_id}/reel_cover.jpg"
         pin_file = render_pinterest_pin(
             photo_path=primary_photo,
             out_path=os.path.join(media_out_dir, "pinterest_pin.jpg"),
@@ -429,6 +454,7 @@ def cmd_render(args: argparse.Namespace) -> None:
         "book": book,
         "copy": copy,
         "ig_urls": ig_urls,
+        "reel_cover_url": reel_cover_url,
         "pin_url": pin_url,
         "story_url": story_url,
         "status": "pending_approval",
@@ -534,7 +560,10 @@ def cmd_publish(args: argparse.Namespace) -> None:
         ig_token = os.environ["META_ACCESS_TOKEN"].strip()
         ig_user_id = os.environ["META_IG_USER_ID"].strip()
         if draft["format"] == "reel":
-            res = publish_instagram_reel(ig_user_id, ig_token, draft["ig_urls"][0], copy["ig_caption"])
+            res = publish_instagram_reel(
+                ig_user_id, ig_token, draft["ig_urls"][0], copy["ig_caption"],
+                cover_url=draft.get("reel_cover_url") or None,
+            )
         elif len(draft["ig_urls"]) == 1:
             res = publish_instagram_single(ig_user_id, ig_token, draft["ig_urls"][0], copy["ig_caption"])
         else:
