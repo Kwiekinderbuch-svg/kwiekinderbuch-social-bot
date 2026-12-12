@@ -10,6 +10,7 @@ const GITHUB_REPO = "kwiekinderbuch-social-bot";
 const BOOK_LINKS = {
   TIERE: "https://www.amazon.de/dp/B0GF2NWJ3S",
   BERUFE: "https://www.amazon.de/dp/B0GW5CTX6R",
+  FAHRZEUGE: "https://www.amazon.de/dp/B0HGQF4626",
 };
 
 async function tgApi(env, method, payload) {
@@ -132,13 +133,15 @@ async function sendBookStep(env, chatId, sess = {}) {
   const totalSteps = sess.format === "reel" ? 4 : 3;
   await tgApi(env, "sendMessage", {
     chat_id: chatId,
-    text: `Schritt 2 von ${totalSteps} 📚 *Welches Buch soll im Mittelpunkt stehen?*`,
+    text: `Schritt 2 von ${totalSteps} 📚 *Welches Buch oder Thema soll im Mittelpunkt stehen?*`,
     parse_mode: "Markdown",
     reply_markup: {
       inline_keyboard: [
         [{ text: "🐾 Band 1: Tiere (11,99 €)", callback_data: "book:tiere" }],
         [{ text: "🚒 Band 2: Berufe (11,99 €)", callback_data: "book:berufe" }],
-        [{ text: "📚 Beide Bücher / Reihe allgemein", callback_data: "book:both" }],
+        [{ text: "🚗 Band 3: Fahrzeuge (11,99 €)", callback_data: "book:fahrzeuge" }],
+        [{ text: "📚 Alle Bücher zusammen", callback_data: "book:both" }],
+        [{ text: "➕ Neues Thema eintragen (Neuvorstellung)", callback_data: "book:custom" }],
         [
           { text: "⬅️ Zurück", callback_data: "back:fmt" },
           { text: "❌ Abbrechen", callback_data: "wizard:cancel" },
@@ -220,6 +223,7 @@ async function launchRenderDraft(env, chatId, sess) {
     file_ids: sess.file_ids || [sess.file_id || "ARCHIVE"],
     format: sess.format || "carousel",
     book_key: sess.book_key || "tiere",
+    custom_book: sess.custom_book || "",
     focus: sess.focus || "peek",
     music: sess.music || "on",
     user_note: sess.user_note || "",
@@ -332,7 +336,29 @@ async function handleTelegram(request, env) {
     }
 
     if (data.startsWith("book:")) {
-      sess.book_key = data.split(":")[1];
+      const picked = data.split(":")[1];
+      if (picked === "custom") {
+        sess.book_key = "custom";
+        sess.awaiting_custom_book = true;
+        await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(sess), { expirationTtl: 86400 });
+        await tgApi(env, "sendMessage", {
+          chat_id: chatId,
+          text: "📝 *Neues Buch-Thema eintragen:*\n\nSchreibe jetzt einfach den Namen des neuen Themas hier in den Chat (z. B. *Dinosaurier*, *Bauernhof* oder *Weltall*)!",
+          parse_mode: "Markdown",
+          reply_markup: {
+            inline_keyboard: [
+              [
+                { text: "⬅️ Zurück", callback_data: "back:book" },
+                { text: "❌ Abbrechen", callback_data: "wizard:cancel" },
+              ],
+            ],
+          },
+        });
+        return new Response("OK");
+      }
+      sess.book_key = picked;
+      sess.custom_book = "";
+      sess.awaiting_custom_book = false;
       await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(sess), { expirationTtl: 86400 });
       await sendFocusStep(env, chatId, sess);
       return new Response("OK");
@@ -407,6 +433,7 @@ async function handleTelegram(request, env) {
         file_ids: old.file_ids || [old.file_id || "ARCHIVE"],
         format: old.format || "carousel",
         book_key: old.book_key || "tiere",
+        custom_book: old.custom_book || "",
         focus: old.focus || "peek",
         music: old.music || "on",
         user_note: old.user_note || "",
@@ -521,9 +548,22 @@ async function handleTelegram(request, env) {
   }
 
   if (!fileId) {
-    // Falls Nutzer waehrend Foto-Sammlung noch einen Text-Wunsch schreibt, einfach speichern!
     const activeRaw = await env.STATE_KV.get(`wizard:${chatId}`);
     const active = activeRaw ? JSON.parse(activeRaw) : null;
+    if (active && active.awaiting_custom_book === true && text) {
+      const cleanTopic = text.replace(/[*_`[\]]/g, "").trim();
+      active.book_key = "custom";
+      active.custom_book = cleanTopic;
+      active.awaiting_custom_book = false;
+      await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(active), { expirationTtl: 86400 });
+      await tgApi(env, "sendMessage", {
+        chat_id: chatId,
+        text: `✅ Alles klar! Neues Thema eingetragen: *${cleanTopic}*`,
+        parse_mode: "Markdown",
+      });
+      await sendFocusStep(env, chatId, active);
+      return new Response("OK");
+    }
     if (active && active.collecting === true && Array.isArray(active.file_ids) && text) {
       active.user_note = [active.user_note, text].filter(Boolean).join(" | ");
       await env.STATE_KV.put(`wizard:${chatId}`, JSON.stringify(active), { expirationTtl: 86400 });
@@ -595,14 +635,19 @@ function matchBookKeyword(rawText) {
   const text = (rawText || "").toUpperCase();
   if (/\bTIERE\b/.test(text)) return "TIERE";
   if (/\bBERUFE\b/.test(text)) return "BERUFE";
+  if (/\bFAHRZEUGE\b/.test(text)) return "FAHRZEUGE";
   return null;
 }
 
 function buildDmText(matchedBook) {
   const link = BOOK_LINKS[matchedBook];
-  return matchedBook === "TIERE"
-    ? `Hallo! 🐾 Schön, dass dir unser Tier-ABC gefällt! Hier ist der direkte Amazon-Link zu „K wie Kinderbuch: Tiere“ (11,99 €): ${link} 📚✨`
-    : `Hallo! 🚒 Schön, dass dir unser Berufe-ABC gefällt! Hier ist der direkte Amazon-Link zu „K wie Kinderbuch: Berufe“ (11,99 €): ${link} 📚✨`;
+  if (matchedBook === "TIERE") {
+    return `Hallo! 🐾 Schön, dass dir unser Tier-ABC gefällt! Hier ist der direkte Amazon-Link zu „K wie Kinderbuch: Tiere“ (11,99 €): ${link} 📚✨`;
+  }
+  if (matchedBook === "BERUFE") {
+    return `Hallo! 🚒 Schön, dass dir unser Berufe-ABC gefällt! Hier ist der direkte Amazon-Link zu „K wie Kinderbuch: Berufe“ (11,99 €): ${link} 📚✨`;
+  }
+  return `Hallo! 🚗 Schön, dass dir unser Fahrzeuge-ABC gefällt! Hier ist der direkte Amazon-Link zu „K wie Kinderbuch: Fahrzeuge“ (11,99 €): ${link} 📚✨`;
 }
 
 async function sendIgReply(env, recipientObj, msgText) {

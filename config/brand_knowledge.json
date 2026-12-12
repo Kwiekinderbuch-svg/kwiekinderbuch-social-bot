@@ -88,13 +88,14 @@
       "Hallo ihr Lieben,",
       "Hi ihr Lieben 💛📚"
     ],
-    "pronouns": "Wir-Perspektive (wir/uns, signiert mit 'Eure Kevin und Jan'), Leser mit 'ihr'/'euer' ansprechen",
+    "pronouns": "Wir-Perspektive (wir/uns, signiert z. B. mit Euer Jan und Kevin – NIEMALS Eure!), Leser mit ihr/euer ansprechen",
     "tone": "Herzlich, nahbar, authentisch, bodenständig, eltern- und kita-freundlich – niemals reißerisch",
     "strict_rules": [
       "KEINE neuen Buchfakten, Preise, Altersempfehlungen oder Fantasie-Eigenschaften erfinden",
       "Preise immer exakt nennen (11,99 € Taschenbuch auf Amazon)",
-      "Nur Live-Bücher bewerben (Band 1: Tiere, Band 2: Berufe)",
-      "Genau 5 passende deutsche Hashtags am Ende"
+      "Aktive Bände bewerben (Band 1: Tiere, Band 2: Berufe, Band 3: Fahrzeuge oder eingetragenes Wunsch-Thema)",
+      "Genau 5 passende deutsche Hashtags am Ende",
+      "Immer korrekt mit Euer Jan und Kevin (oder variierender Grußformel) unterschreiben, niemals Eure Jan und Kevin"
     ],
     "hashtag_sets": {
       "general_books": [
@@ -137,6 +138,13 @@
         "Kinderbuch Sprachförderung",
         "Buchstaben lernen Vorschule",
         "Vorlesebuch Kinder"
+      ],
+      "fahrzeuge": [
+        "#kinderbuch",
+        "#fahrzeuge",
+        "#abclernen",
+        "#vorlesen",
+        "#kleineentdecker"
       ]
     },
     "proven_hooks": [
@@ -150,7 +158,8 @@
     "cta_templates": {
       "tiere": "👉 Kommentiere TIERE und wir schicken dir direkt den Amazon-Link per Nachricht (oder schau in unsere Bio 🔗).",
       "berufe": "👉 Kommentiere BERUFE und wir schicken dir direkt den Amazon-Link per Nachricht (oder schau in unsere Bio 🔗).",
-      "both": "👉 Kommentiere TIERE oder BERUFE für den direkten Amazon-Link per Nachricht – alle Bände findest du auch über den Link in unserer Bio 🔗."
+      "both": "👉 Kommentiere TIERE, BERUFE oder FAHRZEUGE für den direkten Amazon-Link per Nachricht – alle Bände findest du auch über den Link in unserer Bio 🔗.",
+      "fahrzeuge": "👉 Kommentiere FAHRZEUGE und wir schicken dir direkt den Amazon-Link per Nachricht (oder schau in unsere Bio 🔗)."
     },
     "example_captions": [
       "Hi ihr Lieben 💛📚 heute möchten wir euch anhand von ausgewählten Seiten einen Einblick in unser ABC-Buch über Berufe geben 👩‍🚒👨‍⚕️👩‍🍳 Dabei ist die Struktur der Sätze immer gleich aufgebaut und gibt Kindern so Sicherheit beim Lesen und Vorlesen 📖🔤 Außerdem gibt es auf jeder Seite eine Mitmach-Frage, um gemeinsam zu überlegen und zu zählen 🤝 Was ist euer Lieblingsberuf oder der eurer Kinder? 💬",
@@ -158,6 +167,14 @@
       "Wer steht eigentlich hinter K wie Kinderbuch? 👋 Ich bin Kevin, Ingenieur und Kfz-Mechatroniker – und zusammen mit meinem Kumpel Jan habe ich unsere ABC-Reihe ins Leben gerufen. Uns war wichtig: große Buchstaben, bunte Bilder, eine klare 3-Satz-Struktur und auf vielen Seiten eine kleine Mitmach-Frage für kleine Weltentdecker.",
       "Heute nehmen wir euch kurz mit an unseren Vorlesetisch 📖✨ Auf der linken Seite startet jeder Buchstabe ganz ruhig und übersichtlich – rechts wartet dann die passende Illustration zum gemeinsamen Entdecken. So bleibt das ABC-Lernen spielerisch und fühlt sich nie nach Schule an.",
       "Manchmal fragen uns Eltern, warum unsere Sätze in jedem Band ähnlich aufgebaut sind: Satz 1 startet mit dem Artikel (der/die/das) im Singular, Satz 2 knüpft mit dem Pronomen an und Satz 3 zeigt den Plural bzw. den Arbeitsort. Genau diese Wiederkehr gibt kleinen Weltentdeckern Halt und stärkt das Sprachgefühl."
+    ],
+    "signoff_options": [
+      "Euer Jan und Kevin ☺️",
+      "Liebe Grüße, euer Jan & Kevin 💛",
+      "Herzliche Grüße, Jan und Kevin 📚",
+      "Alles Liebe, euer Jan & Kevin ✨",
+      "Schöne Vorlesezeit wünschen euch Jan und Kevin 🌟",
+      "Bis ganz bald, euer Jan und Kevin 👋"
     ]
   },
   "books_content": {
@@ -371,6 +388,112 @@
       "Z": [
         "Zahnarzt",
         "Zahnärzte kümmern sich um unsere Zähne. Sie untersuchen jeden Zahn mit einem Spiegel. In der Zahnarztpraxis füllen sie kleine Löcher, damit man wieder richtig kauen kann. Aufgabe: Wie viele Zähne hast du?"
+      ]
+    },
+    "fahrzeuge": {
+      "A": [
+        "Auto",
+        "Das Auto hat ein Lenkrad zum Steuern. Es fährt mit vier Rädern auf der Straße. Autos werden von einem Motor angetrieben. Aufgabe: Welche Automarken kennst du?"
+      ],
+      "B": [
+        "Bagger",
+        "Der Bagger hat einen langen Arm (Ausleger). Er gräbt tief mit einer Schaufel in das Erdreich. Bagger bewegen schwere Steine und Erde. Aufgabe: Wo ist die Baggerschaufel?"
+      ],
+      "C": [
+        "Cabrio",
+        "Das Cabrio ist eine besondere Art von Auto. Es kann das Dach bei schönem Wetter öffnen. Cabrios geben ein Gefühl von Freiheit. Aufgabe: Sieht die Frau glücklich oder traurig aus?"
+      ],
+      "D": [
+        "Dampflok",
+        "Die Dampflok ist eine sehr alte Lokomotive. Sie wird mit Kohle und Wasser betrieben. Dampfloks stoßen beim Fahren viel Dampf aus dem Schornstein aus. Aufgabe: Weißt du, wie eine Dampflok beim Fahren klingt?"
+      ],
+      "E": [
+        "Elektroroller",
+        "Der Elektroroller fährt mit Strom. Er hat ein Trittbrett zwischen den Rädern. Elektroroller werden meistens für kurze Strecken genutzt. Aufgabe: Welche Farbe hat das T-Shirt des Kindes?"
+      ],
+      "F": [
+        "Flugzeug",
+        "Das Flugzeug hat große Flügel und Turbinen. Es fliegt in Höhen von über 10.000 Metern. Flugzeuge starten und landen auf Flughäfen. Aufgabe: Wie viele Wolken siehst du am Himmel?"
+      ],
+      "G": [
+        "Gabelstapler",
+        "Der Gabelstapler hat vorne zwei Gabeln. Er kann schwere Paletten hochheben. Gabelstapler haben hinten eine Lenkung und sind dadurch sehr wendig. Aufgabe: Was trägt der Fahrer zum Schutz auf dem Kopf?"
+      ],
+      "H": [
+        "Hubschrauber",
+        "Der Hubschrauber hat drehende Rotorblätter. Er kann senkrecht starten und landen. Hubschrauber fliegen oft zu Rettungseinsätzen. Aufgabe: Wie viele Rotorblätter hat der Hubschrauber?"
+      ],
+      "I": [
+        "ICE",
+        "Der ICE ist ein Zug und fährt auf Schienen. ICE steht für Intercity-Express. Intercity-Expresse erreichen Geschwindigkeiten von über 300km/h. Aufgabe: Bist du schon mit dem ICE mitgefahren?"
+      ],
+      "J": [
+        "Jetski",
+        "Der Jetski ist ein kleines Wasserfahrzeug. Er bietet Platz für ein bis zwei Personen. Jetskis beschleunigen schnell auf dem Wasser. Aufgabe: Welche Schutzausrüstung tragen die beiden Freunde auf dem Jetski?"
+      ],
+      "K": [
+        "Krankenwagen",
+        "Der Krankenwagen fährt schnell zum Unfallort. Er hat ein Blaulicht mit Sirene auf dem Dach. Krankenwagen bringen verletzte Menschen schnell und sicher in das Krankenhaus. Aufgabe: Wie lautet die Notrufnummer des Rettungsdienstes?"
+      ],
+      "L": [
+        "Lastkraftwagen",
+        "Der Lastkraftwagen ist groß, lang und schwer. Er fährt meistens langsamer als ein Auto. Lastkraftwagen transportieren viele Waren und Produkte durch die ganze Welt. Aufgabe: Was transportiert der Lastkraftwagen auf dem Bild?"
+      ],
+      "M": [
+        "Motorrad",
+        "Das Motorrad hat zwei Räder und einen Motor. Es hat kein Lenkrad, sondern einen Lenker. Motorräder können sehr schnell beschleunigen. Aufgabe: Was gehört zur Schutzausrüstung eines Motorradfahrers?"
+      ],
+      "N": [
+        "Niederflurbus",
+        "Der Niederflurbus hat einen tiefen Boden. Er ermöglicht allen einen einfachen Einstieg. Niederflurbusse werden als öffentliche Verkehrsmittel eingesetzt. Aufgabe: Wie viele Personen stehen an der Haltestelle?"
+      ],
+      "O": [
+        "Oldtimer",
+        "Der Oldtimer ist ein altes Fahrzeug. Er wird liebevoll gepflegt und restauriert. Oldtimer haben meistens am Ende ihres Kennzeichens den Buchstaben H. Aufgabe: Kommt dir die Bauform bekannt vor? Wenn nicht, dann schau nochmal beim Buchstaben C nach."
+      ],
+      "P": [
+        "Polizeiauto",
+        "Das Polizeiauto hat eine besondere Folierung. Es hat ein Blaulicht und eine Sirene. Polizeiautos fahren Verbrechern hinterher. Aufgabe: Wie macht die Sirene eines Polizeiautos?"
+      ],
+      "Q": [
+        "Quad",
+        "Das Quad ist ein geländetaugliches Fahrzeug. Es kann durch Sand und Matsch fahren. Quads werden oft für Abenteuerfahrten benutzt. Aufgabe: Durch was fährt das Quad gerade?"
+      ],
+      "R": [
+        "Rennwagen",
+        "Der Rennwagen hat einen starken Motor. Er fährt sehr schnell auf der Rennstrecke. Rennwagen haben spezielle Reifen für einen guten Halt auf der Rennstrecke. Aufgabe: Wie hört sich ein vorbeifahrender Rennwagen an?"
+      ],
+      "S": [
+        "Segelboot",
+        "Das Segelboot hat einen Mast und große Segel. Es nutzt den Wind zum Fahren. Segelboote fahren auf Seen und auf dem Meer. Aufgabe: Wie viele Segelboote siehst du?"
+      ],
+      "T": [
+        "Traktor",
+        "Der Traktor hilft bei Arbeiten auf dem Acker. Er zieht schwere Anhänger über das Feld. Traktoren werden jeden Tag auf dem Bauernhof gebraucht. Aufgabe: Sind die vorderen oder die hinteren Räder größer?"
+      ],
+      "U": [
+        "U-Boot",
+        "Das U-Boot kann unter Wasser tauchen. Es bewegt sich mit Propellern durch das Wasser. U-Boote haben ein Periskop (Ausguck), um aus dem Wasser zu schauen. Aufgabe: Kannst du dir vorstellen, unter Wasser in einem U-Boot mitzufahren?"
+      ],
+      "V": [
+        "Velomobil",
+        "Das Velomobil ist ein Liegefahrrad. Es hat rundherum eine schützende Hülle. Velomobile sind sehr schmal und passen gut auf viele Wege. Aufgabe: Würdest du lieber ein Velomobil oder ein Fahrrad fahren?"
+      ],
+      "W": [
+        "Wasserflugzeug",
+        "Das Wasserflugzeug startet vom Wasser aus. Es hat zum Landen Schwimmer statt Räder. Wasserflugzeuge fliegen oft zu abgelegenen Orten oder Inseln ohne Landebahn. Aufgabe: Siehst du die Schwimmer am Wasserflugzeug?"
+      ],
+      "X": [
+        "X-Wagen",
+        "Der X-Wagen ist Teil einer bestimmten S-Bahn. Er wird von einer Elektrolokomotive gezogen. X-Wagen wurden hauptsächlich im Rhein-Ruhr-Gebiet eingesetzt. Aufgabe: Kannst du das Bergwerk im Bild finden? Das Rhein-Ruhr-Gebiet hat viele alte Bergwerke, diese kann man heute noch besuchen."
+      ],
+      "Y": [
+        "Yacht",
+        "Die Yacht ist ein großes und schönes Boot. Sie besteht oft aus mehreren Decks. Yachten haben ein Deck zum Entspannen und Kajüten zum Schlafen. Aufgabe: Wie viele Menschen siehst du auf der Yacht?"
+      ],
+      "Z": [
+        "Zeppelin",
+        "Der Zeppelin ist ein großes Luftschiff. Er benötigt Luft und Gas zum Fliegen. Zeppeline bewegen sich langsam durch die Luft. Aufgabe: Hast du schon einmal einen Zeppelin am Himmel gesehen?"
       ]
     }
   }

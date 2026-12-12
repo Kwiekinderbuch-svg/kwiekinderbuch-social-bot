@@ -36,6 +36,7 @@ jobs:
             --book-key "${{ github.event.client_payload.book_key }}" \
             --focus "${{ github.event.client_payload.focus }}" \
             --music "${{ github.event.client_payload.music || 'on' }}" \
+            --custom-book "${{ github.event.client_payload.custom_book }}" \
             --user-note "${{ github.event.client_payload.user_note }}"
 
       - name: Commit rendered media for GitHub Pages

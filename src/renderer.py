@@ -52,9 +52,55 @@ def pick_layout(layout: Optional[str] = None, exclude: Optional[List[str]] = Non
 
 
 def _cover_path_for_book(book: Optional[Dict]) -> str:
+    if (book or {}).get("is_custom"):
+        return ""
     short = ((book or {}).get("short_name") or "").lower()
-    fname = "cover_berufe.jpg" if "berufe" in short else "cover_tiere.jpg"
-    return os.path.join(ASSETS_DIR, fname)
+    if "fahrzeuge" in short:
+        return os.path.join(ASSETS_DIR, "cover_fahrzeuge.jpg")
+    if "berufe" in short:
+        return os.path.join(ASSETS_DIR, "cover_berufe.jpg")
+    return os.path.join(ASSETS_DIR, "cover_tiere.jpg")
+
+
+def _paste_book_or_custom_mockup(
+    canvas: Image.Image,
+    book: Dict,
+    photo_path: str,
+    center: Tuple[int, int],
+    img_size: Tuple[int, int],
+    angle: float,
+    border: int = 18,
+    radius: int = 24,
+) -> None:
+    cov = _cover_path_for_book(book)
+    if cov and os.path.exists(cov):
+        _paste_tilted_card_image(canvas, cov, center=center, img_size=img_size, angle=angle, border=border, bottom_extra=0, radius=radius)
+        return
+    # Dynamisches Mockup-Cover fuer ein neu eingetragenes Thema (z. B. Dinosaurier)
+    iw, ih = img_size
+    mock = Image.new("RGBA", (iw, ih), CREAM + (255,))
+    _paste_photo_rounded(mock, photo_path, (0, 0, iw, ih), radius=12)
+    md = ImageDraw.Draw(mock)
+    md.rounded_rectangle((36, 22, iw - 36, 92), radius=18, fill=CREAM + (225,), outline=TEXT_DARK + (255,), width=4)
+    f_top = _load_font("display", 34, "Bold")
+    t1 = "K wie Kinderbuch"
+    tb1 = md.textbbox((0, 0), t1, font=f_top)
+    md.text(((iw - (tb1[2] - tb1[0])) // 2, 36), t1, font=f_top, fill=TEXT_DARK + (255,))
+    topic = (book.get("short_name") or "Neues Thema")[:22]
+    md.rounded_rectangle((56, ih - 94, iw - 56, ih - 24), radius=18, fill=CREAM + (230,), outline=TEXT_DARK + (255,), width=4)
+    f_bot = _load_font("display", 34, "Bold")
+    tb2 = md.textbbox((0, 0), topic, font=f_bot)
+    md.text(((iw - (tb2[2] - tb2[0])) // 2, ih - 80), topic, font=f_bot, fill=TEXT_DARK + (255,))
+    cw, ch = iw + border * 2, ih + border * 2
+    card = Image.new("RGBA", (cw + 40, ch + 40), (0, 0, 0, 0))
+    sh = Image.new("RGBA", card.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle((24, 28, 24 + cw, 28 + ch), radius=radius, fill=(31, 58, 55, 55))
+    sh = sh.filter(ImageFilter.GaussianBlur(10))
+    card.alpha_composite(sh)
+    ImageDraw.Draw(card).rounded_rectangle((20, 20, 20 + cw, 20 + ch), radius=radius, fill=WHITE + (255,))
+    card.paste(mock, (20 + border, 20 + border))
+    rotated = card.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True)
+    canvas.alpha_composite(rotated, (center[0] - rotated.width // 2, center[1] - rotated.height // 2))
 
 
 def _load_font(family: str, size: int, weight: str = "Bold") -> ImageFont.FreeTypeFont:
@@ -916,16 +962,28 @@ def render_ig_carousel(
     c_berufe = os.path.join(ASSETS_DIR, "cover_berufe.jpg")
     short = (book.get("short_name") or "").lower()
     cov_top = max(y4 + 24, 275)
-    if "tiere" in short and "berufe" in short and os.path.exists(c_tiere) and os.path.exists(c_berufe):
-        _draw_rounded_card(c4, (74, cov_top, 514, cov_top + 440), radius=24, fill=WHITE)
-        _paste_photo_rounded(c4, c_tiere, (88, cov_top + 14, 500, cov_top + 426), radius=18)
-        _draw_rounded_card(c4, (566, cov_top, 1006, cov_top + 440), radius=24, fill=WHITE)
-        _paste_photo_rounded(c4, c_berufe, (580, cov_top + 14, 992, cov_top + 426), radius=18)
-        cov_bot = cov_top + 440
-    else:
-        cov = c_berufe if "berufe" in short else c_tiere
+    cov = _cover_path_for_book(book)
+    if book.get("is_custom"):
         _draw_rounded_card(c4, (270, cov_top, W - 270, cov_top + 540), radius=28, fill=WHITE)
-        if os.path.exists(cov):
+        _paste_photo_rounded(c4, photo_path, (286, cov_top + 16, W - 286, cov_top + 524), radius=20)
+        cov_bot = cov_top + 540
+    elif "tiere" in short and "berufe" in short and os.path.exists(c_tiere) and os.path.exists(c_berufe):
+        c_fahr = os.path.join(ASSETS_DIR, "cover_fahrzeuge.jpg")
+        if os.path.exists(c_fahr):
+            for idx_b, cp_b in enumerate((c_tiere, c_berufe, c_fahr)):
+                bx = 64 + idx_b * 326
+                _draw_rounded_card(c4, (bx, cov_top + 40, bx + 300, cov_top + 340), radius=22, fill=WHITE)
+                _paste_photo_rounded(c4, cp_b, (bx + 12, cov_top + 52, bx + 288, cov_top + 328), radius=16)
+            cov_bot = cov_top + 370
+        else:
+            _draw_rounded_card(c4, (74, cov_top, 514, cov_top + 440), radius=24, fill=WHITE)
+            _paste_photo_rounded(c4, c_tiere, (88, cov_top + 14, 500, cov_top + 426), radius=18)
+            _draw_rounded_card(c4, (566, cov_top, 1006, cov_top + 440), radius=24, fill=WHITE)
+            _paste_photo_rounded(c4, c_berufe, (580, cov_top + 14, 992, cov_top + 426), radius=18)
+            cov_bot = cov_top + 440
+    else:
+        _draw_rounded_card(c4, (270, cov_top, W - 270, cov_top + 540), radius=28, fill=WHITE)
+        if cov and os.path.exists(cov):
             _paste_photo_rounded(c4, cov, (286, cov_top + 16, W - 286, cov_top + 524), radius=20)
         cov_bot = cov_top + 540
 
@@ -1301,9 +1359,7 @@ def _render_book_launch_hero(
         y += 68
 
     # Grosse schraege Buchcover-Buehne links + rundes Einblick-Foto rechts ueberlappend
-    cov_p = _cover_path_for_book(book)
-    if os.path.exists(cov_p):
-        _paste_tilted_card_image(canvas, cov_p, center=(365, 695), img_size=(500, 500), angle=-4.0, border=18, bottom_extra=0, radius=24)
+    _paste_book_or_custom_mockup(canvas, book, photo_path, center=(365, 695), img_size=(500, 500), angle=-4.0, border=18, radius=24)
 
     # Foto als kreisrundes/abgerundetes Detail-Fenster rechts ueberlappend
     fbox = (555, 515, 1015, 975)
@@ -1449,19 +1505,21 @@ def _render_book_launch_carousel(
         d4.text(((W - (tb4[2] - tb4[0])) // 2, y4), ln, font=f_h4, fill=WHITE + (255,))
         y4 += 64
 
-    cov = _cover_path_for_book(book)
-    if os.path.exists(cov):
-        _paste_tilted_card_image(c4, cov, center=(W // 2, 575), img_size=(510, 510), angle=2.5, border=20, bottom_extra=0, radius=24)
-    _draw_starburst_badge(c4, 835, 395, 86, "NUR", book.get("price_eur", "11,99 €"))
+    _paste_book_or_custom_mockup(c4, book, photo_path, center=(W // 2, 575), img_size=(510, 510), angle=2.5, border=20, radius=24)
+    _draw_starburst_badge(c4, 835, 395, 86, "NEU" if book.get("is_custom") else "NUR", book.get("price_eur", "11,99 €"))
 
     kw = book.get("dm_keyword", "TIERE")
     _draw_rounded_card(c4, (64, 900, W - 64, 1110), radius=30, fill=WHITE)
     f_c1 = _load_font("display", 42, "Bold")
-    t_c1 = f"Kommentiere „{kw}“"
+    t_c1 = f"Thema: {book.get('short_name', 'Neu')}" if book.get("is_custom") else f"Kommentiere „{kw}“"
     tb_c1 = d4.textbbox((0, 0), t_c1, font=f_c1)
     d4.text(((W - (tb_c1[2] - tb_c1[0])) // 2, 935), t_c1, font=f_c1, fill=MINT_DARK + (255,))
     f_c2 = _load_font("body", 28, "Bold")
-    t_c2 = "und wir senden dir sofort den Amazon-Link per Nachricht!"
+    t_c2 = (
+        "Verrate uns in den Kommentaren, wie dir unser neues Thema gefällt!"
+        if book.get("is_custom")
+        else "und wir senden dir sofort den Amazon-Link per Nachricht!"
+    )
     cy = 1005
     for ln in _wrap_text(d4, t_c2, f_c2, W - 200):
         tb_c2 = d4.textbbox((0, 0), ln, font=f_c2)
@@ -1845,9 +1903,7 @@ def render_reel_scene_cards(
             tb = d1.textbbox((0, 0), ln, font=f1)
             d1.text(((W - (tb[2] - tb[0])) // 2, y1), ln, font=f1, fill=WHITE + (255,))
             y1 += 76
-        cov = _cover_path_for_book(book)
-        if os.path.exists(cov):
-            _paste_tilted_card_image(c1, cov, center=(360, 1020), img_size=(540, 540), angle=-4.0, border=18, bottom_extra=0, radius=24)
+        _paste_book_or_custom_mockup(c1, book, primary, center=(360, 1020), img_size=(540, 540), angle=-4.0, border=18, radius=24)
         _draw_rounded_card(c1, (540, 760, 1020, 1240), radius=240, fill=WHITE, outline=MINT, outline_w=8)
         msk = Image.new("L", (450, 450), 0)
         ImageDraw.Draw(msk).ellipse((0, 0, 450, 450), fill=255)

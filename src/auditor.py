@@ -72,18 +72,17 @@ def audit_generated_post(
     pin_desc = (post_copy.get("pin_description") or "").strip()
     combined = f"{caption}\n{post_copy.get('pin_title', '')}\n{pin_desc}".lower()
 
-    # 1. Keine unveroeffentlichten Buecher als kaufbar nennen
-    if "fahrzeuge" in combined and book.get("short_name", "").lower() != "fahrzeuge":
-        issues.append("Unveröffentlichter Titel 'Fahrzeuge' wird im Text erwähnt.")
-
+    # 1. Keine unveroeffentlichten Bestseller/Falschinfos; Fahrzeuge ist jetzt aktiv!
     # 2. Keine alten falschen Preise
     if any(bad in combined for bad in ["12,99", "12.99", "13 €", "13€", "13,00"]):
         issues.append("Veralteter Preis (12,99 € / 13 €) gefunden – aktueller Amazon-Preis ist 11,99 €.")
 
     # 2b. Typische deutsche Grammatik- oder Umlautfehler abfangen
     full_text = f"{post_copy.get('headline', '')}\n{post_copy.get('subline', '')}\n{caption}".lower()
-    if re.search(r"\bmit\s+tiere\b|\bmit\s+berufe\b", full_text):
-        issues.append("Deutscher Dativ-Fehler ('mit Tiere'/'mit Berufe' statt 'mit Tieren'/'mit Berufen').")
+    if re.search(r"\bmit\s+tiere\b|\bmit\s+berufe\b|\bmit\s+fahrzeuge\b", full_text):
+        issues.append("Deutscher Dativ-Fehler ('mit Tiere'/'mit Berufe'/'mit Fahrzeuge').")
+    if re.search(r"\beure\s+(kevin\s+und\s+jan|jan\s+und\s+kevin)\b", full_text):
+        issues.append("Grammatikfehler in Grußformel ('Eure ...' statt 'Euer Jan und Kevin').")
     if re.search(r"\b(fuer|ueber|koennen|moechte)\b", full_text):
         issues.append("Fehlende Umlaute (ae/oe/ue) im deutschen Text.")
     if re.search(r"ab\s+\d+\s+jahr|\d+\s*[–-]\s*\d+\s+jahr", full_text):
@@ -96,10 +95,13 @@ def audit_generated_post(
 
     # 4. DM-Keyword im CTA pruefen
     kw = (book.get("dm_keyword") or "").lower()
-    if kw and "tiere" in kw and "tiere" not in caption.lower():
-        issues.append("Instagram-Caption enthält kein TIERE-Keyword im CTA.")
-    if kw and "berufe" in kw and "berufe" not in caption.lower():
-        issues.append("Instagram-Caption enthält kein BERUFE-Keyword im CTA.")
+    if not book.get("is_custom"):
+        if kw and "tiere" in kw and "tiere" not in caption.lower():
+            issues.append("Instagram-Caption enthält kein TIERE-Keyword im CTA.")
+        if kw and "berufe" in kw and "berufe" not in caption.lower():
+            issues.append("Instagram-Caption enthält kein BERUFE-Keyword im CTA.")
+        if kw and "fahrzeuge" in kw and "fahrzeuge" not in caption.lower():
+            issues.append("Instagram-Caption enthält kein FAHRZEUGE-Keyword im CTA.")
 
     # 5. Gerenderte Dateien pruefen
     for fp in ig_files:

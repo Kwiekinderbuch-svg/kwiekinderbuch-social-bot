@@ -75,7 +75,9 @@ FORMAT_LABELS = {
 BOOK_LABELS = {
     "tiere": "Band 1: Tiere (11,99 €)",
     "berufe": "Band 2: Berufe (11,99 €)",
-    "both": "Beide Bücher (Tiere & Berufe)",
+    "fahrzeuge": "Band 3: Fahrzeuge (11,99 €)",
+    "both": "Alle Bücher (Tiere, Berufe & Fahrzeuge)",
+    "custom": "Neues Wunsch-Thema",
 }
 FOCUS_LABELS = {
     "book_launch": "Neue Buchvorstellung",
@@ -132,7 +134,7 @@ def _pick_archive_asset(tmp_dir: str, book_key: str = "", focus: str = "") -> st
             p for p in all_candidates
             if not any(x in os.path.basename(p).lower() for x in ("kevin_einzel", "jan_einzel", "wip_"))
         ]
-        if bk in ("tiere", "berufe"):
+        if bk in ("tiere", "berufe", "fahrzeuge"):
             matched = [p for p in (non_special or all_candidates) if bk in os.path.basename(p).lower()]
         if not matched:
             matched = non_special or all_candidates
@@ -216,7 +218,8 @@ def cmd_render(args: argparse.Namespace) -> None:
         )
         sys.exit(0)
 
-    book = get_book_or_series(args.book_key)
+    custom_book = getattr(args, "custom_book", "") or ""
+    book = get_book_or_series(args.book_key, custom_topic=custom_book)
     exclude_layouts = _recent_layouts(drafts_dir, limit=3)
 
     ig_files: List[str] = []
@@ -258,6 +261,7 @@ def cmd_render(args: argparse.Namespace) -> None:
             focus=args.focus,
             user_note=f"{args.user_note or ''} | Video-Inhalt: {cut_summary}".strip(" |"),
             image_path=best_frame,
+            custom_topic=custom_book,
         )
         ig_files = [mp4_path]
         ig_urls = [f"{PAGES_BASE_URL}/media/{draft_id}/reel.mp4"]
@@ -285,6 +289,7 @@ def cmd_render(args: argparse.Namespace) -> None:
             focus=args.focus,
             user_note=args.user_note or "",
             image_path=primary_photo,
+            custom_topic=custom_book,
         )
         mp4_path = os.path.join(media_out_dir, "reel.mp4")
         built = build_photo_motion_reel_mp4(
@@ -325,6 +330,7 @@ def cmd_render(args: argparse.Namespace) -> None:
             focus=args.focus,
             user_note=args.user_note or "",
             image_path=primary_photo,
+            custom_topic=custom_book,
         )
         pillars = get_verified_assets()
 
@@ -395,6 +401,7 @@ def cmd_render(args: argparse.Namespace) -> None:
         "format": "reel" if args.format == "reel" else ("single" if args.format == "single" else "carousel"),
         "layout": chosen_layout,
         "book_key": args.book_key,
+        "custom_book": custom_book,
         "focus": args.focus,
         "music": getattr(args, "music", "on"),
         "file_ids": file_ids,
@@ -551,11 +558,13 @@ def cmd_publish(args: argparse.Namespace) -> None:
 
 def _detect_book_from_caption(caption: str) -> str:
     low = (caption or "").lower()
+    if any(w in low for w in ("fahrzeug", "bagger", "traktor", "polizeiauto", "flugzeug", "dampflok", "rennwagen")):
+        return "fahrzeuge"
     if any(w in low for w in ("beruf", "notarzt", "hebamme", "erzieher", "feuerwehr", "apotheker")):
         return "berufe"
     if any(w in low for w in ("tier", "affe", "bär", "löwe", "qualle", "xenopus", "zebra", "otter")):
         return "tiere"
-    return random.choice(["tiere", "berufe", "both"])
+    return random.choice(["tiere", "berufe", "fahrzeuge", "both"])
 
 
 def cmd_daily_story_draft(args: argparse.Namespace) -> None:
@@ -575,7 +584,7 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
     used = list(hist.get("used_ids", []))
 
     media_list = fetch_instagram_recent_media(ig_user_id, ig_token, limit=50)
-    blocked_words = ("fahrzeuge", "marktstand", "fest", "1.000", "1000", "österreich", "rifflsee")
+    blocked_words = ("marktstand", "fest", "1.000", "1000", "österreich", "rifflsee")
     candidates = []
     for m in media_list:
         cap = (m.get("caption") or "").lower()
@@ -779,7 +788,7 @@ def cmd_post_reminder(args: argparse.Namespace) -> None:
             f"• <b>Titel:</b> „{html.escape(last_head)}“"
         )
         alt_fmt = "Video-Reel schneiden" if last_fmt != "reel" else "Bilder-Karussell (4 Slides)"
-        alt_book = "Band 2: Berufe" if last_book == "tiere" else "Band 1: Tiere"
+        alt_book = {"tiere": "Band 2: Berufe", "berufe": "Band 3: Fahrzeuge", "fahrzeuge": "Band 1: Tiere"}.get(last_book, "Band 3: Fahrzeuge")
         alt_focus_map = {
             "book_launch": "Work in Progress (Buch-Entstehung)",
             "wip": "Einzelvorstellung: Kevin oder Jan",
@@ -838,6 +847,7 @@ def main() -> None:
     r.add_argument("--book-key", default="tiere")
     r.add_argument("--focus", default="peek")
     r.add_argument("--music", default="on", choices=["on", "off"])
+    r.add_argument("--custom-book", default="")
     r.add_argument("--user-note", default="")
 
     pub = sub.add_parser("publish")

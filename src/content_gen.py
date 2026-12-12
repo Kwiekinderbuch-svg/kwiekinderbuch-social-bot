@@ -81,12 +81,47 @@ def _detect_visible_letter(image_path: Optional[str], user_note: str) -> Optiona
     return None
 
 
-def _book_label_grammatical(book_key: str) -> str:
+def _book_label_grammatical(book_key: str, book: Optional[Dict[str, Any]] = None) -> str:
     if book_key == "tiere":
         return "Tier-ABC"
     if book_key == "berufe":
         return "Berufe-ABC"
+    if book_key == "fahrzeuge":
+        return "Fahrzeuge-ABC"
+    if book and book.get("is_custom"):
+        return f"Buch über {book.get('short_name', 'unser neues Thema')}"
     return "ABC-Kinderbuch"
+
+
+def _pick_signoff(focus: str, kb: Dict[str, Any]) -> str:
+    if focus == "story_kevin":
+        return random.choice([
+            "Euer Kevin ☺️",
+            "Liebe Grüße, euer Kevin 💛",
+            "Herzliche Grüße, Kevin 👋",
+            "Bis bald, euer Kevin 📚",
+        ])
+    if focus == "story_jan":
+        return random.choice([
+            "Euer Jan ☺️",
+            "Liebe Grüße, euer Jan 💛",
+            "Herzliche Grüße, Jan 👋",
+            "Bis bald, euer Jan 📚",
+        ])
+    opts = kb.get("voice_and_caption_rules", {}).get("signoff_options") or [
+        "Euer Jan und Kevin ☺️",
+        "Liebe Grüße, euer Jan & Kevin 💛",
+        "Herzliche Grüße, Jan und Kevin 📚",
+        "Alles Liebe, euer Jan & Kevin ✨",
+    ]
+    return random.choice(opts)
+
+
+def _cta_for_book(book_key: str, book: Dict[str, Any], kb: Dict[str, Any]) -> str:
+    if book.get("is_custom"):
+        return f"👉 Wie gefällt euch unser neues Thema „{book['short_name']}“? Schreibt es in die Kommentare oder schaut über den Link in unserer Bio 🔗."
+    cta_map = kb["voice_and_caption_rules"]["cta_templates"]
+    return cta_map.get(book_key, cta_map["both"])
 
 
 def _build_varied_fallback(
@@ -96,9 +131,8 @@ def _build_varied_fallback(
     abc_sample: Dict[str, str],
     kb: Dict[str, Any],
 ) -> Dict[str, Any]:
-    label = _book_label_grammatical(book_key)
-    cta_map = kb["voice_and_caption_rules"]["cta_templates"]
-    cta = cta_map.get(book_key, cta_map["both"])
+    label = _book_label_grammatical(book_key, book)
+    cta = _cta_for_book(book_key, book, kb)
     hash_sets = kb["voice_and_caption_rules"]["hashtag_sets"]
     hashtags = hash_sets.get(book_key, hash_sets["general_books"])[:5]
 
@@ -269,7 +303,8 @@ def _build_varied_fallback(
             badge = season["badge_hint"]
 
     chosen_body = random.choice(bodies)
-    ig_caption = f"{chosen_body}{season_line}\n\n{cta}\nEure Kevin und Jan ☺️\n\n{' '.join(hashtags)}"
+    signoff = _pick_signoff(focus, kb)
+    ig_caption = f"{chosen_body}{season_line}\n\n{cta}\n{signoff}\n\n{' '.join(hashtags)}"
 
     return {
         "badge": badge,
@@ -298,20 +333,21 @@ def build_post_copy(
     user_note: str = "",
     image_path: Optional[str] = None,
     letter_hint: Optional[str] = None,
+    custom_topic: str = "",
 ) -> Dict[str, Any]:
     """
     Erzeugt Slide-Headlines, persoenliche Instagram-Caption und Pinterest-SEO-Text
     ausschliesslich aus der verifizierten Wissensbasis.
     """
     kb = load_brand_knowledge()
-    book = get_book_or_series(book_key)
+    book = get_book_or_series(book_key, custom_topic=custom_topic)
     detected_letter = letter_hint or _detect_visible_letter(image_path, user_note)
-    abc_sample = get_abc_sample(book_key, detected_letter)
+    abc_sample = get_abc_sample(book_key, detected_letter, custom_topic=custom_topic)
     season = get_active_seasonal_event()
 
     result = _build_varied_fallback(book_key, focus, book, abc_sample, kb)
-    cta_map = kb["voice_and_caption_rules"]["cta_templates"]
-    cta = cta_map.get(book_key, cta_map["both"])
+    cta = _cta_for_book(book_key, book, kb)
+    chosen_signoff = _pick_signoff(focus, kb)
     hash_sets = kb["voice_and_caption_rules"]["hashtag_sets"]
     hashtags = hash_sets.get(book_key, hash_sets["general_books"])[:5]
     if season and season.get("hashtag") and season["hashtag"] not in hashtags:
@@ -331,21 +367,22 @@ def build_post_copy(
         "story_jan": f"Fokus EINZELVORSTELLUNG JAN: Schreibe in der Ich-Perspektive als Jan Frenz (und erwähne kurz Kumpel Kevin): {json.dumps(kb.get('founders_individual', {}).get('jan', {}), ensure_ascii=False)}",
     }.get(focus, f"Gewählter Fokus: {focus}")
 
-    gemini_prompt = f"""Du bist Kevin und Jan vom Kinderbuch-Projekt „K wie Kinderbuch“ und schreibst einen neuen Instagram- & Pinterest-Beitrag.
+    gemini_prompt = f"""Du bist Jan und Kevin vom Kinderbuch-Projekt „K wie Kinderbuch“ und schreibst einen neuen Instagram- & Pinterest-Beitrag.
 
 STRENGE REGELN:
 1. DEUTSCHE RECHTSCHREIBUNG & GRAMMATIK ZU 100 % KORREKT:
-   - Prüfe jeden Satz penibel auf Kasus (z. B. "mit Tieren", "mit Berufen", "unser Tier-ABC" – NIEMALS "mit Tiere"), Groß-/Kleinschreibung, Kommasetzung und flüssige Sätze.
+   - Prüfe jeden Satz penibel auf Kasus (z. B. "mit Tieren", "mit Berufen", "mit Fahrzeugen", "unser Tier-ABC", "unser Fahrzeuge-ABC" – NIEMALS "mit Tiere" oder "mit Fahrzeuge"), Groß-/Kleinschreibung, Kommasetzung und flüssige Sätze.
+   - Verwende bei der Grußformel am Ende NIEMALS „Eure Jan und Kevin“ oder „Eure Kevin und Jan“, sondern z. B. genau diese variierende Grußformel: „{chosen_signoff}“.
 2. NICHTS NEUES ERFINDEN & KEINE ALTERSEMPFEHLUNG:
-   - Erfinde keine neuen Buchfakten, keine anderen Preise als {book.get('price_eur', '11,99 €')}, keine Rabatte und erwähne keine unveröffentlichten Bücher (wie Fahrzeuge).
+   - Erfinde keine neuen Buchfakten, keine anderen Preise als {book.get('price_eur', '11,99 €')} und keine Rabatte.
    - Nenne KEINE Altersangaben (kein „ab 3 Jahren“, kein „3–7 Jahre“); schreibe stattdessen z. B. „kleine Weltentdecker“ oder „Kindergarten & Vorschule“.
 3. PERSÖNLICHER STIL AUS VORHANDENEN BESCHREIBUNGEN:
    - Nimm dir echte Formulierungen, Tonfall und Satzbausteine aus euren bisherigen Instagram-Captions als Vorbild, aber formuliere daraus eine eigenständige, abwechslungsreiche, warme Caption (nicht einfach die immer gleiche Standard-Aufzählung kopieren!).
-   - Schreibe bei Einzelvorstellung (story_kevin / story_jan) authentisch in der Ich-Form des jeweiligen Autors (signiert z. B. mit „Euer Kevin ☺️“ oder „Euer Jan ☺️“), sonst herzlich in der Wir-Perspektive („Eure Kevin und Jan ☺️“).
+   - Schreibe bei Einzelvorstellung (story_kevin / story_jan) authentisch in der Ich-Form des jeweiligen Autors (z. B. signiert mit „{chosen_signoff}“), sonst herzlich in der Wir-Perspektive („{chosen_signoff}“).
    - Wenn ein Foto mitgesendet wurde, geh kurz natürlich auf das sichtbare Motiv (z. B. Buchseite, Entwurf, Autoren-Foto, Kinderhände) ein – ohne etwas hinzuzudichten.
 
 VERIFIZIERTE WISSENSBASIS:
-- Beworbenes Buch: {book['title']} | Preis: {book.get('price_eur', '11,99 €')} | DM-Keyword: {book.get('dm_keyword', 'TIERE')}
+- Beworbenes Buch / Thema: {book['title']} | Preis: {book.get('price_eur', '11,99 €')} | DM-Keyword: {book.get('dm_keyword', 'TIERE')}
 - Autoren-Story: {kb['brand']['origin_story']}
 - Autoren einzeln: {json.dumps(kb.get('founders_individual', {}), ensure_ascii=False)}
 - Buch-Erstellung (WIP): {json.dumps(kb.get('wip_process', {}), ensure_ascii=False)}
@@ -357,7 +394,7 @@ VERIFIZIERTE WISSENSBASIS:
 - Hinweis von Kevin: {user_note or 'keiner'}
 
 FORMATVORGABEN:
-- CTA in der Instagram-Caption muss dieses Kommentar-Stichwort enthalten: {cta}
+- CTA in der Instagram-Caption muss dieses Kommentar-Stichwort / CTA enthalten: {cta}
 - Am Ende der Instagram-Caption genau 5 passende deutsche Hashtags (Vorschlag: {json.dumps(hashtags, ensure_ascii=False)}).
 
 Gib ausschließlich ein gültiges JSON-Objekt mit genau diesen Feldern zurück:
@@ -365,7 +402,7 @@ Gib ausschließlich ein gültiges JSON-Objekt mit genau diesen Feldern zurück:
   "badge": "kurzes 3-5 Wörter Badge für die Bildkarte (fehlerfreies Deutsch)",
   "headline": "knackige Headline max 7 Wörter für Slide 1 / Pin (fehlerfreies Deutsch)",
   "subline": "kurzer Untertitel max 11 Wörter für Slide 1 (fehlerfreies Deutsch)",
-  "ig_caption": "persönliche, abwechslungsreiche Instagram-Caption im Kevin-&-Jan-Stil inkl. CTA und genau 5 Hashtags",
+  "ig_caption": "persönliche, abwechslungsreiche Instagram-Caption im Jan-&-Kevin-Stil inkl. CTA, variierter Grußformel ({chosen_signoff}) und genau 5 Hashtags",
   "pin_title": "SEO-starker Pinterest-Titel max 95 Zeichen",
   "pin_description": "Pinterest-Beschreibung max 320 Zeichen für Eltern/Kitas",
   "pin_bullets": ["Punkt 1 (max 5 Wörter)", "Punkt 2 (max 5 Wörter)", "Punkt 3 (max 5 Wörter)"]
@@ -382,9 +419,20 @@ Gib ausschließlich ein gültiges JSON-Objekt mit genau diesen Feldern zurück:
                 for k in ["badge", "headline", "subline", "ig_caption", "pin_title", "pin_description", "pin_bullets"]:
                     if parsed.get(k):
                         result[k] = parsed[k]
+                # Sicherheitskorrektur fuer "Eure" -> "Euer"
+                result["ig_caption"] = re.sub(
+                    r"\bEure\s+(Kevin\s+und\s+Jan|Jan\s+und\s+Kevin)\b",
+                    "Euer Jan und Kevin",
+                    result.get("ig_caption", ""),
+                    flags=re.IGNORECASE,
+                )
                 dm_kw = (book.get("dm_keyword") or "").lower()
                 cap_low = (result.get("ig_caption") or "").lower()
-                if ("tiere" in dm_kw and "tiere" not in cap_low) or ("berufe" in dm_kw and "berufe" not in cap_low):
+                if not book.get("is_custom") and (
+                    ("tiere" in dm_kw and "tiere" not in cap_low)
+                    or ("berufe" in dm_kw and "berufe" not in cap_low)
+                    or ("fahrzeuge" in dm_kw and "fahrzeuge" not in cap_low)
+                ):
                     result["ig_caption"] = f"{result['ig_caption'].rstrip()}\n\n{cta}"
                 result["source"] = "gemini_knowledge_remix"
         except Exception as e:
