@@ -1,0 +1,56 @@
+{
+  "draft_id": "d_20261212230014_4o2r",
+  "chat_id": "9090186025",
+  "format": "reel",
+  "layout": "reel_photo_book_launch",
+  "book_key": "fahrzeuge",
+  "custom_book": "",
+  "focus": "book_launch",
+  "music": "on",
+  "file_ids": [
+    "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+    "AgACAgIAAxkBAAN3ax3LLPRZtMUOMHQvQfEgQGB3qPsAAigiaxv3d_BIXin-Rul4p5YBAAMCAAN3AAM9BA"
+  ],
+  "file_id": "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+  "user_note": "",
+  "cut_summary": "Animiertes Themen-Reel (mit Musik)",
+  "book": {
+    "band": 3,
+    "title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "short_name": "Fahrzeuge",
+    "status": "live",
+    "asin": "B0HGQF4626",
+    "amazon_url": "https://www.amazon.de/dp/B0HGQF4626",
+    "price_eur": "11,99 €",
+    "dm_keyword": "FAHRZEUGE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "Mein erstes Fahrzeuge-ABC",
+    "headline": "Fahrzeuge spielerisch und mit Struktur entdecken",
+    "subline": "Das perfekte Geschenk für kleine Weltentdecker im Advent.",
+    "ig_caption": "Schaut mal, was hier für eine wunderschöne Überraschung auf unserem Holztisch steht! Neben unserem Band mit den Tieren glänzt ganz neu „K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC“ in all seiner Farbenpracht. 🚗 Traktoren, Bagger und eben unser L wie Lastkraftwagen – jede Seite folgt unserer bewährten 3-Satz-Struktur. Satz 1 nennt den Artikel und das Fahrzeug, Satz 2 beschreibt eine Eigenschaft mit einem Pronomen und Satz 3 zeigt den Plural. Dazu gibt es auf jeder Seite eine liebevolle Mitmach-Frage, die kleine Weltentdecker zum Sprechen und Mitmachen einlädt. Mit 11,99 € ist es eine wunderbare Geschenkidee für unter den Weihnachtsbaum und sorgt für gemütliche Vorlesestunden im Advent. 🥰 Wie gefällt euch unser neuer Band?\n\n👉 Kommentiere FAHRZEUGE und wir schicken dir direkt den Amazon-Link per Nachricht (oder schau in unsere Bio 🔗).\n\n#kinderbuch #fahrzeuge #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "K wie Kinderbuch: Fahrzeuge – Das ABC für kleine Weltentdecker",
+    "pin_description": "Entdecke unser neues Fahrzeug-ABC mit klarer 3-Satz-Struktur und bunten Illustrationen. Ideal für gemeinsame Vorlesestunden im Advent und als liebevolles Geschenk für unter den Weihnachtsbaum. Für 11,99 €.",
+    "pin_bullets": [
+      "Klare 3-Satz-Struktur",
+      "Mit Mitmach-Fragen",
+      "Perfektes Weihnachtsgeschenk"
+    ],
+    "abc_sample": {
+      "letter": "L",
+      "word": "Lastkraftwagen",
+      "text": "Der Lastkraftwagen ist groß, lang und schwer. Er fährt meistens langsamer als ein Auto. Lastkraftwagen transportieren viele Waren und Produkte durch die ganze Welt.",
+      "task": "Was transportiert der Lastkraftwagen auf dem Bild?",
+      "is_page_matched": true
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212230014_4o2r/reel.mp4"
+  ],
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212230014_4o2r/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261212230014_4o2r/ig_story.jpg",
+  "status": "pending_approval"
+}
