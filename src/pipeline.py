@@ -14,8 +14,13 @@ import os
 import random
 import shutil
 import sys
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List
 from urllib.parse import urlencode
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:
+    ZoneInfo = None  # type: ignore
 import requests
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,7 +28,7 @@ sys.path.insert(0, REPO_ROOT)
 
 from src.auditor import audit_generated_post, audit_input_image
 from src.content_gen import build_post_copy
-from src.knowledge import get_abc_sample, get_book_or_series, get_verified_assets
+from src.knowledge import get_abc_sample, get_book_or_series, get_verified_assets, load_brand_knowledge
 from src.publishers import (
     fetch_instagram_recent_media,
     publish_instagram_carousel,
@@ -33,7 +38,7 @@ from src.publishers import (
     publish_pinterest_image_pin,
     resolve_pinterest_board_id,
 )
-from src.renderer import render_ig_carousel, render_ig_single, render_ig_story, render_pinterest_pin, render_reel_cover
+from src.renderer import pick_story_layout, render_ig_carousel, render_ig_single, render_ig_story, render_pinterest_pin, render_reel_cover
 from src.seasons import get_active_seasonal_event
 from src.video_proc import (
     analyze_clips_with_gemini,
@@ -136,6 +141,13 @@ STORY_MODE_LABELS = {
     "anwerben": "Geschenk- & Kauftipp",
 }
 STORY_LAYOUT_LABELS = {
+    "story_3satz_example": "3-Satz-Prinzip (konkretes Buch-Beispiel)",
+    "story_3satz_infographic": "3-Satz-Prinzip (Regel-Infografik)",
+    "story_night_read": "Abend-Vorlesestimmung (Dunkel)",
+    "story_bento": "Bento-Collage (4 Kacheln)",
+    "story_typo_poster": "Typo-Poster (Großer Buchstabe)",
+    "story_dialog_bubble": "Vorlese-Dialog (Sprechblasen)",
+    "story_steckbrief": "Fakten-Steckbrief (Checkliste)",
     "story_quiz_full": "Mitmach-Rätsel (ohne Box)",
     "story_quote_note": "Notiz-Zettel (Editorial)",
     "clean_photo": "Vollbild-Foto (Pur)",
@@ -185,18 +197,21 @@ def _pick_archive_asset(tmp_dir: str, book_key: str = "", focus: str = "") -> st
     return dst
 
 
-def _recent_layouts(drafts_dir: str, limit: int = 3) -> List[str]:
-    files = sorted(glob.glob(os.path.join(drafts_dir, "*.json")))[-limit:]
+def _recent_layouts(drafts_dir: str, limit: int = 4) -> List[str]:
+    files = sorted(glob.glob(os.path.join(drafts_dir, "*.json")), key=os.path.getmtime)
     used: List[str] = []
     for fp in files:
         try:
             with open(fp, "r", encoding="utf-8") as f:
-                lay = json.load(f).get("layout")
-                if lay:
-                    used.append(lay)
+                data = json.load(f)
+            if data.get("type") == "daily_story":
+                continue
+            lay = data.get("layout")
+            if lay:
+                used.append(lay)
         except Exception:
             pass
-    return used
+    return used[-limit:]
 
 
 def cmd_render(args: argparse.Namespace) -> None:
@@ -695,6 +710,41 @@ def _detect_book_from_caption(caption: str) -> str:
     return random.choice(["tiere", "berufe", "fahrzeuge", "both"])
 
 
+def _now_berlin_str() -> str:
+    try:
+        tz = ZoneInfo("Europe/Berlin") if ZoneInfo else timezone(timedelta(hours=1))
+    except Exception:
+        tz = timezone(timedelta(hours=1))
+    return datetime.now(tz).strftime("%d.%m.%Y · %H:%M Uhr")
+
+
+def _pick_fresh_story_abc(
+    book_key: str,
+    used_letters: List[str],
+    prefer_task: bool = False,
+) -> Dict[str, Any]:
+    """Waehlt ein ABC-Motiv aus den verifizierten Buechern und sperrt kuerzlich genutzte Buchstaben (14 Eintraege)."""
+    kb = load_brand_knowledge()
+    books_content = kb.get("books_content", {})
+    real_key = book_key if book_key in books_content else random.choice(list(books_content.keys()) or ["tiere"])
+    abc_map = books_content.get(real_key, {})
+    if not abc_map:
+        return get_abc_sample(book_key)
+
+    recent_locked = {x.upper() for x in (used_letters or [])[-14:]}
+    avail = [l for l in sorted(abc_map.keys()) if f"{real_key}:{l}".upper() not in recent_locked]
+    if not avail:
+        avail = sorted(abc_map.keys())
+    if prefer_task:
+        with_task = [l for l in avail if len(abc_map[l]) > 1 and "Aufgabe:" in abc_map[l][1]]
+        if with_task:
+            avail = with_task
+    chosen_letter = random.choice(avail)
+    sample = get_abc_sample(real_key, letter=chosen_letter)
+    sample["is_page_matched"] = True
+    return sample
+
+
 def cmd_daily_story_draft(args: argparse.Namespace) -> None:
     ig_token = os.environ["META_ACCESS_TOKEN"].strip()
     ig_user_id = os.environ["META_IG_USER_ID"].strip()
@@ -710,6 +760,9 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
     else:
         hist = {"used_ids": []}
     used = list(hist.get("used_ids", []))
+    used_letters = list(hist.get("used_letters", []))
+    last_published = hist.get("last_published") or {}
+    last_word = (last_published.get("word") or hist.get("last_word") or "").strip().lower()
 
     media_list = fetch_instagram_recent_media(ig_user_id, ig_token, limit=50)
     blocked_words = ("marktstand", "fest", "1.000", "1000", "österreich", "rifflsee")
@@ -727,6 +780,10 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
         raise RuntimeError("Keine passenden vorhandenen Instagram-Beiträge für den Story-Entwurf gefunden.")
 
     fresh = [c for c in candidates if c[0]["id"] not in used[-20:]]
+    if last_word and fresh:
+        no_repeat_word = [c for c in fresh if last_word not in (c[0].get("caption") or "").lower()]
+        if no_repeat_word:
+            fresh = no_repeat_word
     chosen_item, src_url = random.choice(fresh or candidates)
 
     story_id = f"st_{chosen_item['id'][-6:]}_{random.randint(100,999)}"
@@ -750,17 +807,36 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
     last_mode = hist.get("last_mode", "")
     mode_pool = [m for m in all_modes if m != last_mode]
     story_mode = random.choice(mode_pool)
-    abc_sample = get_abc_sample(book_key)
-    abc_sample["is_page_matched"] = True
+    abc_sample = _pick_fresh_story_abc(book_key, used_letters, prefer_task=(story_mode == "mitmachen"))
+    real_book_key = abc_sample.get("book_key", book_key)
+    if book_key == "both":
+        book = get_book_or_series(real_book_key)
     pdf_img = abc_sample.get("pdf_image") or ""
 
     subtext = ""
     cta_text = None
     story_photo = src_jpg
+    last_layout = hist.get("last_layout", "")
+    last_explain_style = hist.get("last_explain_style", "")
+    forced_layout = None
+
     if story_mode == "erklären":
         badge = "So funktioniert's · 3-Satz-Prinzip"
-        headline = "Warum 3 kurze Sätze beim Vorlesen helfen"
-        subtext = "1. Artikel + Singular • 2. Pronomen • 3. Plural / Ort"
+        # Im Wechsel konkretes Beispiel mit 3 Saetzen vs. Regel-Infografik / andere Erklaer-Layouts
+        if last_explain_style != "story_3satz_example":
+            forced_layout = "story_3satz_example"
+            headline = f"Das 3-Satz-Prinzip: {abc_sample['letter']} wie {abc_sample['word']}"
+            subtext = "Immer gleicher Satzaufbau: fördert Artikel (der/die/das), Pronomen, Singular & Plural!"
+        else:
+            explain_alts = [
+                "story_3satz_infographic", "story_dialog_bubble",
+                "story_night_read", "story_typo_poster", "story_quote_note",
+            ]
+            forced_layout = pick_story_layout("erklären", exclude=[last_layout, "story_3satz_example"])
+            if forced_layout not in explain_alts:
+                forced_layout = "story_3satz_infographic"
+            headline = "Warum 3 kurze Sätze beim Vorlesen helfen"
+            subtext = "Immer gleicher Aufbau festigt Artikel (der/die/das), Singular, Pronomen & Plural spielerisch."
         cta_text = "Alle ABC-Bände findest du über den Link in unserer Bio!"
     elif story_mode == "vorstellen":
         badge = "Die Autoren · Kevin & Jan"
@@ -768,7 +844,7 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
         subtext = "Entstanden aus Freundschaft, Spaziergängen & Papa-Alltag"
         cta_text = "Folgt uns für mehr echte Einblicke!"
         founders_p = os.path.join(REPO_ROOT, "assets", "founders_cutout.png")
-        if os.path.exists(founders_p) and random.random() < 0.5:
+        if os.path.exists(founders_p) and random.random() < 0.65:
             story_photo = founders_p
     elif story_mode == "einblick":
         badge = f"Blick ins {book['short_name']}-ABC"
@@ -796,13 +872,7 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
             subtext = "26 Buchstabenseiten · 26 bunte Bildseiten & Mitmach-Fragen"
         cta_text = "Alle Bücher findest du direkt über den Link in unserer Bio!"
 
-    last_layout = hist.get("last_layout", "")
-    all_story_layouts = (
-        "story_quiz_full", "story_quote_note", "clean_photo", "warm_sun",
-        "spread_open", "arc", "polaroid", "mint", "clean",
-    )
-    layout_pool = [l for l in all_story_layouts if l != last_layout]
-    chosen_story_layout = random.choice(layout_pool)
+    chosen_story_layout = forced_layout or pick_story_layout(story_mode=story_mode, exclude=[last_layout])
 
     story_filename = f"{story_id}.jpg"
     story_out = os.path.join(out_dir, story_filename)
@@ -815,13 +885,19 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
         cta_text=cta_text,
         subtext=subtext,
         layout=chosen_story_layout,
+        focus=story_mode,
         abc_sample=abc_sample,
     )
 
     used.append(chosen_item["id"])
+    used_letters.append(f"{real_book_key}:{abc_sample['letter']}")
     hist["used_ids"] = used[-40:]
+    hist["used_letters"] = used_letters[-28:]
     hist["last_mode"] = story_mode
     hist["last_layout"] = chosen_story_layout
+    hist["last_word"] = abc_sample["word"]
+    if story_mode == "erklären":
+        hist["last_explain_style"] = chosen_story_layout
     with open(hist_path, "w", encoding="utf-8") as f:
         json.dump(hist, f, ensure_ascii=False, indent=2)
 
@@ -835,12 +911,30 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
         "story_layout": chosen_story_layout,
         "source_id": chosen_item["id"],
         "permalink": chosen_item.get("permalink", ""),
+        "book_key": real_book_key,
+        "book_short": book.get("short_name", real_book_key),
         "book_title": book["title"],
+        "letter": abc_sample.get("letter", ""),
+        "word": abc_sample.get("word", ""),
         "story_url": f"{PAGES_BASE_URL}/media/daily_story/{story_filename}",
         "status": "pending_approval",
     }
     with open(os.path.join(drafts_dir, f"{story_id}.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
+
+    if last_published:
+        lp_mode = STORY_MODE_LABELS.get(last_published.get("story_mode", ""), last_published.get("story_mode", "-"))
+        lp_motif = (
+            f"{last_published.get('letter')} wie {last_published.get('word')} ({last_published.get('book_short', '-')})"
+            if last_published.get("word")
+            else last_published.get("book_title", "-")
+        )
+        last_pub_line = (
+            f"🕓 <b>Zuletzt gepostet ({html.escape(last_published.get('published_at', ''))}):</b> "
+            f"{html.escape(lp_motif)} · {html.escape(lp_mode)}\n\n"
+        )
+    else:
+        last_pub_line = "🕓 <b>Zuletzt gepostet:</b> Noch keine Story über den Bot veröffentlicht.\n\n"
 
     with open(story_out, "rb") as sf:
         _tg_call(
@@ -849,9 +943,11 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
             data={
                 "chat_id": chat_id,
                 "caption": (
-                    f"📱 <b>Dein täglicher Story-Vorschlag</b>\n\n"
+                    f"{last_pub_line}"
+                    f"📱 <b>Dein täglicher Story-Vorschlag</b>\n"
                     f"🎭 <b>Stil:</b> {html.escape(STORY_MODE_LABELS.get(story_mode, story_mode.capitalize()))}\n"
                     f"🎨 <b>Design:</b> {html.escape(STORY_LAYOUT_LABELS.get(chosen_story_layout, chosen_story_layout))}\n"
+                    f"🔤 <b>Motiv heute:</b> {html.escape(abc_sample['letter'])} wie {html.escape(abc_sample['word'])}\n"
                     f"📚 <b>Buch:</b> {html.escape(book['title'])}\n\n"
                     f"👇 <b>Gefällt dir die Story?</b>"
                 ),
@@ -882,13 +978,34 @@ def cmd_publish_story(args: argparse.Namespace) -> None:
 
     res = publish_instagram_story(ig_user_id, ig_token, image_url=meta["story_url"])
     meta["status"] = "published"
+    meta["published_at"] = _now_berlin_str()
     with open(draft_path, "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
+
+    hist_path = os.path.join(REPO_ROOT, "config", "story_history.json")
+    if os.path.exists(hist_path):
+        with open(hist_path, "r", encoding="utf-8") as f:
+            hist = json.load(f)
+    else:
+        hist = {}
+    hist["last_published"] = {
+        "story_id": args.story_id,
+        "book_key": meta.get("book_key", ""),
+        "book_short": meta.get("book_short", ""),
+        "book_title": meta.get("book_title", ""),
+        "letter": meta.get("letter", ""),
+        "word": meta.get("word", ""),
+        "story_mode": meta.get("story_mode", ""),
+        "story_layout": meta.get("story_layout", ""),
+        "published_at": meta["published_at"],
+    }
+    with open(hist_path, "w", encoding="utf-8") as f:
+        json.dump(hist, f, ensure_ascii=False, indent=2)
 
     _tg_call(
         tg_token,
         "sendMessage",
-        {"chat_id": meta["chat_id"], "text": f"✅ Story veröffentlicht (ID: `{res.get('id')}`)", "parse_mode": "Markdown"},
+        {"chat_id": meta["chat_id"], "text": f"✅ Story veröffentlicht (ID: <code>{html.escape(str(res.get('id', '')))}</code>)", "parse_mode": "HTML"},
     )
 
 

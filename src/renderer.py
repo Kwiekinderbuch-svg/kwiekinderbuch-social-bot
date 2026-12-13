@@ -7,6 +7,7 @@ bewusst zwischen 5 Layout-Familien, damit jeder Beitrag frisch wirkt.
 import math
 import os
 import random
+import re
 from typing import Dict, List, Optional, Tuple
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
@@ -33,21 +34,45 @@ TEXT_DARK = (31, 58, 55)    # #1F3A37
 TEXT_MUTED = (85, 112, 109)
 
 LAYOUT_VARIANTS = (
-    "raw_photo", "spread_open", "peek_quiz",
-    "grammar_editorial", "grammar_split", "clean_photo",
+    "raw_photo", "spread_open", "peek_quiz", "bento_grid", "typo_poster", "dialog_card",
+    "grammar_editorial", "grammar_split", "steckbrief_card", "night_read", "clean_photo",
     "buy_gift", "warm_sun", "story_duo",
     "editorial", "polaroid", "magazine", "arc",
 )
 
 FOCUS_LAYOUT_POOLS = {
-    "book_launch": ("launch_spotlight", "launch_split", "launch_editorial"),
-    "peek": ("spread_open", "peek_quiz", "raw_photo"),
-    "grammar": ("grammar_editorial", "grammar_split", "clean_photo"),
-    "buy": ("buy_gift", "warm_sun", "raw_photo"),
-    "story": ("story_duo", "clean_photo"),
-    "wip": ("wip_studio", "wip_strip"),
-    "story_kevin": ("portrait_card", "portrait_split"),
-    "story_jan": ("portrait_card", "portrait_split"),
+    "book_launch": (
+        "launch_spotlight", "launch_split", "launch_editorial",
+        "launch_night", "launch_bento", "launch_poster",
+    ),
+    "peek": (
+        "spread_open", "peek_quiz", "raw_photo",
+        "bento_grid", "typo_poster", "dialog_card",
+    ),
+    "grammar": (
+        "grammar_editorial", "grammar_split", "dialog_card",
+        "typo_poster", "steckbrief_card", "night_read",
+    ),
+    "buy": (
+        "buy_gift", "warm_sun", "night_read",
+        "bento_grid", "steckbrief_card", "raw_photo",
+    ),
+    "story": (
+        "story_duo", "night_read", "bento_grid",
+        "steckbrief_card", "clean_photo",
+    ),
+    "wip": (
+        "wip_studio", "wip_strip", "wip_checklist",
+        "wip_bento", "wip_night",
+    ),
+    "story_kevin": (
+        "portrait_card", "portrait_split", "portrait_night",
+        "portrait_desk", "portrait_bento",
+    ),
+    "story_jan": (
+        "portrait_card", "portrait_split", "portrait_night",
+        "portrait_desk", "portrait_bento",
+    ),
 }
 
 LAYOUT_FAMILIES = {
@@ -57,8 +82,13 @@ LAYOUT_FAMILIES = {
     "magazine": "photo_native",
     "spread_open": "book_spread",
     "peek_quiz": "quiz_visual",
+    "bento_grid": "bento",
+    "typo_poster": "typo_poster",
+    "dialog_card": "dialog",
     "grammar_editorial": "typo_card",
     "grammar_split": "split_horizontal",
+    "steckbrief_card": "steckbrief",
+    "night_read": "night",
     "buy_gift": "gift_3d",
     "warm_sun": "warm_sun",
     "story_duo": "editorial_story",
@@ -67,10 +97,95 @@ LAYOUT_FAMILIES = {
     "launch_spotlight": "launch_spotlight",
     "launch_split": "launch_split",
     "launch_editorial": "launch_editorial",
+    "launch_night": "night",
+    "launch_bento": "bento",
+    "launch_poster": "typo_poster",
     "wip_studio": "wip_studio",
     "wip_strip": "wip_strip",
+    "wip_checklist": "steckbrief",
+    "wip_bento": "bento",
+    "wip_night": "night",
     "portrait_card": "portrait_card",
     "portrait_split": "portrait_split",
+    "portrait_night": "night",
+    "portrait_desk": "steckbrief",
+    "portrait_bento": "bento",
+}
+
+# Helligkeits-/Farbton-Gruppe fuer sichtbaren Rhythmus im Instagram-Profilgrid
+LAYOUT_TONES = {
+    "raw_photo": "photo",
+    "clean_photo": "photo",
+    "launch_spotlight": "accent",
+    "launch_split": "accent",
+    "launch_editorial": "light",
+    "launch_night": "dark",
+    "launch_bento": "grid",
+    "launch_poster": "light",
+    "spread_open": "light",
+    "peek_quiz": "light",
+    "bento_grid": "grid",
+    "typo_poster": "light",
+    "dialog_card": "accent",
+    "grammar_editorial": "light",
+    "grammar_split": "photo",
+    "steckbrief_card": "light",
+    "night_read": "dark",
+    "buy_gift": "light",
+    "warm_sun": "light",
+    "story_duo": "accent",
+    "wip_studio": "light",
+    "wip_strip": "grid",
+    "wip_checklist": "light",
+    "wip_bento": "grid",
+    "wip_night": "dark",
+    "portrait_card": "accent",
+    "portrait_split": "photo",
+    "portrait_night": "dark",
+    "portrait_desk": "light",
+    "portrait_bento": "grid",
+}
+
+STORY_MODE_LAYOUT_POOLS = {
+    "erklären": (
+        "story_3satz_example", "story_3satz_infographic", "story_dialog_bubble",
+        "story_night_read", "story_typo_poster", "story_quote_note",
+    ),
+    "vorstellen": (
+        "story_quote_note", "story_night_read", "story_bento",
+        "story_steckbrief", "polaroid", "clean_photo",
+    ),
+    "einblick": (
+        "spread_open", "story_bento", "story_typo_poster",
+        "story_night_read", "warm_sun", "clean_photo",
+    ),
+    "mitmachen": (
+        "story_quiz_full", "story_dialog_bubble", "story_bento",
+        "story_typo_poster", "story_night_read", "spread_open",
+    ),
+    "anwerben": (
+        "story_steckbrief", "story_night_read", "story_bento",
+        "warm_sun", "mint", "arc", "clean_photo",
+    ),
+}
+
+STORY_LAYOUT_TONES = {
+    "story_3satz_example": "light",
+    "story_3satz_infographic": "accent",
+    "story_dialog_bubble": "light",
+    "story_night_read": "dark",
+    "story_bento": "grid",
+    "story_typo_poster": "light",
+    "story_steckbrief": "light",
+    "story_quiz_full": "light",
+    "story_quote_note": "light",
+    "clean_photo": "photo",
+    "warm_sun": "light",
+    "spread_open": "light",
+    "arc": "accent",
+    "polaroid": "light",
+    "mint": "accent",
+    "clean": "light",
 }
 
 BOOK_PALETTES = {
@@ -121,23 +236,64 @@ LETTER_RGB = {
 }
 
 
+def _normalize_layout_name(name: str) -> str:
+    n = (name or "").strip()
+    for suf in ("_kevin", "_jan"):
+        if n.endswith(suf):
+            return n[: -len(suf)]
+    return n
+
+
 def pick_layout_for_focus(
     focus: str,
     layout: Optional[str] = None,
     exclude: Optional[List[str]] = None,
 ) -> str:
-    """Waehlt eine zum Fokus passende, deutlich vom vorherigen Post getrennte Design-Variante."""
+    """Waehlt eine zum Fokus passende Design-Variante mit erzwungenem Struktur- & Helligkeitswechsel."""
     pool = list(FOCUS_LAYOUT_POOLS.get(focus) or LAYOUT_VARIANTS)
     if layout and (layout in pool or layout in LAYOUT_VARIANTS):
         return layout
-    excl = list(exclude or [])
+    excl = [_normalize_layout_name(x) for x in (exclude or []) if x]
     fresh = [l for l in pool if l not in excl]
+    candidates = fresh or pool
     if excl:
-        last_fam = LAYOUT_FAMILIES.get(excl[-1])
-        diff_fam = [l for l in (fresh or pool) if LAYOUT_FAMILIES.get(l) != last_fam]
+        last = excl[-1]
+        last_fam = LAYOUT_FAMILIES.get(last)
+        last_tone = LAYOUT_TONES.get(last)
+        best = [
+            l for l in candidates
+            if LAYOUT_FAMILIES.get(l) != last_fam and LAYOUT_TONES.get(l) != last_tone
+        ]
+        if best:
+            return random.choice(best)
+        diff_fam = [l for l in candidates if LAYOUT_FAMILIES.get(l) != last_fam]
         if diff_fam:
             return random.choice(diff_fam)
-    return random.choice(fresh or pool)
+        diff_tone = [l for l in candidates if LAYOUT_TONES.get(l) != last_tone]
+        if diff_tone:
+            return random.choice(diff_tone)
+    return random.choice(candidates)
+
+
+def pick_story_layout(
+    story_mode: str = "",
+    layout: Optional[str] = None,
+    exclude: Optional[List[str]] = None,
+) -> str:
+    """Waehlt ein Story-Layout passend zum Story-Modus mit Abwechslung bei Helligkeit & Stil."""
+    all_story = tuple(STORY_LAYOUT_TONES.keys())
+    pool = list(STORY_MODE_LAYOUT_POOLS.get(story_mode) or all_story)
+    if layout and layout in all_story:
+        return layout
+    excl = [x for x in (exclude or []) if x]
+    fresh = [l for l in pool if l not in excl] or pool
+    if excl:
+        last = excl[-1]
+        last_tone = STORY_LAYOUT_TONES.get(last)
+        diff_tone = [l for l in fresh if STORY_LAYOUT_TONES.get(l) != last_tone]
+        if diff_tone:
+            return random.choice(diff_tone)
+    return random.choice(fresh)
 
 
 def pick_layout(layout: Optional[str] = None, exclude: Optional[List[str]] = None) -> str:
@@ -379,6 +535,366 @@ def _draw_footer_brand(canvas: Image.Image, W: int, H: int, page_label: str = ""
         d.text((W - 64 - (tb[2] - tb[0]), H - 68), page_label, font=f_handle, fill=col_r + (255,))
 
 
+def _split_three_sentences(text: str) -> List[str]:
+    clean = re.sub(r"\s+", " ", (text or "").strip())
+    if not clean:
+        return []
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", clean) if p.strip()]
+    return parts[:3]
+
+
+def _three_sentence_labels(book_key: str) -> List[str]:
+    if (book_key or "").lower() == "berufe":
+        return ["1. BERUF IM PLURAL", "2. PRONOMEN", "3. ARBEITSORT"]
+    return ["1. ARTIKEL + SINGULAR", "2. PRONOMEN", "3. PLURAL / BESONDERHEIT"]
+
+
+def _draw_night_bg(W: int, H: int) -> Image.Image:
+    """Dunkler Abend-/Vorlese-Hintergrund (Tiefes Wald-Nachtblau mit Mondsichel & Sternen)."""
+    night_top = (20, 40, 52)
+    night_bot = (29, 58, 68)
+    canvas = Image.new("RGBA", (W, H), night_top + (255,))
+    d = ImageDraw.Draw(canvas)
+    for y in range(0, H, 6):
+        t = y / float(H)
+        col = tuple(int(night_top[i] * (1 - t) + night_bot[i] * t) for i in range(3)) + (255,)
+        d.rectangle((0, y, W, y + 6), fill=col)
+    # Dezente Mondsichel oben rechts (genug Abstand zur Headline links)
+    mx, my = W - 114, 102
+    d.ellipse((mx - 44, my - 44, mx + 44, my + 44), fill=(250, 224, 132, 235))
+    d.ellipse((mx - 20, my - 56, mx + 60, my + 24), fill=night_top + (255,))
+    # Feine Abendsterne
+    for sx, sy, sr in [(110, 140, 5), (240, 92, 4), (W - 290, 95, 4), (92, H - 220, 5), (W - 110, H - 240, 4)]:
+        d.ellipse((sx - sr, sy - sr, sx + sr, sy + sr), fill=(250, 224, 132, 165))
+    return canvas
+
+
+def _render_night_canvas(
+    photo_path: str,
+    badge: str,
+    headline: str,
+    subline: str,
+    book: Optional[Dict],
+    page_label: str = "",
+    cta_pill: Optional[str] = None,
+    abc_sample: Optional[Dict[str, str]] = None,
+    show_3d_book: bool = False,
+    hand_note: str = "",
+) -> Image.Image:
+    """Dunkle Abend-Vorlese-Buehne (4:5 = 1080x1350)."""
+    W, H = 1080, 1350
+    pal = _theme_palette(book, abc_sample)
+    acc, hi = pal["accent"], pal["highlight"]
+    canvas = _draw_night_bg(W, H)
+    d = ImageDraw.Draw(canvas)
+
+    f_eye = _load_font("body", 23, "ExtraBold")
+    d.text((68, 66), (badge or "ABEND-VORLESEZEIT").upper(), font=f_eye, fill=hi + (255,))
+    f_ser = _load_font("serif", 52, "Bold")
+    y = 114
+    for ln in _wrap_text(d, headline, f_ser, W - 310)[:2]:
+        d.text((68, y), ln, font=f_ser, fill=WHITE + (255,))
+        y += 64
+
+    if show_3d_book:
+        _paste_3d_book_mockup(canvas, book or {}, photo_path, center=(W // 2, 610), img_size=(500, 500), angle=-3.0)
+        if os.path.exists(photo_path):
+            _paste_circle_photo(canvas, photo_path, center=(835, 760), diameter=270, border_color=WHITE, border_w=10)
+        b1, b2 = _band_badge_lines(book)
+        _draw_starburst_badge(canvas, 225, 375, 72, b1, b2)
+    else:
+        frame_top = max(y + 32, 275)
+        frame_bot = 955
+        _draw_rounded_card(canvas, (72, frame_top, W - 72, frame_bot), radius=34, fill=(38, 72, 82), outline=hi, outline_w=5)
+        _paste_photo_rounded(canvas, photo_path, (90, frame_top + 18, W - 90, frame_bot - 18), radius=24)
+        _paste_3d_book_mockup(canvas, book or {}, photo_path, center=(W - 195, frame_bot - 85), img_size=(220, 220), angle=5.0)
+
+    if hand_note:
+        d.text((76, 985), hand_note, font=_load_font("hand", 46, "Bold"), fill=hi + (255,))
+        sy = 1052
+    else:
+        sy = 995
+    f_sub = _load_font("body", 28, "SemiBold")
+    for ln in _wrap_text(d, subline, f_sub, W - 150)[:2]:
+        d.text((76, sy), ln, font=f_sub, fill=(228, 240, 236, 255))
+        sy += 38
+    if cta_pill:
+        _draw_pill(canvas, W // 2, 1175, cta_pill, fill=hi, text_color=TEXT_DARK, font_size=24, pad_x=28, pad_y=12)
+    _draw_footer_brand(canvas, W, H, page_label, light_text=True)
+    return canvas
+
+
+def _render_bento_canvas(
+    photo_path: str,
+    badge: str,
+    headline: str,
+    subline: str,
+    book: Optional[Dict],
+    page_label: str = "",
+    cta_pill: Optional[str] = None,
+    abc_sample: Optional[Dict[str, str]] = None,
+    stat_big: str = "52",
+    stat_small: str = "ABC-Seiten",
+    hand_note: str = "",
+) -> Image.Image:
+    """Modernes 4-Kachel-Bento-Raster (4:5 = 1080x1350)."""
+    W, H = 1080, 1350
+    pal = _theme_palette(book, abc_sample)
+    acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
+    canvas = Image.new("RGBA", (W, H), (244, 242, 236, 255))
+    d = ImageDraw.Draw(canvas)
+
+    f_eye = _load_font("body", 22, "ExtraBold")
+    d.text((60, 48), badge.upper(), font=f_eye, fill=acc_d + (255,))
+    f_h = _load_font("display", 48, "Bold")
+    y = 84
+    for ln in _wrap_text(d, headline, f_h, W - 120)[:2]:
+        d.text((60, y), ln, font=f_h, fill=TEXT_DARK + (255,))
+        y += 56
+
+    grid_top = max(y + 22, 224)
+    # Kachel 1 (links gross): Foto / Cutout
+    t1 = (58, grid_top, 596, 895)
+    _draw_rounded_card(canvas, t1, radius=30, fill=WHITE)
+    _paste_photo_rounded(canvas, photo_path, (t1[0] + 12, t1[1] + 12, t1[2] - 12, t1[3] - 12), radius=22)
+
+    # Kachel 2 (oben rechts): Farb-Fakt-Box
+    t2 = (618, grid_top, W - 58, grid_top + 280)
+    _draw_rounded_card(canvas, t2, radius=30, fill=acc)
+    d = ImageDraw.Draw(canvas)
+    f_num = _load_font("display", 96, "Bold")
+    tb_n = d.textbbox((0, 0), stat_big, font=f_num)
+    cx_r = (t2[0] + t2[2]) // 2
+    d.text((cx_r - (tb_n[2] - tb_n[0]) // 2, t2[1] + 38), stat_big, font=f_num, fill=hi + (255,))
+    f_sm = _load_font("body", 26, "ExtraBold")
+    for idx, ln in enumerate(_wrap_text(d, stat_small, f_sm, t2[2] - t2[0] - 44)[:2]):
+        tb_s = d.textbbox((0, 0), ln, font=f_sm)
+        d.text((cx_r - (tb_s[2] - tb_s[0]) // 2, t2[1] + 165 + idx * 32), ln, font=f_sm, fill=WHITE + (255,))
+
+    # Kachel 3 (Mitte rechts): PDF-Mini-Galerie oder 3D-Buch
+    t3 = (618, grid_top + 302, W - 58, 895)
+    _draw_rounded_card(canvas, t3, radius=30, fill=WHITE)
+    bkey = _infer_book_key(book, abc_sample)
+    gal = get_pdf_sample_images(bkey, count=4) if bkey else []
+    if gal and stat_big not in ("BAND 1", "BAND 2", "BAND 3", "NEU!"):
+        _paste_pdf_sample_grid(canvas, gal, (t3[0] + 18, t3[1] + 18, t3[2] - 18, t3[3] - 18), gap=12, radius=16)
+    else:
+        _paste_3d_book_mockup(canvas, book or {}, photo_path, center=(cx_r, (t3[1] + t3[3]) // 2), img_size=(310, 310), angle=3.5)
+
+    # Kachel 4 (unten breit): Fazit / Handschrift + CTA
+    t4 = (58, 918, W - 58, 1218)
+    _draw_rounded_card(canvas, t4, radius=30, fill=sbg, outline=acc_l, outline_w=3)
+    d = ImageDraw.Draw(canvas)
+    if hand_note:
+        d.text((92, 944), hand_note, font=_load_font("hand", 42, "Bold"), fill=acc_d + (255,))
+        sy = 1002
+    else:
+        sy = 955
+    f_sub = _load_font("body", 28, "Bold")
+    for ln in _wrap_text(d, subline, f_sub, W - 200)[:2]:
+        d.text((92, sy), ln, font=f_sub, fill=TEXT_DARK + (255,))
+        sy += 38
+    if cta_pill:
+        _draw_pill(canvas, W // 2, 1142, cta_pill, fill=acc, text_color=WHITE, font_size=24, pad_x=28, pad_y=12)
+
+    _draw_footer_brand(canvas, W, H, page_label)
+    return canvas
+
+
+def _render_typo_poster_canvas(
+    photo_path: str,
+    badge: str,
+    headline: str,
+    subline: str,
+    book: Optional[Dict],
+    page_label: str = "",
+    cta_pill: Optional[str] = None,
+    abc_sample: Optional[Dict[str, str]] = None,
+    big_glyph: Optional[str] = None,
+    show_3d_book: bool = False,
+) -> Image.Image:
+    """Plakatives Typo-Poster mit riesigem Wasserzeichen-Buchstaben (4:5 = 1080x1350)."""
+    W, H = 1080, 1350
+    pal = _theme_palette(book, abc_sample)
+    acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
+    canvas = Image.new("RGBA", (W, H), (251, 248, 240, 255))
+    d = ImageDraw.Draw(canvas)
+    d.rectangle((0, 0, W, 20), fill=acc + (255,))
+    d.rectangle((0, 0, 24, H), fill=acc_d + (255,))
+
+    glyph = (big_glyph or (abc_sample or {}).get("letter") or "K").upper()[:1]
+    l_rgb = LETTER_RGB.get(glyph, acc)
+    f_gig = _load_font("display", 780, "Bold")
+    over = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(over).text((515, 220), glyph, font=f_gig, fill=l_rgb + (34,))
+    canvas.alpha_composite(over)
+    d = ImageDraw.Draw(canvas)
+
+    f_eye = _load_font("body", 24, "ExtraBold")
+    d.text((76, 74), badge.upper(), font=f_eye, fill=acc_d + (255,))
+    f_ser = _load_font("serif", 64, "Bold")
+    y = 128
+    for ln in _wrap_text(d, headline, f_ser, W - 160)[:3]:
+        d.text((76, y), ln, font=f_ser, fill=TEXT_DARK + (255,))
+        y += 76
+    d.line([(76, y + 20), (360, y + 20)], fill=acc + (255,), width=7)
+
+    # Linker Typo-Block + rechtes schraeges Buch/Foto
+    text_top = max(y + 68, 495)
+    f_hand = _load_font("hand", 46, "Bold")
+    lbl_hint = f"{glyph} wie {(abc_sample or {}).get('word', 'Kinderbuch')}" if (abc_sample or {}).get("word") else "Von A bis Z gedacht"
+    d.text((76, text_top), lbl_hint, font=f_hand, fill=acc_d + (255,))
+    f_sub = _load_font("body", 30, "SemiBold")
+    sy = text_top + 68
+    for ln in _wrap_text(d, subline, f_sub, 470)[:4]:
+        d.text((76, sy), ln, font=f_sub, fill=TEXT_DARK + (255,))
+        sy += 42
+    if cta_pill:
+        _draw_pill(canvas, 255, min(sy + 72, 1140), cta_pill, fill=acc, text_color=WHITE, font_size=24, pad_x=28, pad_y=12)
+
+    if show_3d_book:
+        _paste_3d_book_mockup(canvas, book or {}, photo_path, center=(785, 815), img_size=(460, 460), angle=-4.0)
+        b1, b2 = _band_badge_lines(book)
+        _draw_starburst_badge(canvas, 935, 585, 68, b1, b2)
+    else:
+        pdf_m = _resolve_pdf_page(book, abc_sample) if (abc_sample or {}).get("is_page_matched") else None
+        img_p = pdf_m if (pdf_m and os.path.exists(pdf_m)) else photo_path
+        _paste_tilted_card_image(canvas, img_p, center=(785, 825), img_size=(430, 500), angle=3.0, border=20, bottom_extra=28, radius=22)
+
+    _draw_footer_brand(canvas, W, H, page_label)
+    return canvas
+
+
+def _render_dialog_canvas(
+    photo_path: str,
+    badge: str,
+    headline: str,
+    subline: str,
+    book: Optional[Dict],
+    page_label: str = "",
+    abc_sample: Optional[Dict[str, str]] = None,
+) -> Image.Image:
+    """Dialog- & Sprechblasen-Karte (4:5 = 1080x1350)."""
+    W, H = 1080, 1350
+    pal = _theme_palette(book, abc_sample)
+    acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
+    canvas = Image.new("RGBA", (W, H), acc + (255,))
+    d = ImageDraw.Draw(canvas)
+
+    f_eye = _load_font("body", 23, "ExtraBold")
+    tb_e = d.textbbox((0, 0), badge.upper(), font=f_eye)
+    d.text(((W - (tb_e[2] - tb_e[0])) // 2, 54), badge.upper(), font=f_eye, fill=hi + (255,))
+    f_h = _load_font("display", 52, "Bold")
+    y = 100
+    for ln in _wrap_text(d, headline, f_h, W - 120)[:2]:
+        tb = d.textbbox((0, 0), ln, font=f_h)
+        d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_h, fill=WHITE + (255,))
+        y += 62
+
+    abc = abc_sample or {}
+    word = abc.get("word") or "Kinderbuch"
+    ltr = abc.get("letter") or "A"
+    sents = _split_three_sentences(abc.get("text", ""))
+    q_bubble = (abc.get("task") or f"Schau mal: Was entdeckst du bei {ltr} wie {word}?").strip()
+    a_bubble = sents[0] if sents else (subline or "Ruhige 3-Satz-Struktur + bunte Bilder zum Mitsprechen.")
+
+    # Blase 1 (links weiss)
+    b1_box = (72, 275, W - 180, 520)
+    _draw_rounded_card(canvas, b1_box, radius=32, fill=WHITE)
+    d = ImageDraw.Draw(canvas)
+    d.polygon([(130, 520), (175, 520), (120, 560)], fill=WHITE + (255,))
+    d.text((106, 304), "MITMACH-IMPULS:", font=_load_font("body", 21, "ExtraBold"), fill=acc_d + (255,))
+    f_b = _load_font("body", 32, "Bold")
+    by = 344
+    for ln in _wrap_text(d, f"„{q_bubble}“", f_b, b1_box[2] - b1_box[0] - 68)[:3]:
+        d.text((106, by), ln, font=f_b, fill=TEXT_DARK + (255,))
+        by += 42
+
+    # Blase 2 (rechts buttergelb)
+    b2_box = (180, 575, W - 72, 820)
+    _draw_rounded_card(canvas, b2_box, radius=32, fill=hi)
+    d = ImageDraw.Draw(canvas)
+    d.polygon([(W - 175, 820), (W - 130, 820), (W - 120, 860)], fill=hi + (255,))
+    d.text((214, 604), f"BUCHSEITE {ltr} WIE {word.upper()}:", font=_load_font("body", 21, "ExtraBold"), fill=acc_d + (255,))
+    by2 = 644
+    for ln in _wrap_text(d, f"„{a_bubble}“", f_b, b2_box[2] - b2_box[0] - 68)[:3]:
+        d.text((214, by2), ln, font=f_b, fill=TEXT_DARK + (255,))
+        by2 += 42
+
+    # Unten links PDF/Foto-Kreis + 3D-Buch + Merksatz
+    pdf_m = _resolve_pdf_page(book, abc)
+    circle_img = pdf_m if (pdf_m and os.path.exists(pdf_m)) else photo_path
+    _paste_circle_photo(canvas, circle_img, center=(225, 1045), diameter=265, border_color=WHITE, border_w=10)
+    _paste_3d_book_mockup(canvas, book or {}, photo_path, center=(870, 1055), img_size=(255, 255), angle=4.5)
+    f_hand = _load_font("hand", 37, "Bold")
+    d.text((380, 972), "Sprechen & entdecken!", font=f_hand, fill=hi + (255,))
+    f_sub = _load_font("body", 26, "SemiBold")
+    sy = 1028
+    for ln in _wrap_text(d, subline or "52 ABC-Seiten für gemeinsame Vorlesemomente.", f_sub, 335)[:3]:
+        d.text((380, sy), ln, font=f_sub, fill=WHITE + (255,))
+        sy += 34
+
+    _draw_footer_brand(canvas, W, H, page_label, light_text=True)
+    return canvas
+
+
+def _render_steckbrief_canvas(
+    photo_path: str,
+    badge: str,
+    headline: str,
+    subline: str,
+    bullets: List[str],
+    book: Optional[Dict],
+    page_label: str = "",
+    hand_note: str = "",
+) -> Image.Image:
+    """Klarer Editorial-Steckbrief / Checkliste mit linker Farbsaeule (4:5 = 1080x1350)."""
+    W, H = 1080, 1350
+    pal = _theme_palette(book)
+    acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
+    canvas = Image.new("RGBA", (W, H), (253, 251, 247, 255))
+    d = ImageDraw.Draw(canvas)
+    d.rectangle((0, 0, 32, H), fill=acc + (255,))
+    d.rectangle((32, 0, 40, H), fill=hi + (255,))
+
+    f_eye = _load_font("body", 24, "ExtraBold")
+    d.text((88, 68), badge.upper(), font=f_eye, fill=acc_d + (255,))
+    f_ser = _load_font("serif", 54, "Bold")
+    y = 114
+    for ln in _wrap_text(d, headline, f_ser, W - 160)[:2]:
+        d.text((88, y), ln, font=f_ser, fill=TEXT_DARK + (255,))
+        y += 66
+    d.line([(88, y + 18), (W - 88, y + 18)], fill=acc_l + (255,), width=4)
+
+    cy = max(y + 52, 310)
+    for item in bullets[:4]:
+        _draw_rounded_card(canvas, (88, cy, W - 88, cy + 114), radius=24, fill=sbg, shadow=False, outline=acc_l, outline_w=3)
+        d = ImageDraw.Draw(canvas)
+        d.ellipse((116, cy + 34, 162, cy + 80), fill=acc + (255,))
+        d.line([(128, cy + 58), (137, cy + 68), (151, cy + 48)], fill=WHITE + (255,), width=5)
+        f_it = _load_font("body", 27, "Bold")
+        lns = _wrap_text(d, item, f_it, W - 300)[:2]
+        ty = cy + (39 if len(lns) == 1 else 23)
+        for ln in lns:
+            d.text((184, ty), ln, font=f_it, fill=TEXT_DARK + (255,))
+            ty += 34
+        cy += 136
+
+    # Unten links Fazit + Handschrift, rechts Mini-Foto + 3D-Buch
+    _paste_photo_rounded(canvas, photo_path, (88, 905, 420, 1210), radius=24)
+    _paste_3d_book_mockup(canvas, book or {}, photo_path, center=(400, 1145), img_size=(190, 190), angle=5.0)
+    if hand_note:
+        d.text((515, 935), hand_note, font=_load_font("hand", 46, "Bold"), fill=acc_d + (255,))
+    f_sub = _load_font("body", 27, "SemiBold")
+    sy = 1008 if hand_note else 945
+    for ln in _wrap_text(d, subline, f_sub, W - 575)[:4]:
+        d.text((515, sy), ln, font=f_sub, fill=TEXT_DARK + (255,))
+        sy += 38
+
+    _draw_footer_brand(canvas, W, H, page_label)
+    return canvas
+
+
 def _render_hero_slide(
     photo_path: str,
     layout: str,
@@ -393,6 +909,50 @@ def _render_hero_slide(
     W, H = 1080, 1350
     pal = _theme_palette(book, abc_sample)
     acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
+
+    if layout == "night_read":
+        return _render_night_canvas(
+            photo_path=photo_path, badge=badge, headline=headline, subline=subline,
+            book=book, page_label=page_label, cta_pill=cta_pill, abc_sample=abc_sample,
+            show_3d_book=False, hand_note="Abend-Tipp fürs Vorlesen:",
+        )
+
+    if layout == "bento_grid":
+        bkey = _infer_book_key(book, abc_sample)
+        stat_b = f"BAND {(book or {}).get('band', '1')}" if bkey else "52"
+        stat_s = "52 ABC-Seiten" if bkey else "Seiten mit Herz"
+        return _render_bento_canvas(
+            photo_path=photo_path, badge=badge, headline=headline, subline=subline,
+            book=book, page_label=page_label, cta_pill=cta_pill, abc_sample=abc_sample,
+            stat_big=stat_b if not bkey else "52", stat_small="ABC-Seiten (26+26)", hand_note="Auf einen Blick:",
+        )
+
+    if layout == "typo_poster":
+        return _render_typo_poster_canvas(
+            photo_path=photo_path, badge=badge, headline=headline, subline=subline,
+            book=book, page_label=page_label, cta_pill=cta_pill, abc_sample=abc_sample,
+            show_3d_book=False,
+        )
+
+    if layout == "dialog_card":
+        return _render_dialog_canvas(
+            photo_path=photo_path, badge=badge, headline=headline, subline=subline,
+            book=book, page_label=page_label, abc_sample=abc_sample,
+        )
+
+    if layout == "steckbrief_card":
+        bkey = _infer_book_key(book, abc_sample)
+        s_labels = _three_sentence_labels(bkey)
+        bullets = [
+            f"Struktur: {s_labels[0].title()} · {s_labels[1].title()} · {s_labels[2].title()}",
+            "52 ABC-Seiten: 26 Buchstaben- + 26 bunte Bildseiten",
+            "Immer eine Mitmach-Frage zum gemeinsamen Sprechen",
+            "Ideal für Kindergarten, Vorschule & als Geschenk",
+        ]
+        return _render_steckbrief_canvas(
+            photo_path=photo_path, badge=badge, headline=headline, subline=subline,
+            bullets=bullets, book=book, page_label=page_label, hand_note="Kurz & klar:",
+        )
 
     if layout == "raw_photo":
         # 100% pures, unbearbeitetes Real-Foto – maximal organisch (nur winziges "1 / 4 >" bei Karussells)
@@ -1106,18 +1666,37 @@ def _draw_open_book_spread(
         _paste_photo_rounded(canvas, right_img, (mid_x + 22, y0 + 24, x1 - 24, y1 - 24), radius=16)
 
 
-def _paste_circular_photo(canvas: Image.Image, photo_path: str, box: Tuple[int, int, int, int], outline_w: int = 8) -> None:
-    """Fuegt ein Foto rund maskiert mit hellem Gelb-Rahmen ein (z. B. reales Buch-Anschauungsfoto)."""
+def _paste_circular_photo(
+    canvas: Image.Image,
+    photo_path: str,
+    box: Tuple[int, int, int, int],
+    outline_w: int = 8,
+    outline_color: Tuple[int, int, int] = YELLOW,
+) -> None:
+    """Fuegt ein Foto rund maskiert ein (z. B. reales Buch-Anschauungsfoto oder PDF-Motiv)."""
     if not photo_path or not os.path.exists(photo_path):
         return
     x0, y0, x1, y1 = box
     size = min(x1 - x0, y1 - y0)
-    _draw_rounded_card(canvas, (x0 - 12, y0 - 12, x0 + size + 12, y0 + size + 12), radius=(size + 24) // 2, fill=WHITE, outline=YELLOW, outline_w=outline_w)
+    _draw_rounded_card(canvas, (x0 - 12, y0 - 12, x0 + size + 12, y0 + size + 12), radius=(size + 24) // 2, fill=WHITE, outline=outline_color, outline_w=outline_w)
     mask = Image.new("L", (size, size), 0)
     ImageDraw.Draw(mask).ellipse((0, 0, size, size), fill=255)
     im = ImageOps.exif_transpose(Image.open(photo_path)).convert("RGBA")
     fitted = ImageOps.fit(im, (size, size), method=Image.Resampling.LANCZOS)
     canvas.paste(fitted, (x0, y0), mask)
+
+
+def _paste_circle_photo(
+    canvas: Image.Image,
+    photo_path: str,
+    center: Tuple[int, int],
+    diameter: int,
+    border_color: Tuple[int, int, int] = WHITE,
+    border_w: int = 8,
+) -> None:
+    r = diameter // 2
+    cx, cy = center
+    _paste_circular_photo(canvas, photo_path, (cx - r, cy - r, cx + r, cy + r), outline_w=border_w, outline_color=border_color)
 
 
 def render_ig_single(
@@ -1625,8 +2204,8 @@ def render_ig_story(
     mit ehrlichem Bio-Link / Story-CTA (ohne Preis & ohne pausierte DM-Versprechen).
     """
     W, H = 1080, 1920
-    story_layouts = ("story_quiz_full", "story_quote_note", "clean_photo", "warm_sun", "spread_open", "arc", "polaroid", "mint", "clean")
-    chosen = layout if layout in story_layouts else random.choice(story_layouts)
+    story_layouts = tuple(STORY_LAYOUT_TONES.keys())
+    chosen = layout if layout in story_layouts else pick_story_layout(story_mode=focus)
     cta = cta_text or "Alle Bücher & Infos in unserer Bio!"
     pal = _theme_palette(book, abc_sample)
     acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
@@ -1640,10 +2219,315 @@ def render_ig_story(
             book=book, page_label="", cta_pill=cta, abc_sample=abc_sample, variant=v_st,
         )
         bg_top = hero.getpixel((W // 2, 10))
+        bg_bot = hero.getpixel((W // 2, 1340))
         d = ImageDraw.Draw(canvas)
         d.rectangle((0, 0, W, 285), fill=bg_top)
+        d.rectangle((0, 1590, W, H), fill=bg_bot)
         canvas.alpha_composite(hero, (0, 260))
         _paste_logo(canvas, W // 2, 1735, max_h=145)
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
+        return out_path
+
+    if chosen == "story_3satz_example":
+        # Konkrete 3-Satz-Beispiel-Story: echtes Buchmotiv + aufgeschluesselte 3 Saetze + Lern-Erklaerung
+        canvas = Image.new("RGBA", (W, H), sbg + (255,))
+        d = ImageDraw.Draw(canvas)
+        d.rectangle((0, 0, W, 22), fill=acc + (255,))
+        f_hand = _load_font("hand", 48, "Bold")
+        d.text((76, 145), "So funktioniert unser 3-Satz-Prinzip:", font=f_hand, fill=acc_d + (255,))
+        f_h = _load_font("serif", 52, "Bold")
+        y = 212
+        for ln in _wrap_text(d, headline, f_h, W - 150)[:2]:
+            d.text((76, y), ln, font=f_h, fill=TEXT_DARK + (255,))
+            y += 62
+
+        abc = abc_sample or {}
+        bkey = _infer_book_key(book, abc)
+        ltr = abc.get("letter", "C")
+        word = abc.get("word", "Chamäleon")
+        sents = _split_three_sentences(abc.get("text", ""))
+        while len(sents) < 3:
+            sents = [
+                f"Der {word} wird mit Artikel im Singular vorgestellt.",
+                "Ein klares Pronomen knüpft direkt daran an.",
+                "Der 3. Satz zeigt Plural oder den Lebensraum.",
+            ]
+        labels = _three_sentence_labels(bkey)
+        pdf_m = _resolve_pdf_page(book, abc)
+        img_use = pdf_m if (pdf_m and os.path.exists(pdf_m)) else photo_path
+
+        # Beispiel-Header mit rundem Motiv + "C wie Chamaeleon"
+        box_top = max(y + 24, 365)
+        _draw_rounded_card(canvas, (64, box_top, W - 64, 1435), radius=36, fill=WHITE)
+        _paste_circle_photo(canvas, img_use, center=(215, box_top + 135), diameter=210, border_color=acc_l, border_w=8)
+        d = ImageDraw.Draw(canvas)
+        d.text((345, box_top + 52), "BEISPIEL AUS DEM BUCH", font=_load_font("body", 22, "ExtraBold"), fill=acc_d + (255,))
+        d.text((345, box_top + 90), f"{ltr} wie {word}", font=_load_font("display", 54, "Bold"), fill=TEXT_DARK + (255,))
+        pill_tag = "Immer gleicher Aufbau"
+        f_ptag = _load_font("body", 22, "ExtraBold")
+        tb_pt = d.textbbox((0, 0), pill_tag, font=f_ptag)
+        cx_pt = 345 + (tb_pt[2] - tb_pt[0]) // 2 + 22
+        _draw_pill(canvas, cx_pt, box_top + 185, pill_tag, fill=hi, text_color=TEXT_DARK, font_size=22, pad_x=22, pad_y=8)
+
+        # Die 3 aufgeschluesselten Saetze (sauber linksbuendige Pills bei x=126)
+        sy = box_top + 265
+        f_lbl = _load_font("body", 21, "ExtraBold")
+        for idx in range(3):
+            row_col = acc_l if idx % 2 == 0 else sbg
+            _draw_rounded_card(canvas, (94, sy, W - 94, sy + 225), radius=24, fill=row_col, shadow=False)
+            tb_lbl = d.textbbox((0, 0), labels[idx], font=f_lbl)
+            cx_lbl = 126 + (tb_lbl[2] - tb_lbl[0]) // 2 + 20
+            _draw_pill(canvas, cx_lbl, sy + 36, labels[idx], fill=acc, text_color=WHITE, font_size=21, pad_x=20, pad_y=7)
+            d = ImageDraw.Draw(canvas)
+            f_st = _load_font("serif", 32, "Bold")
+            ty = sy + 90
+            for ln in _wrap_text(d, f"„{sents[idx]}“", f_st, W - 245)[:3]:
+                d.text((126, ty), ln, font=f_st, fill=TEXT_DARK + (255,))
+                ty += 42
+            sy += 245
+
+        # Merksatz-Box unten
+        _draw_rounded_card(canvas, (64, 1465, W - 64, 1650), radius=28, fill=acc)
+        d = ImageDraw.Draw(canvas)
+        f_mer = _load_font("body", 28, "Bold")
+        mer_txt = "Immer gleicher Rhythmus – fördert Artikel (der/die/das), Singular & Plural ganz ohne Druck."
+        mer_lines = _wrap_text(d, mer_txt, f_mer, W - 180)[:3]
+        my = 1465 + (185 - len(mer_lines) * 40) // 2 + 4
+        for ln in mer_lines:
+            tb_m = d.textbbox((0, 0), ln, font=f_mer)
+            d.text(((W - (tb_m[2] - tb_m[0])) // 2, my), ln, font=f_mer, fill=WHITE + (255,))
+            my += 40
+        _draw_pill(canvas, W // 2, 1730, cta, fill=hi, text_color=TEXT_DARK, font_size=26, pad_x=28, pad_y=12)
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
+        return out_path
+
+    if chosen == "story_3satz_infographic":
+        # Reine 3-Satz-Infografik auf Themenfarbe: Warum 3 gleiche Saetze Kindern helfen
+        canvas = Image.new("RGBA", (W, H), acc + (255,))
+        d = ImageDraw.Draw(canvas)
+        d.ellipse((-120, -100, 380, 400), fill=acc_d + (140,))
+        f_eye = _load_font("body", 24, "ExtraBold")
+        tb_e = d.textbbox((0, 0), badge.upper(), font=f_eye)
+        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 155), badge.upper(), font=f_eye, fill=hi + (255,))
+        f_h = _load_font("serif", 58, "Bold")
+        y = 205
+        for ln in _wrap_text(d, headline, f_h, W - 120)[:2]:
+            tb = d.textbbox((0, 0), ln, font=f_h)
+            d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_h, fill=WHITE + (255,))
+            y += 70
+
+        steps = [
+            ("01", "Immer gleicher Satzaufbau", "Jede Seite folgt derselben Struktur – Kinder erkennen den Rhythmus sofort und fühlen sich sicher."),
+            ("02", "Artikel & Pronomen verankern", "Ob der, die, das oder er, sie, es: Kinder hören die richtigen Begleiter beim Vorlesen ganz natürlich."),
+            ("03", "Vom Singular zum Plural + Frage", "Erst das einzelne Wort, dann die Mehrzahl (oder der Ort) – und am Ende lädt eine Frage zum Mitsprechen ein."),
+        ]
+        cy = max(y + 42, 390)
+        for num, ttl, desc in steps:
+            _draw_rounded_card(canvas, (64, cy, W - 64, cy + 280), radius=34, fill=WHITE)
+            d = ImageDraw.Draw(canvas)
+            _draw_rounded_card(canvas, (98, cy + 36, 198, cy + 136), radius=24, fill=acc_l, shadow=False)
+            f_n = _load_font("display", 46, "Bold")
+            tb_n = d.textbbox((0, 0), num, font=f_n)
+            d.text((148 - (tb_n[2] - tb_n[0]) // 2, cy + 56), num, font=f_n, fill=acc_d + (255,))
+            d.text((226, cy + 38), ttl, font=_load_font("serif", 36, "Bold"), fill=TEXT_DARK + (255,))
+            dy = cy + 92
+            for ln in _wrap_text(d, desc, _load_font("body", 27, "SemiBold"), W - 320)[:4]:
+                d.text((226, dy), ln, font=_load_font("body", 27, "SemiBold"), fill=TEXT_MUTED + (255,))
+                dy += 38
+            cy += 312
+
+        _paste_3d_book_mockup(canvas, book, photo_path, center=(W - 220, 1525), img_size=(280, 280), angle=4.5)
+        d = ImageDraw.Draw(canvas)
+        d.text((76, 1410), "Ohne Schulgefühl,", font=_load_font("hand", 54, "Bold"), fill=hi + (255,))
+        d.text((76, 1475), "mit ganz viel Vorlesespaß!", font=_load_font("hand", 54, "Bold"), fill=WHITE + (255,))
+        _draw_pill(canvas, 330, 1640, cta, fill=hi, text_color=TEXT_DARK, font_size=24, pad_x=28, pad_y=12)
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
+        return out_path
+
+    if chosen == "story_night_read":
+        # Dunkle 9:16 Abend-Vorlesestimmung mit Mond & Goldakzenten
+        canvas = _draw_night_bg(W, H)
+        d = ImageDraw.Draw(canvas)
+        d.text((74, 155), badge.upper(), font=_load_font("body", 25, "ExtraBold"), fill=hi + (255,))
+        y = 205
+        for ln in _wrap_text(d, headline, _load_font("serif", 60, "Bold"), W - 180)[:3]:
+            d.text((74, y), ln, font=_load_font("serif", 60, "Bold"), fill=WHITE + (255,))
+            y += 72
+        frame_top = max(y + 42, 435)
+        frame_bot = 1320
+        _draw_rounded_card(canvas, (74, frame_top, W - 74, frame_bot), radius=36, fill=(38, 72, 82), outline=hi, outline_w=5)
+        _paste_photo_rounded(canvas, photo_path, (94, frame_top + 20, W - 94, frame_bot - 20), radius=26)
+        _paste_3d_book_mockup(canvas, book, photo_path, center=(W - 210, frame_bot - 85), img_size=(260, 260), angle=4.5)
+        d = ImageDraw.Draw(canvas)
+        d.text((78, 1365), "Für gemütliche Vorlesemomente:", font=_load_font("hand", 52, "Bold"), fill=hi + (255,))
+        sy = 1440
+        for ln in _wrap_text(d, subtext or "52 ABC-Seiten voll ruhiger Struktur & Mitmach-Fragen.", _load_font("body", 30, "SemiBold"), W - 160)[:3]:
+            d.text((78, sy), ln, font=_load_font("body", 30, "SemiBold"), fill=(230, 240, 236, 255))
+            sy += 42
+        _draw_pill(canvas, W // 2, 1665, cta, fill=hi, text_color=TEXT_DARK, font_size=26, pad_x=30, pad_y=13)
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
+        return out_path
+
+    if chosen == "story_bento":
+        # 9:16 Bento-Kachel-Story
+        canvas = Image.new("RGBA", (W, H), (244, 242, 236, 255))
+        d = ImageDraw.Draw(canvas)
+        d.text((64, 145), badge.upper(), font=_load_font("body", 24, "ExtraBold"), fill=acc_d + (255,))
+        y = 188
+        for ln in _wrap_text(d, headline, _load_font("display", 54, "Bold"), W - 128)[:2]:
+            d.text((64, y), ln, font=_load_font("display", 54, "Bold"), fill=TEXT_DARK + (255,))
+            y += 64
+        gtop = max(y + 28, 350)
+        # Grosse Foto-Kachel oben links + Farb-Stat rechts + 3D/PDF Kachel + Textkachel
+        _draw_rounded_card(canvas, (64, gtop, 600, gtop + 690), radius=32, fill=WHITE)
+        _paste_photo_rounded(canvas, photo_path, (78, gtop + 14, 586, gtop + 676), radius=24)
+        _draw_rounded_card(canvas, (622, gtop, W - 64, gtop + 320), radius=32, fill=acc)
+        d = ImageDraw.Draw(canvas)
+        cx_r = (622 + W - 64) // 2
+        f_big = _load_font("display", 104, "Bold")
+        tb_b = d.textbbox((0, 0), "52", font=f_big)
+        d.text((cx_r - (tb_b[2] - tb_b[0]) // 2, gtop + 48), "52", font=f_big, fill=hi + (255,))
+        for idx, sl in enumerate(["ABC-Seiten", "26 Buchstaben + 26 Bilder"]):
+            tb_s = d.textbbox((0, 0), sl, font=_load_font("body", 24, "Bold"))
+            d.text((cx_r - (tb_s[2] - tb_s[0]) // 2, gtop + 185 + idx * 34), sl, font=_load_font("body", 24, "Bold"), fill=WHITE + (255,))
+        _draw_rounded_card(canvas, (622, gtop + 344, W - 64, gtop + 690), radius=32, fill=WHITE)
+        bkey = _infer_book_key(book, abc_sample)
+        gal = get_pdf_sample_images(bkey, count=4) if bkey else []
+        if gal:
+            _paste_pdf_sample_grid(canvas, gal, (640, gtop + 362, W - 82, gtop + 672), gap=12, radius=16)
+        else:
+            _paste_3d_book_mockup(canvas, book, photo_path, center=(cx_r, gtop + 515), img_size=(300, 300), angle=3.0)
+        _draw_rounded_card(canvas, (64, gtop + 716, W - 64, 1575), radius=32, fill=sbg, outline=acc_l, outline_w=3)
+        d = ImageDraw.Draw(canvas)
+        d.text((100, gtop + 748), "Darum lieben es Kinder:", font=_load_font("hand", 48, "Bold"), fill=acc_d + (255,))
+        sy = gtop + 818
+        for ln in _wrap_text(d, subtext or "Klare Struktur, bunte Bilder und Mitmach-Fragen.", _load_font("body", 29, "Bold"), W - 200)[:3]:
+            d.text((100, sy), ln, font=_load_font("body", 29, "Bold"), fill=TEXT_DARK + (255,))
+            sy += 40
+        _draw_pill(canvas, W // 2, 1665, cta, fill=acc, text_color=WHITE, font_size=26, pad_x=30, pad_y=13)
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
+        return out_path
+
+    if chosen == "story_typo_poster":
+        # 9:16 Typo-Poster mit gigantischem Hintergrund-Buchstaben
+        canvas = Image.new("RGBA", (W, H), (251, 248, 240, 255))
+        d = ImageDraw.Draw(canvas)
+        d.rectangle((0, 0, W, 24), fill=acc + (255,))
+        d.rectangle((0, 0, 26, H), fill=acc_d + (255,))
+        glyph = ((abc_sample or {}).get("letter") or "K").upper()[:1]
+        l_rgb = LETTER_RGB.get(glyph, acc)
+        over_st = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(over_st).text((460, 420), glyph, font=_load_font("display", 940, "Bold"), fill=l_rgb + (34,))
+        canvas.alpha_composite(over_st)
+        d = ImageDraw.Draw(canvas)
+        d.text((84, 165), badge.upper(), font=_load_font("body", 26, "ExtraBold"), fill=acc_d + (255,))
+        y = 220
+        for ln in _wrap_text(d, headline, _load_font("serif", 66, "Bold"), W - 160)[:3]:
+            d.text((84, y), ln, font=_load_font("serif", 66, "Bold"), fill=TEXT_DARK + (255,))
+            y += 80
+        d.line([(84, y + 22), (380, y + 22)], fill=acc + (255,), width=8)
+        pdf_m = _resolve_pdf_page(book, abc_sample)
+        img_p = pdf_m if (pdf_m and os.path.exists(pdf_m)) else photo_path
+        _paste_tilted_card_image(canvas, img_p, center=(W // 2, 955), img_size=(640, 680), angle=-2.5, border=24, bottom_extra=36, radius=24)
+        _paste_3d_book_mockup(canvas, book, photo_path, center=(825, 1280), img_size=(260, 260), angle=5.5)
+        d = ImageDraw.Draw(canvas)
+        sy = 1410
+        for ln in _wrap_text(d, subtext or "Entdeckt unsere ABC-Reihe von A bis Z.", _load_font("body", 30, "SemiBold"), W - 170)[:2]:
+            d.text((84, sy), ln, font=_load_font("body", 30, "SemiBold"), fill=TEXT_DARK + (255,))
+            sy += 42
+        _draw_pill(canvas, W // 2, 1645, cta, fill=acc, text_color=WHITE, font_size=26, pad_x=30, pad_y=13)
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
+        return out_path
+
+    if chosen == "story_dialog_bubble":
+        # 9:16 Dialog- & Sprechblasen-Story
+        canvas = Image.new("RGBA", (W, H), acc + (255,))
+        d = ImageDraw.Draw(canvas)
+        tb_e = d.textbbox((0, 0), badge.upper(), font=_load_font("body", 24, "ExtraBold"))
+        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 155), badge.upper(), font=_load_font("body", 24, "ExtraBold"), fill=hi + (255,))
+        y = 205
+        for ln in _wrap_text(d, headline, _load_font("display", 56, "Bold"), W - 120)[:2]:
+            tb = d.textbbox((0, 0), ln, font=_load_font("display", 56, "Bold"))
+            d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=_load_font("display", 56, "Bold"), fill=WHITE + (255,))
+            y += 68
+
+        abc = abc_sample or {}
+        word = abc.get("word") or "Kinderbuch"
+        ltr = abc.get("letter") or "A"
+        sents = _split_three_sentences(abc.get("text", ""))
+        q_t = (abc.get("task") or subtext or f"Was entdeckst du bei {ltr} wie {word}?").strip()
+        a_t = " · ".join(sents[:2]) if sents else "Gleicher Satzaufbau fördert spielend Artikel, Pronomen, Singular & Plural!"
+
+        _draw_rounded_card(canvas, (72, 415, W - 170, 685), radius=34, fill=WHITE)
+        d = ImageDraw.Draw(canvas)
+        d.polygon([(130, 685), (185, 685), (120, 735)], fill=WHITE + (255,))
+        d.text((108, 446), "VORLESE-MOMENT:", font=_load_font("body", 22, "ExtraBold"), fill=acc_d + (255,))
+        by = 490
+        for ln in _wrap_text(d, f"„{q_t}“", _load_font("body", 33, "Bold"), W - 320)[:3]:
+            d.text((108, by), ln, font=_load_font("body", 33, "Bold"), fill=TEXT_DARK + (255,))
+            by += 44
+
+        _draw_rounded_card(canvas, (170, 760, W - 72, 1085), radius=34, fill=hi)
+        d = ImageDraw.Draw(canvas)
+        d.polygon([(W - 185, 1085), (W - 130, 1085), (W - 120, 1135)], fill=hi + (255,))
+        d.text((208, 792), f"SO ANTWORTET {ltr} WIE {word.upper()}:", font=_load_font("body", 22, "ExtraBold"), fill=acc_d + (255,))
+        by2 = 836
+        for ln in _wrap_text(d, f"„{a_t}“", _load_font("body", 31, "Bold"), W - 320)[:4]:
+            d.text((208, by2), ln, font=_load_font("body", 31, "Bold"), fill=TEXT_DARK + (255,))
+            by2 += 42
+
+        pdf_m = _resolve_pdf_page(book, abc)
+        c_img = pdf_m if (pdf_m and os.path.exists(pdf_m)) else photo_path
+        _paste_circle_photo(canvas, c_img, center=(265, 1345), diameter=330, border_color=WHITE, border_w=12)
+        _paste_3d_book_mockup(canvas, book, photo_path, center=(765, 1355), img_size=(340, 340), angle=4.5)
+        _draw_pill(canvas, W // 2, 1655, cta, fill=WHITE, text_color=acc_d, font_size=26, pad_x=30, pad_y=13)
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
+        return out_path
+
+    if chosen == "story_steckbrief":
+        # 9:16 Steckbrief- / Checklisten-Story mit linker Farbsaeule
+        canvas = Image.new("RGBA", (W, H), (253, 251, 247, 255))
+        d = ImageDraw.Draw(canvas)
+        d.rectangle((0, 0, 34, H), fill=acc + (255,))
+        d.rectangle((34, 0, 42, H), fill=hi + (255,))
+        d.text((92, 160), badge.upper(), font=_load_font("body", 25, "ExtraBold"), fill=acc_d + (255,))
+        y = 212
+        for ln in _wrap_text(d, headline, _load_font("serif", 58, "Bold"), W - 165)[:2]:
+            d.text((92, y), ln, font=_load_font("serif", 58, "Bold"), fill=TEXT_DARK + (255,))
+            y += 72
+        d.line([(92, y + 18), (W - 92, y + 18)], fill=acc_l + (255,), width=4)
+
+        bkey = _infer_book_key(book, abc_sample)
+        s_labels = _three_sentence_labels(bkey)
+        bullets = [
+            f"3-Satz-Prinzip: {s_labels[0].title()} · {s_labels[1].title()} · {s_labels[2].title()}",
+            "52 ABC-Seiten (26 Buchstaben + 26 bunte Bildseiten)",
+            subtext or "Mitmach-Frage auf jeder Seite – für gemeinsames Sprechen",
+        ]
+        cy = max(y + 52, 415)
+        for pt in bullets:
+            _draw_rounded_card(canvas, (92, cy, W - 92, cy + 150), radius=26, fill=sbg, shadow=False, outline=acc_l, outline_w=3)
+            d = ImageDraw.Draw(canvas)
+            d.ellipse((124, cy + 50, 174, cy + 100), fill=acc + (255,))
+            d.line([(137, cy + 75), (147, cy + 86), (162, cy + 64)], fill=WHITE + (255,), width=5)
+            ty = cy + 36
+            for ln in _wrap_text(d, pt, _load_font("body", 28, "Bold"), W - 320)[:2]:
+                d.text((198, ty), ln, font=_load_font("body", 28, "Bold"), fill=TEXT_DARK + (255,))
+                ty += 40
+            cy += 178
+
+        _paste_photo_rounded(canvas, photo_path, (92, 990, 560, 1465), radius=28)
+        _paste_3d_book_mockup(canvas, book, photo_path, center=(790, 1235), img_size=(390, 390), angle=4.5)
+        d = ImageDraw.Draw(canvas)
+        d.text((96, 1510), "Liebevoll gedacht – für Eltern & Kinder.", font=_load_font("hand", 46, "Bold"), fill=acc_d + (255,))
+        _draw_pill(canvas, W // 2, 1660, cta, fill=acc, text_color=WHITE, font_size=26, pad_x=30, pad_y=13)
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
         canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
         return out_path
@@ -2030,6 +2914,28 @@ def _render_book_launch_hero(
     pal = _theme_palette(book, abc_sample)
     acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
 
+    if variant == "launch_night":
+        return _render_night_canvas(
+            photo_path=photo_path, badge=badge, headline=headline, subline=subline,
+            book=book, page_label=page_label, cta_pill=cta_pill or "Link in unserer Bio!",
+            abc_sample=abc_sample, show_3d_book=True, hand_note="Abend-Neuheit von uns:",
+        )
+
+    if variant == "launch_bento":
+        b_band = f"BAND {(book or {}).get('band', '1')}" if (book or {}).get("band") else "NEU!"
+        return _render_bento_canvas(
+            photo_path=photo_path, badge=badge, headline=headline, subline=subline,
+            book=book, page_label=page_label, cta_pill=cta_pill or "Alle Bände in der Bio",
+            abc_sample=abc_sample, stat_big=b_band, stat_small="52 ABC-Seiten", hand_note="Neu bei uns:",
+        )
+
+    if variant == "launch_poster":
+        return _render_typo_poster_canvas(
+            photo_path=photo_path, badge=badge, headline=headline, subline=subline,
+            book=book, page_label=page_label, cta_pill=cta_pill or "Link in der Bio",
+            abc_sample=abc_sample, big_glyph="K", show_3d_book=True,
+        )
+
     if variant == "launch_split":
         # 50/50 Vertikale Buehnen-Teilung: links Real-Foto vollhoch, rechts Themenfarbe + 3D-Buch
         canvas = Image.new("RGBA", (W, H), acc + (255,))
@@ -2284,6 +3190,32 @@ def _render_wip_hero(
     canvas = _draw_grid_paper_bg(W, H)
     d = ImageDraw.Draw(canvas)
 
+    if variant == "wip_checklist":
+        return _render_steckbrief_canvas(
+            photo_path=photo_path, badge=badge or "WORK IN PROGRESS", headline=headline, subline=subline,
+            bullets=[
+                "01. Idee & Wortwahl passend zu A–Z",
+                "02. 3-Satz-Planung + Mitmach-Frage prüfen",
+                "03. Illustration & Seitenlayout gestalten",
+                "04. Probedruck & echter Kinder-Check",
+            ],
+            book=book, page_label=page_label, hand_note="So entsteht's!",
+        )
+
+    if variant == "wip_bento":
+        return _render_bento_canvas(
+            photo_path=photo_path, badge=badge or "WERKSTATT-EINBLICK", headline=headline, subline=subline,
+            book=book, page_label=page_label, cta_pill=cta_pill or "Hinter den Kulissen",
+            stat_big="4", stat_small="Schritte bis zum Buch", hand_note="Vom Entwurf zum Buch:",
+        )
+
+    if variant == "wip_night":
+        return _render_night_canvas(
+            photo_path=photo_path, badge=badge or "ABEND-WERKSTATT", headline=headline, subline=subline,
+            book=book, page_label=page_label, cta_pill=cta_pill or "Was meint ihr dazu?",
+            show_3d_book=False, hand_note="Feinschliff am Abend:",
+        )
+
     if variant == "wip_strip":
         # Atelier-Filmstreifen: Handschrift-Spalte links + 2 Prozess-Schritte + fertiges Buch rechts
         f_hand_big = _load_font("hand", 54, "Bold")
@@ -2475,6 +3407,42 @@ def _render_founder_hero(
         if person == "kevin"
         else "„Wie zeige ich meinem Kind die Welt am besten?“"
     )
+
+    if variant == "portrait_night":
+        return _render_night_canvas(
+            photo_path=photo_path, badge=f"DAS IST {name}", headline=headline,
+            subline=f"{quote} — {subline}", book=book, page_label=page_label,
+            cta_pill=cta_pill, show_3d_book=False, hand_note=f"– Euer {name_nice}",
+        )
+
+    if variant == "portrait_desk":
+        bullets = (
+            [
+                "Name: Kevin Müllerschön (Anfang 30)",
+                "Beruf: Kfz-Mechatroniker & Ingenieur",
+                "Fokus: Struktur, Logik & 3-Satz-Aufbau",
+                "Inspiriert durch Spaziergänge mit Lucie & Skadi",
+            ]
+            if person == "kevin"
+            else [
+                "Name: Jan Frenz (Anfang 30 & Papa)",
+                "Beruf: Kfz-Mechatroniker & Ingenieur",
+                "Idee: Entstanden im Kroatien-Urlaub als Papa",
+                "Liebt gemeinsame Vorlesezeit & Kinderblicke",
+            ]
+        )
+        return _render_steckbrief_canvas(
+            photo_path=photo_path, badge=f"STECKBRIEF · {name}", headline=headline,
+            subline=quote, bullets=bullets, book=book, page_label=page_label,
+            hand_note=f"– Euer {name_nice}",
+        )
+
+    if variant == "portrait_bento":
+        return _render_bento_canvas(
+            photo_path=photo_path, badge=f"AUTOR · {name}", headline=headline,
+            subline=quote, book=book, page_label=page_label, cta_pill=cta_pill,
+            stat_big=name[0], stat_small=f"Team {name_nice}", hand_note=f"– Euer {name_nice}",
+        )
 
     if variant == "portrait_split":
         # 50/50 Editorial Portrait: links hohes Bild, rechts Steckbrief + Handschrift-Zitat

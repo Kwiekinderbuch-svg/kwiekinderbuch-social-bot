@@ -59,6 +59,6 @@ jobs:
         run: |
           git config user.name "K wie Kinderbuch Bot"
           git config user.email "kwiekinderbuch@gmx.de"
-          git add drafts
+          git add drafts config/story_history.json
           git diff --cached --quiet || git commit -m "chore(status): ${{ github.event.client_payload.draft_id }}"
           git push
