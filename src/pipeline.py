@@ -15,6 +15,7 @@ import random
 import shutil
 import sys
 from typing import Any, Dict, List
+from urllib.parse import urlencode
 import requests
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -42,6 +43,39 @@ from src.video_proc import (
 )
 
 PAGES_BASE_URL = "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot"
+
+
+def _build_pinterest_create_url(pin_image_url: str, amazon_url: str, title: str = "", description: str = "") -> str:
+    """Erzeugt Pinterests Create/Save-URL mit vorbelegtem Bild, Ziel-Link und Beschreibung."""
+    clean_title = (title or "").strip()
+    clean_desc = (description or "").strip()
+    if clean_title and clean_desc and not clean_desc.lower().startswith(clean_title[:24].lower()):
+        combined_desc = f"{clean_title} – {clean_desc}"
+    else:
+        combined_desc = clean_desc or clean_title
+    if len(combined_desc) > 360:
+        combined_desc = combined_desc[:357].rstrip() + "..."
+    query = urlencode({
+        "url": (amazon_url or "").strip(),
+        "media": (pin_image_url or "").strip(),
+        "description": combined_desc,
+    })
+    return f"https://www.pinterest.com/pin/create/button/?{query}"
+
+
+def _format_pinterest_copy_block(book: Dict[str, Any], copy: Dict[str, Any]) -> str:
+    """Formatiert Pinterest-Felder als 1-Tipp-Kopierbloecke (<code>) fuer Telegram."""
+    board = html.escape(str(book.get("pinterest_board_name") or "K wie Kinderbuch"))
+    title = html.escape(str(copy.get("pin_title") or "")[:140])
+    desc = html.escape(str(copy.get("pin_description") or "")[:500])
+    url = html.escape(str(book.get("amazon_url") or ""))
+    return (
+        f"📌 <b>Pinterest (Button unten oder per 1-Tipp kopieren):</b>\n"
+        f"• <b>Pinnwand:</b> <code>{board}</code>\n"
+        f"• <b>Titel:</b> <code>{title}</code>\n"
+        f"• <b>Beschreibung:</b> <code>{desc}</code>\n"
+        f"• <b>Link:</b> <code>{url}</code>"
+    )
 
 
 def _tg_call(token: str, method: str, data: Dict[str, Any] = None, files: Any = None) -> Dict[str, Any]:
@@ -517,24 +551,40 @@ def cmd_render(args: argparse.Namespace) -> None:
                 fh.close()
 
     cut_line = f"✂️ <b>Video-Schnitt:</b> {html.escape(cut_summary)}\n" if cut_summary else ""
+    ig_caption_safe = html.escape((copy.get("ig_caption") or "")[:1600])
+    pinterest_create_url = _build_pinterest_create_url(
+        pin_url,
+        book.get("amazon_url", ""),
+        copy.get("pin_title", ""),
+        copy.get("pin_description", ""),
+    )
+    has_pin_api = bool(os.environ.get("PINTEREST_ACCESS_TOKEN", "").strip())
     summary_text = (
         f"✨ <b>Dein Entwurf ist fertig – schau mal drüber!</b>\n\n"
         f"📚 <b>Buch:</b> {html.escape(book['title'])} ({html.escape(book['price_eur'])})\n"
-        f"{cut_line}"
-        f"📌 <b>Pinterest-Pinnwand:</b> {html.escape(book['pinterest_board_name'])}\n\n"
-        f"📝 <b>Text für Instagram:</b>\n{html.escape(copy['ig_caption'])}\n\n"
-        f"📌 <b>Titel für Pinterest:</b> {html.escape(copy['pin_title'])}\n"
-        f"🔗 <b>Amazon-Link:</b> {html.escape(book['amazon_url'])}\n\n"
+        f"{cut_line}\n"
+        f"📝 <b>Text für Instagram:</b>\n{ig_caption_safe}\n\n"
+        f"{_format_pinterest_copy_block(book, copy)}\n\n"
         f"👇 <b>Was möchtest du jetzt tun?</b>"
     )
-    keyboard = {
-        "inline_keyboard": [
+    if has_pin_api:
+        action_rows = [
             [{"text": "📅 Für heute Abend (19:45 Uhr) einplanen", "callback_data": f"pub_slot:{draft_id}"}],
             [{"text": "🚀 Jetzt sofort posten (IG + Pinterest)", "callback_data": f"pub_now:{draft_id}:both"}],
             [
                 {"text": "📷 Nur sofort auf Instagram", "callback_data": f"pub_now:{draft_id}:ig"},
-                {"text": "📌 Nur Pinterest", "callback_data": f"pub_now:{draft_id}:pin"},
+                {"text": "📌 Nur Pinterest (API)", "callback_data": f"pub_now:{draft_id}:pin"},
             ],
+            [{"text": "📌 Pinterest-Pin öffnen (vorausgefüllt)", "url": pinterest_create_url}],
+        ]
+    else:
+        action_rows = [
+            [{"text": "📅 Instagram für heute Abend (19:45 Uhr) einplanen", "callback_data": f"pub_slot:{draft_id}"}],
+            [{"text": "📷 Jetzt sofort auf Instagram posten", "callback_data": f"pub_now:{draft_id}:ig"}],
+            [{"text": "📌 Pinterest-Pin öffnen (vorausgefüllt)", "url": pinterest_create_url}],
+        ]
+    keyboard = {
+        "inline_keyboard": action_rows + [
             [
                 {"text": "🔄 Anderes Design testen", "callback_data": f"regen:{draft_id}"},
                 {"text": "❌ Verwerfen", "callback_data": f"reject:{draft_id}"},
@@ -546,7 +596,7 @@ def cmd_render(args: argparse.Namespace) -> None:
         "sendMessage",
         {
             "chat_id": chat_id,
-            "text": summary_text[:4000],
+            "text": summary_text,
             "parse_mode": "HTML",
             "reply_markup": json.dumps(keyboard),
         },
@@ -582,18 +632,18 @@ def cmd_publish(args: argparse.Namespace) -> None:
             res = publish_instagram_single(ig_user_id, ig_token, draft["ig_urls"][0], copy["ig_caption"])
         else:
             res = publish_instagram_carousel(ig_user_id, ig_token, draft["ig_urls"], copy["ig_caption"])
-        results.append(f"✅ Instagram veröffentlicht (Media-ID: `{res.get('id')}`)")
+        results.append(f"✅ Instagram veröffentlicht (Media-ID: <code>{html.escape(str(res.get('id', '')))}</code>)")
         if draft.get("story_url"):
             try:
                 res_st = publish_instagram_story(ig_user_id, ig_token, image_url=draft["story_url"])
-                results.append(f"✅ Instagram Story mitveröffentlicht (Story-ID: `{res_st.get('id')}`)")
+                results.append(f"✅ Instagram Story mitveröffentlicht (Story-ID: <code>{html.escape(str(res_st.get('id', '')))}</code>)")
             except Exception as e:
-                results.append(f"⚠️ Begleit-Story fehlgeschlagen: {e}")
+                results.append(f"⚠️ Begleit-Story fehlgeschlagen: {html.escape(str(e))}")
 
+    pin_token = os.environ.get("PINTEREST_ACCESS_TOKEN", "").strip()
     if platforms in ("both", "pin"):
-        pin_token = os.environ.get("PINTEREST_ACCESS_TOKEN", "").strip()
         if not pin_token:
-            results.append("ℹ️ Pinterest übersprungen: Der Pinterest-Zugang wartet noch auf die App-Freigabe durch Pinterest.")
+            results.append("ℹ️ Pinterest-API ist nicht freigeschaltet – nutze einfach den vorausgefüllten Pinterest-Button unten.")
         else:
             board_id = resolve_pinterest_board_id(pin_token, book["pinterest_board_name"])
             res_pin = publish_pinterest_image_pin(
@@ -604,16 +654,33 @@ def cmd_publish(args: argparse.Namespace) -> None:
                 link=book["amazon_url"],
                 image_url=draft["pin_url"],
             )
-            results.append(f"✅ Pinterest Pin veröffentlicht (Pin-ID: `{res_pin.get('id')}`)")
+            results.append(f"✅ Pinterest Pin veröffentlicht (Pin-ID: <code>{html.escape(str(res_pin.get('id', '')))}</code>)")
 
     draft["status"] = "published"
     with open(draft_path, "w", encoding="utf-8") as f:
         json.dump(draft, f, ensure_ascii=False, indent=2)
 
+    msg_payload: Dict[str, Any] = {
+        "chat_id": chat_id,
+        "text": "\n".join(results),
+        "parse_mode": "HTML",
+    }
+    if not pin_token and draft.get("pin_url"):
+        pinterest_create_url = _build_pinterest_create_url(
+            draft["pin_url"],
+            book.get("amazon_url", ""),
+            copy.get("pin_title", ""),
+            copy.get("pin_description", ""),
+        )
+        msg_payload["text"] = "\n".join(results) + "\n\n" + _format_pinterest_copy_block(book, copy)
+        msg_payload["reply_markup"] = json.dumps({
+            "inline_keyboard": [[{"text": "📌 Pinterest-Pin öffnen (vorausgefüllt)", "url": pinterest_create_url}]]
+        })
+
     _tg_call(
         tg_token,
         "sendMessage",
-        {"chat_id": chat_id, "text": "\n".join(results), "parse_mode": "Markdown"},
+        msg_payload,
     )
 
 
