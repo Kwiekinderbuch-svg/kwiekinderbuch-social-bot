@@ -13,7 +13,7 @@ import subprocess
 import time
 from typing import Any, Dict, List, Optional, Tuple
 import requests
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 from .knowledge import get_abc_sample, get_pdf_sample_images, load_brand_knowledge
 from .renderer import (
@@ -37,6 +37,7 @@ from .renderer import (
     _paste_photo_rounded,
     _paste_tilted_card_image,
     _resolve_pdf_page,
+    _split_three_sentences,
     _theme_palette,
     _wrap_text,
     render_reel_scene_cards,
@@ -158,28 +159,33 @@ def analyze_clips_with_gemini(
     fallback_segments = []
     for idx, info in enumerate(infos):
         dur = info["duration"] or 10.0
-        take = min(dur, max(5.0, 18.0 / max(1, len(video_paths))))
-        start = 1.2 if dur > take + 1.5 else (0.4 if dur > take + 0.6 else 0.0)
+        take = min(dur, max(5.0, 16.0 / max(1, len(video_paths))))
+        start = 1.8 if dur > take + 2.2 else (0.9 if dur > take + 1.0 else 0.0)
         fallback_segments.append({
             "clip_index": idx,
             "start_sec": round(start, 2),
             "end_sec": round(min(dur, start + take), 2),
-            "reason": "Dynamischer Ausschnitt",
+            "reason": "Sofort-Aktion ohne geschlossenes Start-Cover",
         })
 
+    short_n = (book.get("short_name") or "Kinderbuch").lower()
     hook_defaults = {
-        "book_launch": f"Neu: {book.get('short_name', 'ABC')}-Buch entdecken!",
-        "wip": "So entsteht unser Kinderbuch",
-        "story_kevin": "Hallo, ich bin Kevin!",
-        "story_jan": "Hallo, ich bin Jan!",
+        "book_launch": (
+            f"Dein Kind liebt {book.get('short_name', 'Entdecken')}? Dann schau das!"
+            if short_n in ("tiere", "berufe", "fahrzeuge")
+            else "So lernt dein Kind Wörter ganz ohne Druck"
+        ),
+        "wip": "So entsteht ein Kinderbuch wirklich",
+        "story_kevin": "Warum wir als Ingenieure Kinderbücher machen",
+        "story_jan": "Als Papa wollte ich genau dieses Buch",
     }
     fallback = {
         "approved": True,
         "has_speech": False,
-        "hook_text": hook_defaults.get(focus, f"Einblick in {book.get('short_name', 'unser ABC-Buch')}"),
+        "hook_text": hook_defaults.get(focus, "Warum genau 3 Sätze Kindern so helfen"),
         "segments": fallback_segments,
         "subtitles": [],
-        "summary": "Standard-Schnitt ohne KI-Videoanalyse",
+        "summary": "Standard-Schnitt ohne geschlossenes Vorspann-Cover",
     }
 
     key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -211,11 +217,11 @@ def analyze_clips_with_gemini(
 Hinweis von Kevin: {user_note or 'keiner'}.
 {f"Bekannte ABC-Seiten in diesem Buch: [{abc_list_str}]" if abc_list_str else ""}
 
-Analysiere ALLE Clips (Bild + gesprochener Ton!) und erstelle einen packenden, dynamischen Reel-Schnitt für maximale Watchtime (Gesamtziel 9–18 Sekunden ohne Sprache bzw. 12–26 Sekunden mit Sprache).
-Regeln:
-1. SEKUNDE 0–2 ENTSCHEIDET (EXTREM WICHTIG!): Starte SOFORT mitten in der Aktion/Bewegung (z. B. Hand schlägt das Buch auf, Umblättern, Zeigen auf eine Illustration). Schneide ruhige Standbilder am Anfang (wie ein geschlossenes Buchcover auf dem Tisch, leere Sekunden oder Probeexemplar-Banderolen wie „Nicht zum Wiederverkauf bestimmt“) konsequent weg!
-2. Schneide auch verwackelte Enden, lange Denkpausen oder Versprecher komplett weg.
-3. Behalte dynamische Buch-Einblicke, aufgeschlagene Seiten, Vorlese-Stellen, Entwurfs-Einblicke oder authentische Aussagen von Kevin/Jan.
+Analysiere ALLE Clips (Bild + gesprochener Ton!) und erstelle einen packenden, dynamischen Reel-Schnitt für maximale Watchtime (Gesamtziel 7–15 Sekunden ohne Sprache bzw. 11–24 Sekunden mit Sprache).
+STRENGE REGELN:
+1. SEKUNDE 0–1 MUSS SOFORT IN DER AKTION STARTEN (EXTREM WICHTIG!): Überspringe das geschlossene Buchcover am Anfang komplett! Setze `start_sec` EXAKT dann, wenn das Buch bereits aufgeklappt wird oder offen vor der Kamera liegt – NIEMALS auf Sekunden mit geschlossenem Cover oder grauem Streifen „Nicht zum Wiederverkauf bestimmt“. Lieber 1–2 Sekunden später ins Video schneiden als mit einem geschlossenen Deckel starten!
+2. SCROLL-STOPPER-HOOK (`hook_text`, max. 7 Wörter, OHNE Emojis!): Schreibe KEINEN langweiligen Buchtitel oder Seitennamen (VERBOTEN sind Titel wie „I wie ICE im Fahrzeuge-ABC!“ oder „Neues Fahrzeuge-ABC“) und verwende KEINE Emojis. Formuliere stattdessen einen psychologischen Eltern-Hook, der sofort Neugier weckt, z. B.: „Dein Kind liebt Züge & Bagger? Schau hin!“, „So lernt dein Kind Artikel ganz ohne Druck“, „Warum immer genau 3 Sätze pro Seite?“ oder „Darum lieben Kita-Kinder diese Doppelseiten“.
+3. Schneide verwackelte Enden, lange Denkpausen oder Versprecher komplett weg.
 4. BUCHSEITEN-TREUE (EXTREM WICHTIG!): Achte genau darauf, welche aufgeschlagene Buchseite (z. B. "L wie Lastkraftwagen") bzw. welches Motiv wirklich im Video gezeigt oder vorgelesen wird (auch falls die Seite im Video gedreht oder auf dem Kopf steht!). Trage exakt diesen Buchstaben in "visible_letters" ein (z. B. ["L"]) oder [] falls keine konkrete ABC-Seite sichtbar ist. Rate niemals!
 5. UNTERTITEL BEI SPRACHE: Wenn in den gewählten Segmenten verständlich Deutsch gesprochen wird, setze "has_speech": true und transkribiere JEDE gesprochene Aussage exakt in kurzen, mobiltauglichen Untertitel-Blöcken (max. 4–6 Wörter pro Block, 100 % korrekte deutsche Rechtschreibung!) mit genauen Zeitstempeln relativ zum jeweiligen Original-Clip ("clip_index", "start_sec", "end_sec"). Wenn NICHT gesprochen wird (nur Musik/Umgebungsgeräusch), setze "has_speech": false und "subtitles": [].
 6. Falls KEIN Clip für Kinderbuch-Werbung taugt (z. B. komplett unbrauchbar/schwarz), setze "approved": false.
@@ -226,12 +232,12 @@ Antworte exakt als JSON:
   "reject_reason": "",
   "has_speech": true,
   "visible_letters": ["L"],
-  "hook_text": "neugieriger Hook-Titel max 6 Wörter (fehlerfreies Deutsch)",
+  "hook_text": "psychologischer Eltern-Hook max 7 Wörter (KEIN Buchtitel!)",
   "segments": [
-    {{"clip_index": 0, "start_sec": 1.2, "end_sec": 7.5, "reason": "L wie Lastkraftwagen wird gezeigt"}}
+    {{"clip_index": 0, "start_sec": 2.1, "end_sec": 8.0, "reason": "Buch ist bereits aufgeschlagen bei L wie Lastkraftwagen"}}
   ],
   "subtitles": [
-    {{"clip_index": 0, "start_sec": 1.3, "end_sec": 3.2, "text": "Wir sind Kevin und Jan."}}
+    {{"clip_index": 0, "start_sec": 2.2, "end_sec": 4.0, "text": "Wir sind Kevin und Jan."}}
   ],
   "summary": "kurze Beschreibung der gewählten Szenen"
 }}"""
@@ -275,34 +281,45 @@ Antworte exakt als JSON:
     return fallback
 
 
+def _clean_video_text(text: str) -> str:
+    """Entfernt Emojis/Sonderzeichen oberhalb von BMP, damit Fredoka/Nunito niemals []-Kaesten zeichnen."""
+    cleaned = re.sub(r"[\U00010000-\U0010ffff\u2600-\u27bf\ufe0f]", "", text or "")
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
 def _render_hook_overlay_png(hook_text: str, out_png: str, focus: str = "peek", book: Optional[Dict[str, Any]] = None) -> str:
+    """Organischer Instagram-Native-Text-Hook ohne werblichen Balken-Kasten."""
     W, H = 1080, 1920
-    pal = _theme_palette(book)
-    acc, hi = pal["accent"], pal["highlight"]
     canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(canvas)
-    kicker_map = {
-        "book_launch": "NEUHEIT · SCHAU MAL REIN",
-        "wip": "WORK IN PROGRESS",
-        "story_kevin": "AUTOREN · KEVIN",
-        "story_jan": "AUTOREN · JAN",
-        "grammar": "3-SATZ-PRINZIP",
-        "buy": "GESCHENK-TIPP",
-    }
-    kicker = kicker_map.get(focus, "BLICK INS BUCH")
-    _draw_pill(canvas, W // 2, 132, kicker, fill=hi, text_color=TEXT_DARK, font_size=24, pad_x=26, pad_y=9)
+    f_hook = _load_font("display", 58, "Bold")
+    lines = _wrap_text(d, _clean_video_text(hook_text), f_hook, W - 150)[:2]
+    if not lines:
+        canvas.save(out_png, "PNG")
+        return out_png
 
-    f_hook = _load_font("serif", 52, "Bold")
-    lines = _wrap_text(d, hook_text, f_hook, W - 180)[:2]
-    box_top = 192
-    box_h = 56 + len(lines) * 62
-    d.rounded_rectangle((72, box_top, W - 72, box_top + box_h), radius=30, fill=acc + (235,))
-    d.rounded_rectangle((72, box_top, W - 72, box_top + box_h), radius=30, outline=hi + (255,), width=5)
-    y = box_top + 26
+    # Weicher Kontrast-Schatten hinter der nativen weissen Instagram-Typo (kein Kasten!)
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sh)
+    y = 200
+    for ln in lines:
+        tb = sd.textbbox((0, 0), ln, font=f_hook)
+        lx = (W - (tb[2] - tb[0])) // 2
+        sd.text((lx, y + 4), ln, font=f_hook, fill=(10, 18, 20, 225), stroke_width=8, stroke_fill=(10, 18, 20, 225))
+        y += 70
+    sh = sh.filter(ImageFilter.GaussianBlur(8))
+    canvas.alpha_composite(sh)
+
+    d = ImageDraw.Draw(canvas)
+    y = 200
     for ln in lines:
         tb = d.textbbox((0, 0), ln, font=f_hook)
-        d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_hook, fill=WHITE + (255,))
-        y += 62
+        lx = (W - (tb[2] - tb[0])) // 2
+        d.text(
+            (lx, y), ln, font=f_hook, fill=WHITE + (255,),
+            stroke_width=3, stroke_fill=(18, 30, 32, 235),
+        )
+        y += 70
     canvas.save(out_png, "PNG")
     return out_png
 
@@ -313,28 +330,72 @@ def _render_callout_overlay_png(
     out_png: str,
     book: Optional[Dict[str, Any]] = None,
 ) -> str:
-    """Rendert einen kontrastreichen Info-/Mitmach-Streifen im sicheren unteren Reel-Bereich."""
+    """Schlanker nativer Instagram-Textsticker im sicheren unteren Reel-Bereich (kein Werbekasten)."""
     W, H = 1080, 1920
     pal = _theme_palette(book)
-    acc, hi = pal["accent"], pal["highlight"]
+    acc_d = pal["accent_dark"]
     canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(canvas)
-    f_sub = _load_font("display", 40, "Bold")
-    lines = _wrap_text(d, text, f_sub, W - 210)[:2]
+    f_sub = _load_font("body", 34, "Bold")
+    f_kick = _load_font("body", 21, "ExtraBold")
+    lines = _wrap_text(d, _clean_video_text(text), f_sub, W - 210)[:2]
+    kicker = _clean_video_text(kicker)
     if not lines:
         canvas.save(out_png, "PNG")
         return out_png
-    box_h = 84 + len(lines) * 50
-    y2 = 1560
+
+    max_lw = max(
+        d.textbbox((0, 0), kicker.upper(), font=f_kick)[2] - d.textbbox((0, 0), kicker.upper(), font=f_kick)[0],
+        *(d.textbbox((0, 0), ln, font=f_sub)[2] - d.textbbox((0, 0), ln, font=f_sub)[0] for ln in lines),
+    )
+    box_w = min(W - 110, max_lw + 76)
+    box_h = 64 + len(lines) * 44
+    x1 = (W - box_w) // 2
+    y2 = 1555
     y1 = y2 - box_h
-    d.rounded_rectangle((84, y1, W - 84, y2), radius=28, fill=(22, 42, 46, 228), outline=hi + (255,), width=4)
-    _draw_pill(canvas, W // 2, y1 - 14, kicker.upper(), fill=acc, text_color=WHITE, font_size=21, pad_x=22, pad_y=7)
+
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle((x1, y1 + 5, x1 + box_w, y2 + 5), radius=24, fill=(0, 0, 0, 95))
+    sh = sh.filter(ImageFilter.GaussianBlur(10))
+    canvas.alpha_composite(sh)
+
     d = ImageDraw.Draw(canvas)
-    cy = y1 + 42
+    d.rounded_rectangle((x1, y1, x1 + box_w, y2), radius=24, fill=(255, 255, 255, 238))
+    tb_k = d.textbbox((0, 0), kicker.upper(), font=f_kick)
+    d.text(((W - (tb_k[2] - tb_k[0])) // 2, y1 + 16), kicker.upper(), font=f_kick, fill=acc_d + (255,))
+    cy = y1 + 48
     for ln in lines:
         tb = d.textbbox((0, 0), ln, font=f_sub)
-        d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_sub, fill=WHITE + (255,))
-        cy += 50
+        d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_sub, fill=TEXT_DARK + (255,))
+        cy += 44
+    canvas.save(out_png, "PNG")
+    return out_png
+
+
+def _render_subtitle_png(text: str, out_png: str) -> str:
+    """Erzeugt gestochen scharfen deutschen Instagram-Untertitel in sicherer unterer Zone."""
+    W, H = 1080, 1920
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(canvas)
+    f_sub = _load_font("display", 42, "Bold")
+    lines = _wrap_text(d, _clean_video_text(text), f_sub, W - 210)[:2]
+    if not lines:
+        canvas.save(out_png, "PNG")
+        return out_png
+    line_h = 54
+    pad_y = 22
+    box_h = len(lines) * line_h + pad_y * 2
+    max_lw = max((d.textbbox((0, 0), ln, font=f_sub)[2] - d.textbbox((0, 0), ln, font=f_sub)[0]) for ln in lines)
+    box_w = min(W - 110, max_lw + 76)
+    x1 = (W - box_w) // 2
+    y2 = 1565
+    y1 = y2 - box_h
+    d.rounded_rectangle((x1, y1, x1 + box_w, y2), radius=26, fill=(24, 48, 45, 230), outline=YELLOW + (255,), width=4)
+    cy = y1 + pad_y
+    for ln in lines:
+        tb = d.textbbox((0, 0), ln, font=f_sub)
+        d.text(((W - (tb[2] - tb[0])) // 2, cy - tb[1] // 2), ln, font=f_sub, fill=WHITE + (255,))
+        cy += line_h
     canvas.save(out_png, "PNG")
     return out_png
 
@@ -693,18 +754,18 @@ def build_smart_reel_mp4(
     abc_sample = get_abc_sample(eff_bkey or "tiere", letter=(vis_letters[0] if vis_letters else None))
     abc_sample["is_page_matched"] = bool(vis_letters)
 
-    # Nach dem echten Video-Einblick (bei Stumm-Reels): scharfer 1.8s PDF-Original-B-Roll Flash als Pattern Interrupt!
-    if focus in ("book_launch", "peek", "grammar") and not has_speech:
+    # Kurzer, knackiger PDF-Original-B-Roll Flash (1.25s) nur wenn Video mind. 3.8s lang ist
+    if focus in ("book_launch", "peek", "grammar") and not has_speech and clip_total_dur >= 3.8:
         broll_png = _render_pdf_broll_png(book, abc_sample, os.path.join(work_dir, "broll_pdf.png"))
         if broll_png:
             broll_mp4 = os.path.join(work_dir, "seg_broll.mp4")
-            if _animate_card_mp4(broll_png, broll_mp4, dur=1.8, zoom_in=True):
+            if _animate_card_mp4(broll_png, broll_mp4, dur=1.25, zoom_in=True):
                 seg_files.append(broll_mp4)
 
-    # Kurze, sanft animierte Themen-Endcard (1.7s statt eingefrorenem 2.8s Stillstand)
+    # Knackige, sanft animierte Themen-Endcard (1.15s fuer schnellen Loop ohne Absprung)
     end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"))
     end_mp4 = os.path.join(work_dir, "seg_endcard.mp4")
-    if _animate_card_mp4(end_png, end_mp4, dur=1.7, zoom_in=False):
+    if _animate_card_mp4(end_png, end_mp4, dur=1.15, zoom_in=False):
         seg_files.append(end_mp4)
 
     merged_mp4 = os.path.join(work_dir, "merged.mp4")
@@ -732,32 +793,35 @@ def build_smart_reel_mp4(
                 mapped_subs.append({"text": txt, "out_start": out_st, "out_end": out_en})
                 break
 
-    # Dynamische Storytelling-Overlays waehrend des laufenden Clips (wenn nicht gesprochen wird)
+    # Konkretes 3-Satz-Beispiel im laufenden Video (blendet exakt VOR dem Szenen-Uebergang sauber aus!)
+    clip_vis_end = (seg_starts[len(seg_meta)] - 0.15) if len(seg_starts) > len(seg_meta) else (clip_total_dur - 0.15)
     callout_cues: List[Dict[str, Any]] = []
-    if not has_speech and clip_total_dur > 3.2:
-        t1_end = min(clip_total_dur - 0.15, 5.8)
-        if t1_end > 2.8:
-            if vis_letters:
+    if not has_speech and clip_vis_end > 2.8:
+        t1_end = min(clip_vis_end, 5.1)
+        if t1_end > 2.5:
+            sents = _split_three_sentences(abc_sample.get("text", ""))
+            if vis_letters and sents:
+                s_short = sents[0][:62] + ("..." if len(sents[0]) > 62 else "")
                 callout_cues.append({
-                    "kicker": f"{abc_sample['letter']} WIE {abc_sample['word'].upper()}",
-                    "text": "52 ABC-Seiten mit klarer 3-Satz-Struktur",
-                    "start": 2.6,
+                    "kicker": f"3-Satz-Prinzip · {abc_sample['letter']} wie {abc_sample['word']}",
+                    "text": f"1. „{s_short}“",
+                    "start": 2.1,
                     "end": t1_end,
                 })
             else:
                 callout_cues.append({
-                    "kicker": "52 ABC-SEITEN",
-                    "text": "26 Buchstabenseiten · 26 bunte Bildseiten",
-                    "start": 2.6,
+                    "kicker": "Unser 3-Satz-Prinzip",
+                    "text": "Gleicher Aufbau festigt Artikel, Pronomen & Plural",
+                    "start": 2.1,
                     "end": t1_end,
                 })
-        if clip_total_dur > 6.3:
-            q_txt = (abc_sample.get("task") or "Artikel, Pronomen, Singular & Plural ganz ohne Druck").strip()
+        if clip_vis_end > 5.7:
+            q_txt = (abc_sample.get("task") or "So sprechen Kinder beim Vorlesen automatisch mit!").strip()
             callout_cues.append({
-                "kicker": "MITMACH-FRAGE IM BUCH" if abc_sample.get("task") else "3-SATZ-PRINZIP",
+                "kicker": "3. Mitmach-Frage direkt im Buch" if abc_sample.get("task") else "Spielerisch lernen",
                 "text": q_txt,
-                "start": 5.8,
-                "end": min(clip_total_dur - 0.15, 9.4),
+                "start": 5.15,
+                "end": min(clip_vis_end, 8.6),
             })
 
     return _finalize_reel_with_overlays_and_music(
@@ -801,7 +865,7 @@ def build_photo_motion_reel_mp4(
     all_cards = [
         (p, beat_durs[i] if i < len(beat_durs) else 2.2, i % 2 == 0)
         for i, p in enumerate(scene_pngs)
-    ] + [(end_png, 1.7, False)]
+    ] + [(end_png, 1.2, False)]
 
     seg_files: List[str] = []
     for idx, (card_png, dur, zoom_in) in enumerate(all_cards):
