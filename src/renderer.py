@@ -775,7 +775,14 @@ def _render_typo_poster_canvas(
     # Linker Typo-Block + rechtes schraeges Buch/Foto
     text_top = max(y + 68, 495)
     f_hand = _load_font("hand", 46, "Bold")
-    lbl_hint = f"{glyph} wie {(abc_sample or {}).get('word', 'Kinderbuch')}" if (abc_sample or {}).get("word") else "Von A bis Z gedacht"
+    abc_w = (abc_sample or {}).get("word")
+    abc_l = (abc_sample or {}).get("letter")
+    if abc_w and abc_l and (big_glyph is None or abc_l.upper() == glyph):
+        lbl_hint = f"{abc_l.upper()} wie {abc_w}"
+    elif glyph == "K":
+        lbl_hint = "K wie Kinderbuch"
+    else:
+        lbl_hint = "Von A bis Z gedacht"
     d.text((76, text_top), lbl_hint, font=f_hand, fill=acc_d + (255,))
     f_sub = _load_font("body", 30, "SemiBold")
     sy = text_top + 68
@@ -3157,10 +3164,11 @@ def _render_book_launch_hero(
         )
 
     if variant == "launch_poster":
+        matched_ltr = (abc_sample or {}).get("letter") if (abc_sample or {}).get("is_page_matched") else "K"
         return _render_typo_poster_canvas(
             photo_path=photo_path, badge=badge, headline=headline, subline=subline,
             book=book, page_label=page_label, cta_pill=cta_pill or "Link in der Bio",
-            abc_sample=abc_sample, big_glyph="K", show_3d_book=True,
+            abc_sample=abc_sample, big_glyph=matched_ltr, show_3d_book=True,
         )
 
     if variant == "launch_split":
