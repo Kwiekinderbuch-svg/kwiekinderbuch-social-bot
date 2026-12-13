@@ -1,0 +1,62 @@
+{
+  "draft_id": "d_20261213022217_k6vq",
+  "chat_id": "9090186025",
+  "format": "carousel",
+  "layout": "book_launch",
+  "book_key": "fahrzeuge",
+  "custom_book": "",
+  "focus": "book_launch",
+  "music": "on",
+  "file_ids": [
+    "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+    "AgACAgIAAxkBAAN3ax3LLPRZtMUOMHQvQfEgQGB3qPsAAigiaxv3d_BIXin-Rul4p5YBAAMCAAN3AAM9BA"
+  ],
+  "file_id": "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+  "user_note": "",
+  "cut_summary": "",
+  "book": {
+    "band": 3,
+    "title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "short_name": "Fahrzeuge",
+    "status": "live",
+    "asin": "B0HGQF4626",
+    "amazon_url": "https://www.amazon.de/dp/B0HGQF4626",
+    "price_eur": "11,99 €",
+    "dm_keyword": "FAHRZEUGE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "Fahrzeuge von A bis Z",
+    "headline": "Das ABC für kleine Fahrzeug-Fans",
+    "subline": "52 liebevoll gestaltete Seiten zum Entdecken, Vorlesen und Mitsprechen",
+    "ig_caption": "Brrumm, Tatütata und leuchtende Kinderaugen! 🚜🚛\n\nHeute stellen wir euch unser Buch vor: „K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC“.\n\nAls gelernte Kfz-Mechatroniker und Ingenieure schlagen unsere Herzen natürlich für alles, was rollt, fliegt und baggert. Als Jan Papa wurde, wollten wir genau diese Begeisterung in ein Buch packen, das kleinen Weltentdeckern spielerisch Sprache vermittelt – ganz ohne Druck und ohne Schulgefühl.\n\nAuf insgesamt 52 ABC-Seiten entdecken Kinder die bunte Fahrzeugwelt von A bis Z. Unser klares Doppelseiten-Prinzip gibt dabei Sicherheit:\nAuf der linken Seite warten immer drei feste Sätze (Artikel, Pronomen und Besonderheit) sowie eine kleine Mitmach-Frage. Bei „L wie Lastkraftwagen“ heißt es zum Beispiel genau hinschauen: Was transportiert der Lkw eigentlich auf dem Bild? Rechts lädt die farbenfrohe Illustration zum gemeinsamen Suchen und Erzählen ein.\n\nGerade jetzt zur Adventszeit sorgt das für herrlich gemütliche Vorlesestunden – und ist eine wunderbare Geschenkidee für unter den Weihnachtsbaum 🎄✨\n\nUnser Fahrzeuge-Buch gibt es für 11,99 €.\n\n💬 Bagger, Polizei oder Traktor – welches Fahrzeug gewinnt bei euch? Schreib’s in die Kommentare! 🔗 Den Amazon-Link zu unserem Fahrzeuge-Buch findest du in unserer Bio.\n\nLiebe Grüße, euer Jan & Kevin 💛\n\n#kinderbuch #fahrzeuge #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "Fahrzeuge Kinderbuch von A bis Z – Spielerisch Sprache entdecken",
+    "pin_description": "Entdecke unser Fahrzeuge-ABC: Auf 52 Seiten begleiten klare 3-Satz-Texte und bunte Illustrationen kleine Weltentdecker von A bis Z. Perfekt für Kindergarten, Vorschule und gemütliche Vorlesestunden im Advent – eine wunderschöne Geschenkidee zu Weihnachten!",
+    "pin_bullets": [
+      "52 durchdachte ABC-Seiten",
+      "Feste 3-Satz-Struktur",
+      "Mit bunten Mitmach-Fragen"
+    ],
+    "abc_sample": {
+      "letter": "L",
+      "word": "Lastkraftwagen",
+      "text": "Der Lastkraftwagen ist groß, lang und schwer. Er fährt meistens langsamer als ein Auto. Lastkraftwagen transportieren viele Waren und Produkte durch die ganze Welt.",
+      "task": "Was transportiert der Lastkraftwagen auf dem Bild?",
+      "book_key": "fahrzeuge",
+      "pdf_image": "/home/runner/work/kwiekinderbuch-social-bot/kwiekinderbuch-social-bot/assets/pdf_pages/fahrzeuge/L.jpg",
+      "is_page_matched": true
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022217_k6vq/ig_slide1.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022217_k6vq/ig_slide2.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022217_k6vq/ig_slide3.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022217_k6vq/ig_slide4.jpg"
+  ],
+  "reel_cover_url": "",
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022217_k6vq/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022217_k6vq/ig_story.jpg",
+  "status": "pending_approval"
+}
