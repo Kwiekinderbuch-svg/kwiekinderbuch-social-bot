@@ -26,13 +26,23 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
           META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
+          META_FB_PAGE_ID: ${{ secrets.META_FB_PAGE_ID }}
+          META_FB_PAGE_TOKEN: ${{ secrets.META_FB_PAGE_TOKEN }}
           PINTEREST_ACCESS_TOKEN: ${{ secrets.PINTEREST_ACCESS_TOKEN }}
         run: |
           python - << 'EOF'
           import glob, json, os, subprocess
           files = sorted(glob.glob("drafts/*.json"))
           has_pin = bool(os.environ.get("PINTEREST_ACCESS_TOKEN", "").strip())
-          plat = "both" if has_pin else "ig"
+          has_fb = bool(os.environ.get("META_FB_PAGE_ID", "").strip() or os.environ.get("META_FB_PAGE_TOKEN", "").strip())
+          if has_pin and has_fb:
+              plat = "all"
+          elif has_fb:
+              plat = "ig_fb"
+          elif has_pin:
+              plat = "both"
+          else:
+              plat = "ig"
           for fp in files:
               with open(fp, "r", encoding="utf-8") as f:
                   d = json.load(f)

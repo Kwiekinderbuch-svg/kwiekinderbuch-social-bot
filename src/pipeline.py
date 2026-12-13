@@ -12,6 +12,7 @@ import html
 import json
 import os
 import random
+import re
 import shutil
 import sys
 from datetime import datetime, timedelta, timezone
@@ -31,6 +32,10 @@ from src.content_gen import build_post_copy
 from src.knowledge import get_abc_sample, get_book_or_series, get_verified_assets, load_brand_knowledge
 from src.publishers import (
     fetch_instagram_recent_media,
+    publish_facebook_carousel,
+    publish_facebook_reel,
+    publish_facebook_single,
+    publish_facebook_story,
     publish_instagram_carousel,
     publish_instagram_reel,
     publish_instagram_single,
@@ -81,6 +86,31 @@ def _format_pinterest_copy_block(book: Dict[str, Any], copy: Dict[str, Any]) -> 
         f"• <b>Beschreibung:</b> <code>{desc}</code>\n"
         f"• <b>Link:</b> <code>{url}</code>"
     )
+
+
+def _build_facebook_caption(ig_caption: str, book: Dict[str, Any]) -> str:
+    """Passt die Instagram-Caption fuer Facebook an (direkt klickbarer Amazon-Link vor den Hashtags)."""
+    cap = (ig_caption or "").strip()
+    fb_link = (book.get("short_url") or book.get("amazon_url") or "https://www.amazon.de/stores/author/B0HB59SM6R").strip()
+    if fb_link and fb_link in cap:
+        return cap
+
+    cap_clean = re.sub(
+        r"(?:über\s+den\s+)?Link(?:\s+zum\s+Buch)?(?:\s+direkt)?\s+in\s+(?:unserer|der)\s+Bio(?:\s*🔗)?",
+        "direkt über den Amazon-Link im Beitrag",
+        cap,
+        flags=re.IGNORECASE,
+    )
+    cap_clean = re.sub(r"in\s+unserer\s+Bio(?:\s*🔗)?", "über den Link hier im Beitrag", cap_clean, flags=re.IGNORECASE)
+
+    # Anhaengenden Hashtag-Block sauber abtrennen, damit der Link direkt davor steht
+    m = re.search(r"(\n+#\S+(?:\s+#\S+)*)\s*$", cap_clean)
+    link_line = f"📖 Direkt zum Buch auf Amazon:\n{fb_link}"
+    if m:
+        body = cap_clean[: m.start()].rstrip()
+        tags = m.group(1).strip()
+        return f"{body}\n\n{link_line}\n\n{tags}"
+    return f"{cap_clean}\n\n{link_line}" if cap_clean else link_line
 
 
 def _tg_call(token: str, method: str, data: Dict[str, Any] = None, files: Any = None) -> Dict[str, Any]:
@@ -576,6 +606,7 @@ def cmd_render(args: argparse.Namespace) -> None:
         copy.get("pin_description", ""),
     )
     has_pin_api = bool(os.environ.get("PINTEREST_ACCESS_TOKEN", "").strip())
+    has_fb = bool(os.environ.get("META_FB_PAGE_ID", "").strip() or os.environ.get("META_FB_PAGE_TOKEN", "").strip())
     summary_text = (
         f"✨ <b>Dein Entwurf ist fertig – schau mal drüber!</b>\n\n"
         f"📚 <b>Buch:</b> {html.escape(book['title'])} ({html.escape(book['price_eur'])})\n"
@@ -587,17 +618,48 @@ def cmd_render(args: argparse.Namespace) -> None:
     if has_pin_api:
         action_rows = [
             [{"text": "📅 Für heute Abend (19:45 Uhr) einplanen", "callback_data": f"pub_slot:{draft_id}"}],
-            [{"text": "🚀 Jetzt sofort posten (IG + Pinterest)", "callback_data": f"pub_now:{draft_id}:both"}],
-            [
+        ]
+        if has_fb:
+            action_rows.append([{"text": "🚀 Jetzt auf IG + Facebook + Pinterest", "callback_data": f"pub_now:{draft_id}:all"}])
+            action_rows.append([{"text": "📲 Jetzt sofort (Instagram + Facebook)", "callback_data": f"pub_now:{draft_id}:ig_fb"}])
+            action_rows.append([
+                {"text": "📷 Nur Instagram", "callback_data": f"pub_now:{draft_id}:ig"},
+                {"text": "📘 Nur Facebook", "callback_data": f"pub_now:{draft_id}:fb"},
+            ])
+            action_rows.append([{"text": "📌 Nur Pinterest (API)", "callback_data": f"pub_now:{draft_id}:pin"}])
+        else:
+            action_rows.append([{"text": "🚀 Jetzt sofort posten (IG + Pinterest)", "callback_data": f"pub_now:{draft_id}:both"}])
+            action_rows.append([
                 {"text": "📷 Nur sofort auf Instagram", "callback_data": f"pub_now:{draft_id}:ig"},
                 {"text": "📌 Nur Pinterest (API)", "callback_data": f"pub_now:{draft_id}:pin"},
-            ],
-        ]
+            ])
         if args.format == "reel":
             action_rows.append([{"text": "🧪 Als Test-Reel posten (erst nur Nicht-Follower)", "callback_data": f"pub_now:{draft_id}:ig_trial"}])
         action_rows.append([{"text": "📌 Pinterest-Pin öffnen (vorausgefüllt)", "url": pinterest_create_url}])
     else:
-        if args.format == "reel":
+        if has_fb:
+            if args.format == "reel":
+                action_rows = [
+                    [{"text": "📅 IG + FB für heute Abend (19:45 Uhr) einplanen", "callback_data": f"pub_slot:{draft_id}"}],
+                    [{"text": "🎬 Jetzt auf Instagram + Facebook posten", "callback_data": f"pub_now:{draft_id}:ig_fb"}],
+                    [
+                        {"text": "📷 Nur IG-Reel", "callback_data": f"pub_now:{draft_id}:ig"},
+                        {"text": "📘 Nur FB-Reel", "callback_data": f"pub_now:{draft_id}:fb"},
+                    ],
+                    [{"text": "🧪 Als IG Test-Reel posten (erst nur Nicht-Follower)", "callback_data": f"pub_now:{draft_id}:ig_trial"}],
+                    [{"text": "📌 Pinterest-Pin öffnen (vorausgefüllt)", "url": pinterest_create_url}],
+                ]
+            else:
+                action_rows = [
+                    [{"text": "📅 IG + FB für heute Abend (19:45 Uhr) einplanen", "callback_data": f"pub_slot:{draft_id}"}],
+                    [{"text": "🚀 Jetzt sofort auf Instagram + Facebook", "callback_data": f"pub_now:{draft_id}:ig_fb"}],
+                    [
+                        {"text": "📷 Nur Instagram", "callback_data": f"pub_now:{draft_id}:ig"},
+                        {"text": "📘 Nur Facebook", "callback_data": f"pub_now:{draft_id}:fb"},
+                    ],
+                    [{"text": "📌 Pinterest-Pin öffnen (vorausgefüllt)", "url": pinterest_create_url}],
+                ]
+        elif args.format == "reel":
             action_rows = [
                 [{"text": "📅 Reel für heute Abend (19:45 Uhr) einplanen", "callback_data": f"pub_slot:{draft_id}"}],
                 [{"text": "📷 Als normales Reel posten", "callback_data": f"pub_now:{draft_id}:ig"}],
@@ -648,7 +710,11 @@ def cmd_publish(args: argparse.Namespace) -> None:
     results: List[str] = []
 
     is_trial = (platforms == "ig_trial")
-    if platforms in ("both", "ig", "ig_trial"):
+    do_ig = platforms in ("both", "all", "ig_fb", "ig", "ig_trial")
+    do_fb = platforms in ("all", "ig_fb", "fb")
+    do_pin = platforms in ("both", "all", "pin")
+
+    if do_ig:
         ig_token = os.environ["META_ACCESS_TOKEN"].strip()
         ig_user_id = os.environ["META_IG_USER_ID"].strip()
         if draft["format"] == "reel":
@@ -678,8 +744,38 @@ def cmd_publish(args: argparse.Namespace) -> None:
                 except Exception as e:
                     results.append(f"⚠️ Begleit-Story fehlgeschlagen: {html.escape(str(e))}")
 
+    if do_fb:
+        fb_page_id = os.environ.get("META_FB_PAGE_ID", "").strip()
+        fb_token = (os.environ.get("META_FB_PAGE_TOKEN") or os.environ.get("META_ACCESS_TOKEN") or "").strip()
+        fb_caption = _build_facebook_caption(copy.get("ig_caption", ""), book)
+        try:
+            if not fb_token:
+                raise RuntimeError("META_FB_PAGE_TOKEN / META_ACCESS_TOKEN fehlt.")
+            if draft["format"] == "reel":
+                local_reel = os.path.join(REPO_ROOT, "docs", "media", args.draft_id, "reel.mp4")
+                res_fb = publish_facebook_reel(
+                    fb_page_id, fb_token, draft["ig_urls"][0], fb_caption,
+                    local_video_path=local_reel if os.path.exists(local_reel) else None,
+                )
+            elif len(draft["ig_urls"]) == 1:
+                res_fb = publish_facebook_single(fb_page_id, fb_token, draft["ig_urls"][0], fb_caption)
+            else:
+                res_fb = publish_facebook_carousel(fb_page_id, fb_token, draft["ig_urls"], fb_caption)
+            results.append(f"✅ Facebook-Seite veröffentlicht inkl. Amazon-Link (Post-ID: <code>{html.escape(str(res_fb.get('id', '')))}</code>)")
+
+            if draft.get("story_url"):
+                try:
+                    res_fb_st = publish_facebook_story(fb_page_id, fb_token, image_url=draft["story_url"])
+                    results.append(f"✅ Facebook Story mitveröffentlicht (Story-ID: <code>{html.escape(str(res_fb_st.get('id', '')))}</code>)")
+                except Exception as e:
+                    results.append(f"⚠️ Facebook Story fehlgeschlagen: {html.escape(str(e))}")
+        except Exception as e:
+            if platforms == "fb":
+                raise
+            results.append(f"⚠️ Facebook-Veröffentlichung fehlgeschlagen: {html.escape(str(e))}")
+
     pin_token = os.environ.get("PINTEREST_ACCESS_TOKEN", "").strip()
-    if platforms in ("both", "pin"):
+    if do_pin:
         if not pin_token:
             results.append("ℹ️ Pinterest-API ist nicht freigeschaltet – nutze einfach den vorausgefüllten Pinterest-Button unten.")
         else:
@@ -1000,6 +1096,16 @@ def cmd_publish_story(args: argparse.Namespace) -> None:
         meta = json.load(f)
 
     res = publish_instagram_story(ig_user_id, ig_token, image_url=meta["story_url"])
+    fb_line = ""
+    fb_page_id = os.environ.get("META_FB_PAGE_ID", "").strip()
+    fb_token = (os.environ.get("META_FB_PAGE_TOKEN") or ig_token or "").strip()
+    if fb_page_id and fb_token:
+        try:
+            res_fb_st = publish_facebook_story(fb_page_id, fb_token, image_url=meta["story_url"])
+            fb_line = f"\n✅ Facebook Story mitveröffentlicht (ID: <code>{html.escape(str(res_fb_st.get('id', '')))}</code>)"
+        except Exception as e:
+            fb_line = f"\n⚠️ Facebook Story fehlgeschlagen: {html.escape(str(e))}"
+
     meta["status"] = "published"
     meta["published_at"] = _now_berlin_str()
     with open(draft_path, "w", encoding="utf-8") as f:
@@ -1028,7 +1134,7 @@ def cmd_publish_story(args: argparse.Namespace) -> None:
     _tg_call(
         tg_token,
         "sendMessage",
-        {"chat_id": meta["chat_id"], "text": f"✅ Story veröffentlicht (ID: <code>{html.escape(str(res.get('id', '')))}</code>)", "parse_mode": "HTML"},
+        {"chat_id": meta["chat_id"], "text": f"✅ Story veröffentlicht (ID: <code>{html.escape(str(res.get('id', '')))}</code>){fb_line}", "parse_mode": "HTML"},
     )
 
 
@@ -1131,7 +1237,7 @@ def main() -> None:
 
     pub = sub.add_parser("publish")
     pub.add_argument("--draft-id", required=True)
-    pub.add_argument("--platforms", default="both", choices=["both", "ig", "ig_trial", "pin"])
+    pub.add_argument("--platforms", default="both", choices=["both", "all", "ig_fb", "ig", "ig_trial", "fb", "pin"])
 
     dsd = sub.add_parser("daily-story-draft")
     dsd.add_argument("--chat-id", default="")

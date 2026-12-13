@@ -384,7 +384,10 @@ async function handleTelegram(request, env) {
     if (data.startsWith("pub_now:")) {
       const [, draftId, platforms] = data.split(":");
       const platLabel =
-        platforms === "both" ? "Instagram + Pinterest"
+        platforms === "all" ? "Instagram + Facebook + Pinterest"
+        : platforms === "ig_fb" ? "Instagram + Facebook"
+        : platforms === "fb" ? "Facebook"
+        : platforms === "both" ? "Instagram + Pinterest"
         : platforms === "ig_trial" ? "Instagram als Test-Reel (Trial)"
         : platforms === "ig" ? "Instagram"
         : "Pinterest";
@@ -448,7 +451,7 @@ async function handleTelegram(request, env) {
       const storyId = data.split(":")[1];
       await tgApi(env, "sendMessage", {
         chat_id: chatId,
-        text: "🚀 Alles klar! Deine Story wird jetzt auf Instagram hochgeladen (Bestätigung folgt gleich)…",
+        text: "🚀 Alles klar! Deine Story wird jetzt hochgeladen (Bestätigung folgt gleich)…",
         reply_markup: MAIN_KEYBOARD,
       });
       await triggerGitHub(env, "publish_story", { story_id: storyId });
