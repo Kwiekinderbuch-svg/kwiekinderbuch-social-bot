@@ -216,29 +216,30 @@ def _build_varied_fallback(
             ),
         ]
     elif focus == "book_launch":
-        badge = f"Band {book.get('band', '1')} · K wie Kinderbuch" if book.get("band") else "Neu · K wie Kinderbuch"
+        band_raw = str(book.get("band") or "").strip()
+        badge = f"NEUERSCHEINUNG · BAND {band_raw}" if band_raw.isdigit() else "NEUERSCHEINUNG · NEUES BUCH"
         launch_hooks = {
             "tiere": [
-                "Für kleine Tier- & Staun-Entdecker!",
-                "Tierischer Vorlesespaß von A bis Z",
+                "Neu erschienen: Unser Tiere-ABC!",
+                "Endlich da: Das neue Tiere-Buch!",
             ],
             "berufe": [
-                "Wer macht was? Berufe spielerisch entdecken!",
-                "Für neugierige Entdecker ab dem Kindergarten",
+                "Neu erschienen: Unser Berufe-ABC!",
+                "Endlich da: Das neue Berufe-Buch!",
             ],
             "fahrzeuge": [
-                "Für alle kleinen Baustellen- & Blaulicht-Fans!",
-                "Vollgas beim Entdecken von A bis Z!",
+                "Neu erschienen: Unser Fahrzeuge-ABC!",
+                "Endlich da: Das neue Fahrzeuge-Buch!",
             ],
         }
         headline = random.choice(
             launch_hooks.get(book_key)
             or [
-                f"52 Seiten Staunen: Unser {book.get('short_name', 'ABC')}-Buch!",
-                f"Für gemeinsame Vorlesemomente: {book.get('short_name', 'ABC')}!",
+                f"Neu erschienen: Unser {book.get('short_name', 'ABC')}-Buch!",
+                f"Endlich da: Das neue {book.get('short_name', 'ABC')}-Buch!",
             ]
         )
-        subline = "26 Buchstaben- & 26 Bildseiten · Mitmach-Buch für Kinder"
+        subline = "Unser neues Buch · 52 ABC-Seiten zum Entdecken"
         hash_key = book_key if book_key in hash_sets else "general_books"
         bodies = [
             (
@@ -457,7 +458,7 @@ def build_post_copy(
     )
 
     focus_guidance = {
-        "book_launch": "Fokus NEUE BUCHVORSTELLUNG: Stelle genau dieses Buch begeisternd, herzlich und greifbar vor (Aufbau: Titel/Thema, Doppelseiten-Prinzip links 3 Sätze + rechts Bild + Mitmach-Frage, Preis 11,99 €, klare Einladung zum Kommentieren).",
+        "book_launch": "Fokus NEUE BUCHVORSTELLUNG (BUCH-NEUVERÖFFENTLICHUNG): Es MUSS auf den ersten Blick erkennbar sein, dass dieses Buch GANZ NEU erschienen ist! Schreibe in 'badge' zwingend 'NEUERSCHEINUNG' (z. B. 'NEUERSCHEINUNG · BAND 3') und mache auch in 'headline' sofort klar, dass ein neues Buch veröffentlicht wurde (z. B. 'Neu erschienen: Unser Fahrzeuge-ABC!' oder 'Endlich da: Unser neues Kinderbuch!'). Erkläre in der Caption herzlich das Konzept (52 ABC-Seiten, 3-Satz-Prinzip + Mitmach-Frage), den Preis 11,99 € (nur in der Caption!) und lade zum Kommentieren ein.",
         "wip": "Fokus WORK IN PROGRESS: Nimm die Follower authentisch mit hinter die Kulissen (1. Idee & Wortwahl -> 2. 3-Satz-Struktur & Mitmach-Frage -> 3. Illustration & Seitenlayout -> 4. Probedruck & Kinder-Check). Stelle am Ende eine Frage zur Entstehung.",
         "story_kevin": f"Fokus EINZELVORSTELLUNG KEVIN: Schreibe in der Ich-Perspektive als Kevin Müllerschön (und erwähne kurz Kumpel Jan): {json.dumps(kb.get('founders_individual', {}).get('kevin', {}), ensure_ascii=False)}",
         "story_jan": f"Fokus EINZELVORSTELLUNG JAN: Schreibe in der Ich-Perspektive als Jan Frenz (und erwähne kurz Kumpel Kevin): {json.dumps(kb.get('founders_individual', {}).get('jan', {}), ensure_ascii=False)}",
@@ -492,7 +493,7 @@ VERIFIZIERTE WISSENSBASIS:
 - Hinweis von Kevin: {user_note or 'keiner'}
 
 4. REICHWEITEN-HOOKS FÜR ELTERN, GROSSELTERN & KITAS:
-   - Die `headline` auf Bild 1 muss sofort neugierig machen oder eine Alltagssituation ansprechen (z. B. Vorlesen am Abend, Baustellen-Fans, Sprachförderung ohne Schulgefühl, Geschenkidee/Mitbringsel) – NICHT bloß trocken „Neu: Buch X“ schreiben.
+   - Die `headline` auf Bild 1 muss sofort neugierig machen oder eine Alltagssituation ansprechen (z. B. Vorlesen am Abend, Baustellen-Fans, Sprachförderung ohne Schulgefühl, Geschenkidee/Mitbringsel) – bei Fokus 'book_launch' MUSS zusätzlich sofort sichtbar sein, dass ein brandneues Buch erschienen ist (z. B. „Neu erschienen: Unser Fahrzeuge-ABC!“ oder „Endlich da: Das neue Tiere-Buch!“).
    - Verwende als `cta` eine echte Frage an Eltern/Großeltern + Bio-Link-Hinweis (kein „Wir senden automatisch per DM“ versprechen!).
 
 FORMATVORGABEN:

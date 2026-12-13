@@ -171,9 +171,9 @@ def analyze_clips_with_gemini(
     short_n = (book.get("short_name") or "Kinderbuch").lower()
     hook_defaults = {
         "book_launch": (
-            f"Dein Kind liebt {book.get('short_name', 'Entdecken')}? Dann schau das!"
+            f"Neues Buch für kleine {book.get('short_name', 'Entdecker')}-Fans!"
             if short_n in ("tiere", "berufe", "fahrzeuge")
-            else "So lernt dein Kind Wörter ganz ohne Druck"
+            else "Unser neues Kinderbuch ist endlich da!"
         ),
         "wip": "So entsteht ein Kinderbuch wirklich",
         "story_kevin": "Warum wir als Ingenieure Kinderbücher machen",
@@ -212,6 +212,12 @@ def analyze_clips_with_gemini(
     abc_map = kb.get("books_content", {}).get(book_key) or {}
     abc_list_str = ", ".join(f"{l}={p[0]}" for l, p in sorted(abc_map.items()) if p) if abc_map else ""
 
+    launch_rule = (
+        " BEI NEUER BUCHVORSTELLUNG (book_launch) PFLICHT: Der `hook_text` MUSS unübersehbar machen, dass es eine Buch-Neuerscheinung / ein brandneues Kinderbuch ist, UND Neugier wecken – z. B. „Neues Buch für kleine Bagger-Fans!“, „Neu erschienen: Tier-ABC zum Mitmachen!“ oder „Endlich da: Unser neues Kinderbuch!“."
+        if focus == "book_launch"
+        else ""
+    )
+
     prompt = f"""Du bist Video-Cutter für das Kinderbuch-Projekt 'K wie Kinderbuch' (Buch: {book['title']}).
 {focus_hint}
 Hinweis von Kevin: {user_note or 'keiner'}.
@@ -220,7 +226,7 @@ Hinweis von Kevin: {user_note or 'keiner'}.
 Analysiere ALLE Clips (Bild + gesprochener Ton!) und erstelle einen packenden, dynamischen Reel-Schnitt für maximale Watchtime (Gesamtziel 7–15 Sekunden ohne Sprache bzw. 11–24 Sekunden mit Sprache).
 STRENGE REGELN:
 1. SEKUNDE 0–1 MUSS SOFORT IN DER AKTION STARTEN (EXTREM WICHTIG!): Überspringe das geschlossene Buchcover am Anfang komplett! Setze `start_sec` EXAKT dann, wenn das Buch bereits aufgeklappt wird oder offen vor der Kamera liegt – NIEMALS auf Sekunden mit geschlossenem Cover oder grauem Streifen „Nicht zum Wiederverkauf bestimmt“. Lieber 1–2 Sekunden später ins Video schneiden als mit einem geschlossenen Deckel starten!
-2. SCROLL-STOPPER-HOOK (`hook_text`, max. 7 Wörter, OHNE Emojis!): Schreibe KEINEN langweiligen Buchtitel oder Seitennamen (VERBOTEN sind Titel wie „I wie ICE im Fahrzeuge-ABC!“ oder „Neues Fahrzeuge-ABC“) und verwende KEINE Emojis. Formuliere stattdessen einen psychologischen Eltern-Hook, der sofort Neugier weckt, z. B.: „Dein Kind liebt Züge & Bagger? Schau hin!“, „So lernt dein Kind Artikel ganz ohne Druck“, „Warum immer genau 3 Sätze pro Seite?“ oder „Darum lieben Kita-Kinder diese Doppelseiten“.
+2. SCROLL-STOPPER-HOOK (`hook_text`, max. 7 Wörter, OHNE Emojis!): Schreibe KEINEN trockenen Seitennamen wie „I wie ICE im Fahrzeuge-ABC!“ und verwende KEINE Emojis. Formuliere stattdessen einen psychologischen Eltern-Hook, der sofort Neugier weckt, z. B.: „Dein Kind liebt Züge & Bagger? Schau hin!“, „So lernt dein Kind Artikel ganz ohne Druck“, „Warum immer genau 3 Sätze pro Seite?“ oder „Darum lieben Kita-Kinder diese Doppelseiten“.{launch_rule}
 3. Schneide verwackelte Enden, lange Denkpausen oder Versprecher komplett weg.
 4. BUCHSEITEN-TREUE (EXTREM WICHTIG!): Achte genau darauf, welche aufgeschlagene Buchseite (z. B. "L wie Lastkraftwagen") bzw. welches Motiv wirklich im Video gezeigt oder vorgelesen wird (auch falls die Seite im Video gedreht oder auf dem Kopf steht!). Trage exakt diesen Buchstaben in "visible_letters" ein (z. B. ["L"]) oder [] falls keine konkrete ABC-Seite sichtbar ist. Rate niemals!
 5. UNTERTITEL BEI SPRACHE: Wenn in den gewählten Segmenten verständlich Deutsch gesprochen wird, setze "has_speech": true und transkribiere JEDE gesprochene Aussage exakt in kurzen, mobiltauglichen Untertitel-Blöcken (max. 4–6 Wörter pro Block, 100 % korrekte deutsche Rechtschreibung!) mit genauen Zeitstempeln relativ zum jeweiligen Original-Clip ("clip_index", "start_sec", "end_sec"). Wenn NICHT gesprochen wird (nur Musik/Umgebungsgeräusch), setze "has_speech": false und "subtitles": [].
@@ -298,10 +304,28 @@ def _render_hook_overlay_png(hook_text: str, out_png: str, focus: str = "peek", 
         canvas.save(out_png, "PNG")
         return out_png
 
+    y_start = 200
+    if focus == "book_launch":
+        pal = _theme_palette(book)
+        band = str((book or {}).get("band") or "").strip()
+        pill_txt = f"NEUERSCHEINUNG · BAND {band}" if band.isdigit() else "NEUERSCHEINUNG · NEUES BUCH"
+        pill_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        y_pill_bot = _draw_pill(
+            pill_layer, W // 2, 138, pill_txt,
+            fill=pal["highlight"], text_color=TEXT_DARK, font_size=22, pad_x=24, pad_y=8,
+        )
+        # Weicher Tropfschatten hinter der Release-Pill fuer Videos
+        p_sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        p_sh.paste((10, 18, 20, 165), (0, 4), pill_layer.split()[3])
+        p_sh = p_sh.filter(ImageFilter.GaussianBlur(8))
+        canvas.alpha_composite(p_sh)
+        canvas.alpha_composite(pill_layer)
+        y_start = max(210, y_pill_bot + 16)
+
     # Weicher Kontrast-Schatten hinter der nativen weissen Instagram-Typo (kein Kasten!)
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     sd = ImageDraw.Draw(sh)
-    y = 200
+    y = y_start
     for ln in lines:
         tb = sd.textbbox((0, 0), ln, font=f_hook)
         lx = (W - (tb[2] - tb[0])) // 2
@@ -311,7 +335,7 @@ def _render_hook_overlay_png(hook_text: str, out_png: str, focus: str = "peek", 
     canvas.alpha_composite(sh)
 
     d = ImageDraw.Draw(canvas)
-    y = 200
+    y = y_start
     for ln in lines:
         tb = d.textbbox((0, 0), ln, font=f_hook)
         lx = (W - (tb[2] - tb[0])) // 2
@@ -404,6 +428,7 @@ def _render_pdf_broll_png(
     book: Dict[str, Any],
     abc_sample: Optional[Dict[str, Any]],
     out_png: str,
+    focus: str = "peek",
 ) -> Optional[str]:
     """Erzeugt eine scharfe 9:16 B-Roll-Szene aus der Original-PDF-Illustration oder 2x2-Galerie."""
     W, H = 1080, 1920
@@ -423,7 +448,11 @@ def _render_pdf_broll_png(
     ImageDraw.Draw(over).text((500, 150), ltr, font=_load_font("display", 780, "Bold"), fill=lcol + (34,))
     canvas.alpha_composite(over)
 
-    title_pill = f"{ltr} WIE {(abc_sample or {}).get('word', 'ABC').upper()}" if pdf_matched else "52 ABC-SEITEN · ORIGINAL-BILDER"
+    if pdf_matched:
+        w_up = (abc_sample or {}).get("word", "ABC").upper()
+        title_pill = f"NEUES BUCH · {ltr} WIE {w_up}" if focus == "book_launch" else f"{ltr} WIE {w_up}"
+    else:
+        title_pill = "NEUES BUCH · 52 ABC-SEITEN" if focus == "book_launch" else "52 ABC-SEITEN · ORIGINAL-BILDER"
     _draw_pill(canvas, W // 2, 165, title_pill, fill=acc, text_color=WHITE, font_size=30, pad_x=34, pad_y=13)
     if pdf_matched:
         _paste_tilted_card_image(canvas, pdf_matched, center=(W // 2, 815), img_size=(840, 840), angle=-1.8, border=24, bottom_extra=32, radius=24)
@@ -445,7 +474,7 @@ def _render_pdf_broll_png(
     return out_png
 
 
-def _render_endcard_png(book: Dict[str, Any], out_png: str) -> str:
+def _render_endcard_png(book: Dict[str, Any], out_png: str, focus: str = "peek") -> str:
     W, H = 1080, 1920
     pal = _theme_palette(book)
     acc, acc_d, sbg, hi = pal["accent"], pal["accent_dark"], pal["soft_bg"], pal["highlight"]
@@ -454,7 +483,15 @@ def _render_endcard_png(book: Dict[str, Any], out_png: str) -> str:
     d.rectangle((0, 0, W, 520), fill=acc + (255,))
     d.ellipse((-160, 400, W + 160, 650), fill=sbg + (255,))
 
-    y = _draw_pill(canvas, W // 2, 165, _brand_band_pill(book), fill=hi, text_color=TEXT_DARK, font_size=30) + 34
+    if focus == "book_launch":
+        band = str((book or {}).get("band") or "").strip()
+        top_pill = f"NEUERSCHEINUNG · BAND {band}" if band.isdigit() else "NEUERSCHEINUNG · NEUES BUCH"
+        cta_txt = "Jetzt neu erschienen! · Link in Bio"
+    else:
+        top_pill = _brand_band_pill(book)
+        cta_txt = "Welches Motiv liebt ihr? · Link in Bio!"
+
+    y = _draw_pill(canvas, W // 2, 165, top_pill, fill=hi, text_color=TEXT_DARK, font_size=30) + 34
     f_h = _load_font("serif", 58, "Bold")
     for ln in _wrap_text(d, book.get("title", "K wie Kinderbuch"), f_h, W - 140)[:2]:
         tb = d.textbbox((0, 0), ln, font=f_h)
@@ -465,7 +502,7 @@ def _render_endcard_png(book: Dict[str, Any], out_png: str) -> str:
     if cov and os.path.exists(cov):
         _paste_3d_book_mockup(canvas, book, cov, center=(W // 2, 875), img_size=(580, 580), angle=-2.5)
 
-    _draw_pill(canvas, W // 2, 1280, "Welches Motiv liebt ihr? · Link in Bio!", fill=acc, text_color=WHITE, font_size=30, pad_x=34, pad_y=16)
+    _draw_pill(canvas, W // 2, 1280, cta_txt, fill=acc, text_color=WHITE, font_size=30, pad_x=34, pad_y=16)
     _paste_logo(canvas, W // 2, 1465, max_h=170)
     canvas.convert("RGB").save(out_png, "PNG")
     return out_png
@@ -756,14 +793,14 @@ def build_smart_reel_mp4(
 
     # Kurzer, knackiger PDF-Original-B-Roll Flash (1.25s) nur wenn Video mind. 3.8s lang ist
     if focus in ("book_launch", "peek", "grammar") and not has_speech and clip_total_dur >= 3.8:
-        broll_png = _render_pdf_broll_png(book, abc_sample, os.path.join(work_dir, "broll_pdf.png"))
+        broll_png = _render_pdf_broll_png(book, abc_sample, os.path.join(work_dir, "broll_pdf.png"), focus=focus)
         if broll_png:
             broll_mp4 = os.path.join(work_dir, "seg_broll.mp4")
             if _animate_card_mp4(broll_png, broll_mp4, dur=1.25, zoom_in=True):
                 seg_files.append(broll_mp4)
 
     # Knackige, sanft animierte Themen-Endcard (1.15s fuer schnellen Loop ohne Absprung)
-    end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"))
+    end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"), focus=focus)
     end_mp4 = os.path.join(work_dir, "seg_endcard.mp4")
     if _animate_card_mp4(end_png, end_mp4, dur=1.15, zoom_in=False):
         seg_files.append(end_mp4)
@@ -859,7 +896,7 @@ def build_photo_motion_reel_mp4(
 
     scene_dir = os.path.join(work_dir, "scenes")
     scene_pngs = render_reel_scene_cards(photo_paths, scene_dir, book, copy, focus)
-    end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"))
+    end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"), focus=focus)
 
     beat_durs = [1.7, 2.3, 2.4, 2.3, 2.1]
     all_cards = [

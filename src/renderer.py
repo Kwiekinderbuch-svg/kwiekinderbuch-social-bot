@@ -519,16 +519,25 @@ def _draw_pill(
     font_size: int = 26,
     pad_x: int = 28,
     pad_y: int = 12,
+    left_x: Optional[int] = None,
 ) -> int:
     d = ImageDraw.Draw(canvas)
     font = _load_font("body", font_size, "ExtraBold")
     tb = d.textbbox((0, 0), text, font=font)
     tw, th = tb[2] - tb[0], tb[3] - tb[1]
     pw, ph = tw + pad_x * 2, th + pad_y * 2
-    x1, y1 = center_x - pw // 2, top_y
+    x1 = left_x if left_x is not None else (center_x - pw // 2)
+    y1 = top_y
     d.rounded_rectangle((x1, y1, x1 + pw, y1 + ph), radius=ph // 2, fill=fill + (255,))
     d.text((x1 + pad_x, y1 + pad_y - tb[1]), text, font=font, fill=text_color + (255,))
     return y1 + ph
+
+
+def _launch_eyebrow(badge: str) -> str:
+    txt = (badge or "").strip().upper()
+    if any(k in txt for k in ("NEUERSCHEINUNG", "NEUVERÖFFENTLICHUNG", "NEUES BUCH", "NEU ERSCHIENEN", "NEUVORSTELLUNG")):
+        return txt
+    return f"NEUERSCHEINUNG · {txt}" if txt else "NEUERSCHEINUNG · NEUES BUCH"
 
 
 def _draw_flyer_bg(W: int, H: int, mode: str = "cream_dots") -> Image.Image:
@@ -613,6 +622,7 @@ def _render_night_canvas(
     abc_sample: Optional[Dict[str, str]] = None,
     show_3d_book: bool = False,
     hand_note: str = "",
+    eyebrow_pill: bool = False,
 ) -> Image.Image:
     """Dunkle Abend-Vorlese-Buehne (4:5 = 1080x1350)."""
     W, H = 1080, 1350
@@ -621,10 +631,14 @@ def _render_night_canvas(
     canvas = _draw_night_bg(W, H)
     d = ImageDraw.Draw(canvas)
 
-    f_eye = _load_font("body", 23, "ExtraBold")
-    d.text((68, 66), (badge or "ABEND-VORLESEZEIT").upper(), font=f_eye, fill=hi + (255,))
+    eye_txt = (badge or "ABEND-VORLESEZEIT").upper()
+    if eyebrow_pill:
+        y = _draw_pill(canvas, 0, 54, eye_txt, fill=hi, text_color=TEXT_DARK, font_size=21, pad_x=22, pad_y=7, left_x=68) + 14
+    else:
+        f_eye = _load_font("body", 23, "ExtraBold")
+        d.text((68, 66), eye_txt, font=f_eye, fill=hi + (255,))
+        y = 114
     f_ser = _load_font("serif", 52, "Bold")
-    y = 114
     for ln in _wrap_text(d, headline, f_ser, W - 310)[:2]:
         d.text((68, y), ln, font=f_ser, fill=WHITE + (255,))
         y += 64
@@ -669,6 +683,7 @@ def _render_bento_canvas(
     stat_big: str = "52",
     stat_small: str = "ABC-Seiten",
     hand_note: str = "",
+    eyebrow_pill: bool = False,
 ) -> Image.Image:
     """Modernes 4-Kachel-Bento-Raster (4:5 = 1080x1350)."""
     W, H = 1080, 1350
@@ -677,10 +692,13 @@ def _render_bento_canvas(
     canvas = Image.new("RGBA", (W, H), (244, 242, 236, 255))
     d = ImageDraw.Draw(canvas)
 
-    f_eye = _load_font("body", 22, "ExtraBold")
-    d.text((60, 48), badge.upper(), font=f_eye, fill=acc_d + (255,))
+    if eyebrow_pill:
+        y = _draw_pill(canvas, 0, 42, badge.upper(), fill=acc, text_color=WHITE, font_size=20, pad_x=20, pad_y=6, left_x=60) + 12
+    else:
+        f_eye = _load_font("body", 22, "ExtraBold")
+        d.text((60, 48), badge.upper(), font=f_eye, fill=acc_d + (255,))
+        y = 84
     f_h = _load_font("display", 48, "Bold")
-    y = 84
     for ln in _wrap_text(d, headline, f_h, W - 120)[:2]:
         d.text((60, y), ln, font=f_h, fill=TEXT_DARK + (255,))
         y += 56
@@ -745,6 +763,7 @@ def _render_typo_poster_canvas(
     abc_sample: Optional[Dict[str, str]] = None,
     big_glyph: Optional[str] = None,
     show_3d_book: bool = False,
+    eyebrow_pill: bool = False,
 ) -> Image.Image:
     """Plakatives Typo-Poster mit riesigem Wasserzeichen-Buchstaben (4:5 = 1080x1350)."""
     W, H = 1080, 1350
@@ -763,10 +782,13 @@ def _render_typo_poster_canvas(
     canvas.alpha_composite(over)
     d = ImageDraw.Draw(canvas)
 
-    f_eye = _load_font("body", 24, "ExtraBold")
-    d.text((76, 74), badge.upper(), font=f_eye, fill=acc_d + (255,))
+    if eyebrow_pill:
+        y = _draw_pill(canvas, 0, 62, badge.upper(), fill=acc, text_color=WHITE, font_size=22, pad_x=24, pad_y=8, left_x=76) + 16
+    else:
+        f_eye = _load_font("body", 24, "ExtraBold")
+        d.text((76, 74), badge.upper(), font=f_eye, fill=acc_d + (255,))
+        y = 128
     f_ser = _load_font("serif", 64, "Bold")
-    y = 128
     for ln in _wrap_text(d, headline, f_ser, W - 160)[:3]:
         d.text((76, y), ln, font=f_ser, fill=TEXT_DARK + (255,))
         y += 76
@@ -1650,6 +1672,7 @@ def _render_lifestyle_hero(
     page_label: str = "",
     cta_pill: Optional[str] = None,
     scene_key: Optional[str] = None,
+    eyebrow_pill: bool = False,
 ) -> Image.Image:
     """Native Raum-Inszenierung ohne Flyer-Kaesten: echtes Szenen-Mockup + dezente Typografie."""
     W, H = 1080, 1350
@@ -1674,11 +1697,14 @@ def _render_lifestyle_hero(
     d = ImageDraw.Draw(canvas)
     y0 = meta.get("head_top", 68)
     eye = badge.upper()
-    f_eye = _load_font("body", 23, "ExtraBold")
-    tb_e = d.textbbox((0, 0), eye, font=f_eye)
-    d.text(((W - (tb_e[2] - tb_e[0])) // 2, y0), eye, font=f_eye, fill=acc_d + (255,))
+    if eyebrow_pill:
+        y = _draw_pill(canvas, W // 2, max(44, y0 - 8), eye, fill=acc, text_color=WHITE, font_size=21, pad_x=24, pad_y=8) + 14
+    else:
+        f_eye = _load_font("body", 23, "ExtraBold")
+        tb_e = d.textbbox((0, 0), eye, font=f_eye)
+        d.text(((W - (tb_e[2] - tb_e[0])) // 2, y0), eye, font=f_eye, fill=acc_d + (255,))
+        y = y0 + 42
     f_ser = _load_font("serif", 52, "Bold")
-    y = y0 + 42
     for ln in _wrap_text(d, headline, f_ser, W - 120)[:2]:
         tb = d.textbbox((0, 0), ln, font=f_ser)
         d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_ser, fill=TEXT_DARK + (255,))
@@ -2398,7 +2424,7 @@ def render_ig_story(
     pal = _theme_palette(book, abc_sample)
     acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
 
-    if focus == "book_launch":
+    if focus == "book_launch" and layout is None:
         canvas = Image.new("RGBA", (W, H), sbg + (255,))
         v_st = pick_layout_for_focus("book_launch")
         hero = _render_book_launch_hero(
@@ -2439,11 +2465,14 @@ def render_ig_story(
                 gd.line([(0, H - 440 + i), (W, H - 440 + i)], fill=(252, 249, 242, a))
             canvas.alpha_composite(grad)
             d = ImageDraw.Draw(canvas)
-            f_e = _load_font("body", 25, "ExtraBold")
-            tb_e = d.textbbox((0, 0), badge.upper(), font=f_e)
-            d.text(((W - (tb_e[2] - tb_e[0])) // 2, 155), badge.upper(), font=f_e, fill=acc_d + (255,))
+            if focus == "book_launch":
+                y = _draw_pill(canvas, W // 2, 144, _launch_eyebrow(badge), fill=acc, text_color=WHITE, font_size=23, pad_x=28, pad_y=9) + 16
+            else:
+                f_e = _load_font("body", 25, "ExtraBold")
+                tb_e = d.textbbox((0, 0), badge.upper(), font=f_e)
+                d.text(((W - (tb_e[2] - tb_e[0])) // 2, 155), badge.upper(), font=f_e, fill=acc_d + (255,))
+                y = 205
             f_ser = _load_font("serif", 58, "Bold")
-            y = 205
             for ln in _wrap_text(d, headline, f_ser, W - 120)[:2]:
                 tb = d.textbbox((0, 0), ln, font=f_ser)
                 d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_ser, fill=TEXT_DARK + (255,))
@@ -3141,34 +3170,35 @@ def _render_book_launch_hero(
     W, H = 1080, 1350
     pal = _theme_palette(book, abc_sample)
     acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
+    launch_badge = _launch_eyebrow(badge)
 
     if variant == "launch_lifestyle":
         return _render_lifestyle_hero(
-            book=book, photo_path=photo_path, badge=badge, headline=headline,
-            subline=subline, page_label=page_label, cta_pill=cta_pill,
+            book=book, photo_path=photo_path, badge=launch_badge, headline=headline,
+            subline=subline, page_label=page_label, cta_pill=cta_pill, eyebrow_pill=True,
         )
 
     if variant == "launch_night":
         return _render_night_canvas(
-            photo_path=photo_path, badge=badge, headline=headline, subline=subline,
+            photo_path=photo_path, badge=launch_badge, headline=headline, subline=subline,
             book=book, page_label=page_label, cta_pill=cta_pill or "Link in unserer Bio!",
-            abc_sample=abc_sample, show_3d_book=True, hand_note="Abend-Neuheit von uns:",
+            abc_sample=abc_sample, show_3d_book=True, hand_note="Neu erschienen von uns:", eyebrow_pill=True,
         )
 
     if variant == "launch_bento":
         b_band = f"BAND {(book or {}).get('band', '1')}" if (book or {}).get("band") else "NEU!"
         return _render_bento_canvas(
-            photo_path=photo_path, badge=badge, headline=headline, subline=subline,
+            photo_path=photo_path, badge=launch_badge, headline=headline, subline=subline,
             book=book, page_label=page_label, cta_pill=cta_pill or "Alle Bände in der Bio",
-            abc_sample=abc_sample, stat_big=b_band, stat_small="52 ABC-Seiten", hand_note="Neu bei uns:",
+            abc_sample=abc_sample, stat_big=b_band, stat_small="Neues Buch · 52 S.", hand_note="Neu erschienen:", eyebrow_pill=True,
         )
 
     if variant == "launch_poster":
         matched_ltr = (abc_sample or {}).get("letter") if (abc_sample or {}).get("is_page_matched") else "K"
         return _render_typo_poster_canvas(
-            photo_path=photo_path, badge=badge, headline=headline, subline=subline,
+            photo_path=photo_path, badge=launch_badge, headline=headline, subline=subline,
             book=book, page_label=page_label, cta_pill=cta_pill or "Link in der Bio",
-            abc_sample=abc_sample, big_glyph=matched_ltr, show_3d_book=True,
+            abc_sample=abc_sample, big_glyph=matched_ltr, show_3d_book=True, eyebrow_pill=True,
         )
 
     if variant == "launch_split":
@@ -3178,11 +3208,8 @@ def _render_book_launch_hero(
         d = ImageDraw.Draw(canvas)
         d.rectangle((500, 0, 512, H), fill=hi + (255,))
 
-        f_eye = _load_font("body", 22, "ExtraBold")
-        eye_txt = "NEUVORSTELLUNG" if badge.upper().startswith("BAND") else badge.upper()
-        d.text((552, 74), eye_txt, font=f_eye, fill=hi + (255,))
+        y = _draw_pill(canvas, 0, 62, launch_badge, fill=hi, text_color=TEXT_DARK, font_size=19, pad_x=18, pad_y=7, left_x=552) + 14
         f_ser = _load_font("serif", 46, "Bold")
-        y = 122
         for ln in _wrap_text(d, headline, f_ser, W - 590)[:3]:
             d.text((552, y), ln, font=f_ser, fill=WHITE + (255,))
             y += 58
@@ -3206,12 +3233,9 @@ def _render_book_launch_hero(
         canvas = Image.new("RGBA", (W, H), (253, 251, 246, 255))
         d = ImageDraw.Draw(canvas)
         d.rectangle((0, 0, W, 16), fill=acc + (255,))
-        f_eye = _load_font("body", 24, "ExtraBold")
-        tb_e = d.textbbox((0, 0), badge.upper(), font=f_eye)
-        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 58), badge.upper(), font=f_eye, fill=acc_d + (255,))
+        y = _draw_pill(canvas, W // 2, 50, launch_badge, fill=acc, text_color=WHITE, font_size=22, pad_x=26, pad_y=8) + 16
 
         f_ser = _load_font("serif", 58, "Bold")
-        y = 108
         for ln in _wrap_text(d, headline, f_ser, W - 140)[:2]:
             tb = d.textbbox((0, 0), ln, font=f_ser)
             d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_ser, fill=TEXT_DARK + (255,))
@@ -3246,13 +3270,9 @@ def _render_book_launch_hero(
     canvas.alpha_composite(halo)
     d = ImageDraw.Draw(canvas)
 
-    f_eye = _load_font("body", 24, "ExtraBold")
-    eye = badge.upper()
-    tb_e = d.textbbox((0, 0), eye, font=f_eye)
-    d.text(((W - (tb_e[2] - tb_e[0])) // 2, 54), eye, font=f_eye, fill=hi + (255,))
+    y = _draw_pill(canvas, W // 2, 46, launch_badge, fill=hi, text_color=TEXT_DARK, font_size=22, pad_x=26, pad_y=8) + 14
 
     f_h = _load_font("display", 58, "Bold")
-    y = 104
     for ln in _wrap_text(d, headline, f_h, W - 120)[:2]:
         tb = d.textbbox((0, 0), ln, font=f_h)
         lx = (W - (tb[2] - tb[0])) // 2
@@ -3906,10 +3926,11 @@ def render_reel_scene_cards(
                 out_path=p0,
                 book=book,
                 headline=copy.get("headline", book.get("title", "")),
-                badge=(copy.get("badge") or _brand_band_pill(book)),
-                cta_text="Schau mit uns ins Buch!",
-                subtext=copy.get("subline", "52 ABC-Seiten · 26 Buchstaben & 26 bunte Bilder"),
+                badge=_launch_eyebrow(copy.get("badge") or _brand_band_pill(book)),
+                cta_text="Neu erschienen · Schau rein!",
+                subtext=copy.get("subline", "Unser neues Buch · 52 ABC-Seiten"),
                 layout="story_lifestyle",
+                focus="book_launch",
                 abc_sample=abc,
             )
         else:
@@ -3918,7 +3939,7 @@ def render_reel_scene_cards(
             if c0.getpixel((10, 500))[:3] == acc:
                 d0.ellipse((-180, -140, 420, 460), fill=acc_d + (140,))
                 d0.ellipse((W - 360, H - 520, W + 160, H), fill=acc_d + (120,))
-            _draw_pill(c0, W // 2, 160, (copy.get("badge") or _brand_band_pill(book)).upper(), fill=hi, text_color=TEXT_DARK, font_size=26, pad_x=28, pad_y=10)
+            _draw_pill(c0, W // 2, 160, _launch_eyebrow(copy.get("badge") or _brand_band_pill(book)), fill=hi, text_color=TEXT_DARK, font_size=26, pad_x=28, pad_y=10)
             f0 = _load_font("serif", 62, "Bold")
             y0 = 232
             for ln in _wrap_text(d0, copy.get("headline", book.get("title", "")), f0, W - 130)[:2]:
@@ -3931,8 +3952,8 @@ def render_reel_scene_cards(
             rb1, rb2 = _band_badge_lines(book)
             _draw_starburst_badge(c0, 885, 610, 84, rb1, rb2)
             d0 = ImageDraw.Draw(c0)
-            d0.text((92, 1295), "Schau mit uns rein:", font=_load_font("hand", 54, "Bold"), fill=hi + (255,))
-            sub0 = copy.get("subline", "52 ABC-Seiten · 26 Buchstaben & 26 bunte Bilder")
+            d0.text((92, 1295), "Unser neues Buch ist da:", font=_load_font("hand", 54, "Bold"), fill=hi + (255,))
+            sub0 = copy.get("subline", "Unser neues Buch · 52 ABC-Seiten")
             for idx, ln in enumerate(_wrap_text(d0, sub0, _load_font("body", 32, "Bold"), W - 180)[:2]):
                 d0.text((92, 1372 + idx * 44), ln, font=_load_font("body", 32, "Bold"), fill=WHITE + (255,))
             c0.convert("RGB").save(p0, "PNG")
@@ -3942,7 +3963,7 @@ def render_reel_scene_cards(
         c1 = Image.new("RGBA", (W, H), sbg + (255,))
         d1 = ImageDraw.Draw(c1)
         d1.rectangle((0, 0, W, 24), fill=acc + (255,))
-        d1.text((80, 145), "ECHTER EINBLICK INS BUCH", font=_load_font("body", 25, "ExtraBold"), fill=acc_d + (255,))
+        d1.text((80, 145), "NEUERSCHEINUNG · ECHTER EINBLICK", font=_load_font("body", 25, "ExtraBold"), fill=acc_d + (255,))
         y1 = 195
         for ln in _wrap_text(d1, f"So sieht „{book.get('short_name', 'unser ABC')}“ in echt aus", _load_font("serif", 54, "Bold"), W - 150)[:2]:
             d1.text((80, y1), ln, font=_load_font("serif", 54, "Bold"), fill=TEXT_DARK + (255,))
@@ -4224,7 +4245,11 @@ def render_reel_cover(
         # Sauberes Themen-Band oben & dezenter Reel-Hinweis unten im 9:16-Reels-Tab (ausserhalb 4:5-Raster!)
         d.rectangle((0, 0, W, 22), fill=acc + (255,))
         f_tab = _load_font("body", 24, "ExtraBold")
-        tab_t = f"K WIE KINDERBUCH · {book.get('short_name', 'ABC').upper()}"
+        tab_t = (
+            "NEUERSCHEINUNG · K WIE KINDERBUCH"
+            if focus == "book_launch"
+            else f"K WIE KINDERBUCH · {book.get('short_name', 'ABC').upper()}"
+        )
         tb_t = d.textbbox((0, 0), tab_t, font=f_tab)
         luma = 0.299 * bg_top[0] + 0.587 * bg_top[1] + 0.114 * bg_top[2]
         is_dark = luma < 165
