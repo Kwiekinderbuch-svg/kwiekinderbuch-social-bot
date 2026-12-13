@@ -1,0 +1,60 @@
+{
+  "draft_id": "d_20261213160603_2elx",
+  "chat_id": "9090186025",
+  "format": "reel",
+  "layout": "launch_spotlight",
+  "book_key": "fahrzeuge",
+  "custom_book": "",
+  "focus": "book_launch",
+  "music": "on",
+  "file_ids": [
+    "BAACAgIAAxkBAAIBeWsewlh9f94Okb_7faeeVsr_7X4KAAKHvAAC93f4SEV2xGA2AAHITT0E",
+    "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+    "AgACAgIAAxkBAAN3ax3LLPRZtMUOMHQvQfEgQGB3qPsAAigiaxv3d_BIXin-Rul4p5YBAAMCAAN3AAM9BA"
+  ],
+  "file_id": "BAACAgIAAxkBAAIBeWsewlh9f94Okb_7faeeVsr_7X4KAAKHvAAC93f4SEV2xGA2AAHITT0E",
+  "user_note": "",
+  "cut_summary": "Das Video startet direkt beim Aufblättern des Buches auf die ICE-Doppelseite und zeigt den schnellen Zug im Detail.",
+  "book": {
+    "band": 3,
+    "title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "short_name": "Fahrzeuge",
+    "status": "live",
+    "asin": "B0HGQF4626",
+    "amazon_url": "https://www.amazon.de/dp/B0HGQF4626",
+    "price_eur": "11,99 €",
+    "dm_keyword": "FAHRZEUGE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "Neu: Unser Fahrzeuge-ABC",
+    "headline": "Kleine Fahrzeug-Fans aufgepasst!",
+    "subline": "Spielerisch Buchstaben mit spannenden Fahrzeugen entdecken.",
+    "ig_caption": "Hi ihr Lieben 💛📚 heute möchten wir euch unser neues Fahrzeuge-ABC vorstellen! Wie ihr seht, blättern wir gerade direkt auf die Seite mit dem ICE – da schlagen kleine Kinderherzen direkt höher 🚄 Auf insgesamt 52 ABC-Seiten entdecken kleine Weltentdecker mit Fahrzeugen von A bis Z ihre Welt. Dabei setzen wir auf eine bewährte 3-Satz-Struktur: Satz 1 beschreibt das Fahrzeug mit Artikel im Singular, Satz 2 knüpft mit einem Pronomen an und Satz 3 zeigt den Plural oder eine spannende Eigenschaft. Das gibt Kindern Sicherheit, lädt zum Mitsprechen ein und fördert ganz nebenbei die Sprachentwicklung, ohne sich nach Schule anzuhören. Auf jeder Seite wartet außerdem eine liebevolle Mitmach-Frage wie hier beim ICE, um gemeinsam ins Gespräch zu kommen 🤝 Das Buch ist für 11,99 € erhältlich und eignet sich wunderbar als Geschenkidee für unter den Weihnachtsbaum sowie für gemütliche Vorlesestunden im Advent 🎄✨ 💬 Bagger, Polizei oder Traktor – welches Fahrzeug gewinnt bei euch? Schreib’s in die Kommentare! 🔗 Den Amazon-Link zu unserem Fahrzeuge-Buch findest du in unserer Bio.\n\nEuer Jan und Kevin ☺️\n\n#kinderbuch #fahrzeuge #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "K wie Kinderbuch: Mein erstes Fahrzeuge-ABC für kleine Weltentdecker",
+    "pin_description": "Entdecke unser neues Fahrzeuge-ABC! Mit 52 liebevoll gestalteten ABC-Seiten, klarer 3-Satz-Struktur und spannenden Mitmach-Fragen lernen Kinder spielerisch Buchstaben und Fahrzeuge kennen. Die perfekte Geschenkidee für kleine Entdecker.",
+    "pin_bullets": [
+      "52 ABC-Seiten",
+      "Klare 3-Satz-Struktur",
+      "Mit spannenden Mitmach-Fragen"
+    ],
+    "abc_sample": {
+      "letter": "I",
+      "word": "ICE",
+      "text": "Der ICE ist ein Zug und fährt auf Schienen. ICE steht für Intercity-Express. Intercity-Expresse erreichen Geschwindigkeiten von über 300km/h.",
+      "task": "Bist du schon mit dem ICE mitgefahren?",
+      "book_key": "fahrzeuge",
+      "pdf_image": "/home/runner/work/kwiekinderbuch-social-bot/kwiekinderbuch-social-bot/assets/pdf_pages/fahrzeuge/I.jpg",
+      "is_page_matched": true
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213160603_2elx/reel.mp4"
+  ],
+  "reel_cover_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213160603_2elx/reel_cover.jpg",
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213160603_2elx/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213160603_2elx/ig_story.jpg",
+  "status": "pending_approval"
+}
