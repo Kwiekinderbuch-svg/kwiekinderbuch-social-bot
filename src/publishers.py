@@ -3,6 +3,7 @@
 Veroeffentlicht freigegebene Beitraege auf Instagram (Meta Graph API v21.0)
 und Pinterest (Pinterest API v5).
 """
+import json
 import time
 from typing import Any, Dict, List, Optional
 import requests
@@ -124,6 +125,7 @@ def publish_instagram_reel(
     video_url: str,
     caption: str,
     cover_url: Optional[str] = None,
+    trial_strategy: Optional[str] = None,
 ) -> Dict[str, Any]:
     wait_list = [video_url] + ([cover_url] if cover_url else [])
     _wait_public_urls(wait_list)
@@ -131,9 +133,12 @@ def publish_instagram_reel(
         "media_type": "REELS",
         "video_url": video_url,
         "caption": caption,
-        "share_to_feed": "true",
         "access_token": access_token,
     }
+    if trial_strategy in ("SS_PERFORMANCE", "MANUAL"):
+        payload["trial_params"] = json.dumps({"graduation_strategy": trial_strategy})
+    else:
+        payload["share_to_feed"] = "true"
     if cover_url:
         payload["cover_url"] = cover_url
     c = requests.post(

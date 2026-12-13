@@ -384,7 +384,10 @@ async function handleTelegram(request, env) {
     if (data.startsWith("pub_now:")) {
       const [, draftId, platforms] = data.split(":");
       const platLabel =
-        platforms === "both" ? "Instagram + Pinterest" : platforms === "ig" ? "Instagram" : "Pinterest";
+        platforms === "both" ? "Instagram + Pinterest"
+        : platforms === "ig_trial" ? "Instagram als Test-Reel (Trial)"
+        : platforms === "ig" ? "Instagram"
+        : "Pinterest";
       await tgApi(env, "sendMessage", {
         chat_id: chatId,
         text: `🚀 Alles klar! Dein Beitrag wird jetzt auf *${platLabel}* veröffentlicht (Bestätigung folgt gleich)…`,

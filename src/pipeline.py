@@ -590,14 +590,24 @@ def cmd_render(args: argparse.Namespace) -> None:
                 {"text": "📷 Nur sofort auf Instagram", "callback_data": f"pub_now:{draft_id}:ig"},
                 {"text": "📌 Nur Pinterest (API)", "callback_data": f"pub_now:{draft_id}:pin"},
             ],
-            [{"text": "📌 Pinterest-Pin öffnen (vorausgefüllt)", "url": pinterest_create_url}],
         ]
+        if args.format == "reel":
+            action_rows.append([{"text": "🧪 Als Test-Reel posten (erst nur Nicht-Follower)", "callback_data": f"pub_now:{draft_id}:ig_trial"}])
+        action_rows.append([{"text": "📌 Pinterest-Pin öffnen (vorausgefüllt)", "url": pinterest_create_url}])
     else:
-        action_rows = [
-            [{"text": "📅 Instagram für heute Abend (19:45 Uhr) einplanen", "callback_data": f"pub_slot:{draft_id}"}],
-            [{"text": "📷 Jetzt sofort auf Instagram posten", "callback_data": f"pub_now:{draft_id}:ig"}],
-            [{"text": "📌 Pinterest-Pin öffnen (vorausgefüllt)", "url": pinterest_create_url}],
-        ]
+        if args.format == "reel":
+            action_rows = [
+                [{"text": "📅 Reel für heute Abend (19:45 Uhr) einplanen", "callback_data": f"pub_slot:{draft_id}"}],
+                [{"text": "📷 Als normales Reel posten", "callback_data": f"pub_now:{draft_id}:ig"}],
+                [{"text": "🧪 Als Test-Reel posten (erst nur Nicht-Follower)", "callback_data": f"pub_now:{draft_id}:ig_trial"}],
+                [{"text": "📌 Pinterest-Pin öffnen (vorausgefüllt)", "url": pinterest_create_url}],
+            ]
+        else:
+            action_rows = [
+                [{"text": "📅 Instagram für heute Abend (19:45 Uhr) einplanen", "callback_data": f"pub_slot:{draft_id}"}],
+                [{"text": "📷 Jetzt sofort auf Instagram posten", "callback_data": f"pub_now:{draft_id}:ig"}],
+                [{"text": "📌 Pinterest-Pin öffnen (vorausgefüllt)", "url": pinterest_create_url}],
+            ]
     keyboard = {
         "inline_keyboard": action_rows + [
             [
@@ -635,25 +645,36 @@ def cmd_publish(args: argparse.Namespace) -> None:
     platforms = args.platforms
     results: List[str] = []
 
-    if platforms in ("both", "ig"):
+    is_trial = (platforms == "ig_trial")
+    if platforms in ("both", "ig", "ig_trial"):
         ig_token = os.environ["META_ACCESS_TOKEN"].strip()
         ig_user_id = os.environ["META_IG_USER_ID"].strip()
         if draft["format"] == "reel":
             res = publish_instagram_reel(
                 ig_user_id, ig_token, draft["ig_urls"][0], copy["ig_caption"],
                 cover_url=draft.get("reel_cover_url") or None,
+                trial_strategy="SS_PERFORMANCE" if is_trial else None,
             )
         elif len(draft["ig_urls"]) == 1:
             res = publish_instagram_single(ig_user_id, ig_token, draft["ig_urls"][0], copy["ig_caption"])
         else:
             res = publish_instagram_carousel(ig_user_id, ig_token, draft["ig_urls"], copy["ig_caption"])
-        results.append(f"✅ Instagram veröffentlicht (Media-ID: <code>{html.escape(str(res.get('id', '')))}</code>)")
-        if draft.get("story_url"):
-            try:
-                res_st = publish_instagram_story(ig_user_id, ig_token, image_url=draft["story_url"])
-                results.append(f"✅ Instagram Story mitveröffentlicht (Story-ID: <code>{html.escape(str(res_st.get('id', '')))}</code>)")
-            except Exception as e:
-                results.append(f"⚠️ Begleit-Story fehlgeschlagen: {html.escape(str(e))}")
+
+        if is_trial and draft["format"] == "reel":
+            results.append(
+                f"🧪 Instagram Test-Reel veröffentlicht (erst nur Nicht-Follower · Auto-Freigabe bei guter Performance | "
+                f"Media-ID: <code>{html.escape(str(res.get('id', '')))}</code>)"
+            )
+            if draft.get("story_url"):
+                results.append("ℹ️ Begleit-Story übersprungen (damit das Test-Reel erst nur Nicht-Follower sehen).")
+        else:
+            results.append(f"✅ Instagram veröffentlicht (Media-ID: <code>{html.escape(str(res.get('id', '')))}</code>)")
+            if draft.get("story_url"):
+                try:
+                    res_st = publish_instagram_story(ig_user_id, ig_token, image_url=draft["story_url"])
+                    results.append(f"✅ Instagram Story mitveröffentlicht (Story-ID: <code>{html.escape(str(res_st.get('id', '')))}</code>)")
+                except Exception as e:
+                    results.append(f"⚠️ Begleit-Story fehlgeschlagen: {html.escape(str(e))}")
 
     pin_token = os.environ.get("PINTEREST_ACCESS_TOKEN", "").strip()
     if platforms in ("both", "pin"):
@@ -1108,7 +1129,7 @@ def main() -> None:
 
     pub = sub.add_parser("publish")
     pub.add_argument("--draft-id", required=True)
-    pub.add_argument("--platforms", default="both", choices=["both", "ig", "pin"])
+    pub.add_argument("--platforms", default="both", choices=["both", "ig", "ig_trial", "pin"])
 
     dsd = sub.add_parser("daily-story-draft")
     dsd.add_argument("--chat-id", default="")
