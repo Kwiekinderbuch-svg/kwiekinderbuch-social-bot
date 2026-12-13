@@ -43,6 +43,12 @@ from .renderer import (
 )
 
 MUSIC_DIR = os.path.join(REPO_ROOT, "assets", "music")
+SFX_DIR = os.path.join(REPO_ROOT, "assets", "sfx")
+
+
+def _sfx_path(name: str) -> Optional[str]:
+    p = os.path.join(SFX_DIR, f"{name}.wav")
+    return p if os.path.exists(p) else None
 
 
 def _music_path_for_focus(focus: str) -> Optional[str]:
@@ -500,31 +506,44 @@ def _finalize_reel_with_overlays_and_music(
     include_hook: bool = True,
     book: Optional[Dict[str, Any]] = None,
     callout_cues: Optional[List[Dict[str, Any]]] = None,
+    transition_times: Optional[List[float]] = None,
 ) -> Optional[str]:
     total_dur = probe_video_info(merged_mp4)["duration"] or 15.0
-    overlay_items: List[Tuple[str, float, float]] = []
+    overlay_items: List[Tuple[str, float, float, bool]] = []
     if include_hook:
         hook_png = _render_hook_overlay_png(hook_text or "K wie Kinderbuch", os.path.join(work_dir, "hook.png"), focus=focus, book=book)
-        overlay_items.append((hook_png, 0.0, min(2.7, max(1.0, total_dur - 1.5))))
+        overlay_items.append((hook_png, 0.0, min(2.7, max(1.0, total_dur - 1.5)), True))
     for idx, co in enumerate(callout_cues or []):
         co_png = _render_callout_overlay_png(co["kicker"], co["text"], os.path.join(work_dir, f"callout_{idx}.png"), book=book)
-        overlay_items.append((co_png, float(co["start"]), float(co["end"])))
+        overlay_items.append((co_png, float(co["start"]), float(co["end"]), True))
     for idx, cue in enumerate(subtitle_cues[:18]):
         txt = (cue.get("text") or "").strip()
         if not txt:
             continue
         sub_png = _render_subtitle_png(txt, os.path.join(work_dir, f"sub_{idx}.png"))
-        overlay_items.append((sub_png, float(cue["out_start"]), float(cue["out_end"])))
+        overlay_items.append((sub_png, float(cue["out_start"]), float(cue["out_end"]), False))
 
     inputs = ["-i", merged_mp4]
     fc_parts: List[str] = []
     cur_v = "0:v"
-    for idx, (png_path, st, en) in enumerate(overlay_items):
+    for idx, (png_path, st, en, smooth_fade) in enumerate(overlay_items):
         in_idx = idx + 1
-        inputs.extend(["-i", png_path])
+        if smooth_fade and (en - st) >= 0.65:
+            inputs.extend(["-loop", "1", "-framerate", "30", "-t", f"{en:.2f}", "-i", png_path])
+            fade_out_t = max(st + 0.25, en - 0.22)
+            ov_tag = f"[ovsrc{idx}]"
+            fc_parts.append(
+                f"[{in_idx}:v]format=rgba,"
+                f"fade=t=in:st={st:.2f}:d=0.20:alpha=1,"
+                f"fade=t=out:st={fade_out_t:.2f}:d=0.22:alpha=1{ov_tag}"
+            )
+            ov_ref = ov_tag
+        else:
+            inputs.extend(["-i", png_path])
+            ov_ref = f"[{in_idx}:v]"
         src_v = f"[{cur_v}]" if not cur_v.startswith("[") else cur_v
         nxt = f"[ov{idx}]"
-        fc_parts.append(f"{src_v}[{in_idx}:v]overlay=0:0:enable='between(t,{st:.2f},{en:.2f})'{nxt}")
+        fc_parts.append(f"{src_v}{ov_ref}overlay=0:0:enable='between(t,{st:.2f},{en:.2f})':eof_action=pass{nxt}")
         cur_v = nxt
 
     music_path = _music_path_for_focus(focus) if with_music else None
@@ -535,20 +554,52 @@ def _finalize_reel_with_overlays_and_music(
         m_idx = len(overlay_items) + 1
         inputs.extend(["-stream_loop", "-1", "-i", music_path])
         fade_out_st = max(0.2, total_dur - 1.2)
+
+        # Subtile Sound-Effekte (Seitenwechsel / Whoosh / Callout-Plopp) abmischen
+        sfx_events: List[Tuple[str, int, float]] = []
+        if not has_speech:
+            flip_p = _sfx_path("page_flip")
+            whoosh_p = _sfx_path("whoosh_soft")
+            pop_p = _sfx_path("pop_soft")
+            for t_idx, ts in enumerate((transition_times or [])[1:]):
+                if 0.3 <= ts <= total_dur - 0.5:
+                    sp = (flip_p if (t_idx % 2 == 0 and flip_p) else whoosh_p) or flip_p
+                    if sp:
+                        sfx_events.append((sp, int(ts * 1000), 0.36))
+            for co in (callout_cues or []):
+                st_c = float(co.get("start", 0.0))
+                if pop_p and 0.4 <= st_c <= total_dur - 0.6:
+                    sfx_events.append((pop_p, int(st_c * 1000), 0.24))
+        sfx_events = sfx_events[:6]
+
+        mix_refs: List[str] = []
         if music_only:
             fc_parts.append(
                 f"[{m_idx}:a]atrim=0:{total_dur:.2f},asetpts=PTS-STARTPTS,"
-                f"afade=t=in:st=0:d=0.4,afade=t=out:st={fade_out_st:.2f}:d=1.2,volume=0.82[aout]"
+                f"afade=t=in:st=0:d=0.4,afade=t=out:st={fade_out_st:.2f}:d=1.2,volume=0.80[bg]"
             )
+            mix_refs.append("[bg]")
         else:
-            bg_vol = 0.14 if has_speech else 0.72
+            bg_vol = 0.14 if has_speech else 0.70
             fg_vol = 1.0 if has_speech else 0.18
+            fc_parts.append(f"[0:a]volume={fg_vol:.2f}[fg]")
             fc_parts.append(
-                f"[0:a]volume={fg_vol:.2f}[fg];"
                 f"[{m_idx}:a]atrim=0:{total_dur:.2f},asetpts=PTS-STARTPTS,"
-                f"afade=t=in:st=0:d=0.4,afade=t=out:st={fade_out_st:.2f}:d=1.2,volume={bg_vol:.2f}[bg];"
-                f"[fg][bg]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]"
+                f"afade=t=in:st=0:d=0.4,afade=t=out:st={fade_out_st:.2f}:d=1.2,volume={bg_vol:.2f}[bg]"
             )
+            mix_refs.extend(["[fg]", "[bg]"])
+
+        for s_i, (sp_path, delay_ms, gain) in enumerate(sfx_events):
+            in_sfx = m_idx + 1 + s_i
+            inputs.extend(["-i", sp_path])
+            s_ref = f"[sfx{s_i}]"
+            fc_parts.append(f"[{in_sfx}:a]adelay={delay_ms}|{delay_ms},volume={gain:.2f}{s_ref}")
+            mix_refs.append(s_ref)
+
+        if len(mix_refs) == 1:
+            fc_parts.append(f"{mix_refs[0]}anull[aout]")
+        else:
+            fc_parts.append(f"{''.join(mix_refs)}amix=inputs={len(mix_refs)}:duration=first:dropout_transition=2:normalize=0[aout]")
         a_map = "[aout]"
         a_codec = ["-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2"]
     else:
@@ -722,6 +773,7 @@ def build_smart_reel_mp4(
         include_hook=True,
         book=book,
         callout_cues=callout_cues,
+        transition_times=seg_starts,
     )
 
 
@@ -761,7 +813,7 @@ def build_photo_motion_reel_mp4(
         return None
 
     merged_mp4 = os.path.join(work_dir, "merged_photo.mp4")
-    ok_cat, _ = _concat_with_xfade(
+    ok_cat, seg_starts = _concat_with_xfade(
         seg_files, merged_mp4, fade_dur=0.28, transition=("wipeleft" if focus == "book_launch" else "fade")
     )
     if not ok_cat:
@@ -779,4 +831,5 @@ def build_photo_motion_reel_mp4(
         music_only=True,
         include_hook=False,
         book=book,
+        transition_times=seg_starts,
     )

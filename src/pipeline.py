@@ -141,6 +141,7 @@ STORY_MODE_LABELS = {
     "anwerben": "Geschenk- & Kauftipp",
 }
 STORY_LAYOUT_LABELS = {
+    "story_lifestyle": "Lifestyle-Buchszene (Studio)",
     "story_3satz_example": "3-Satz-Prinzip (konkretes Buch-Beispiel)",
     "story_3satz_infographic": "3-Satz-Prinzip (Regel-Infografik)",
     "story_night_read": "Abend-Vorlesestimmung (Dunkel)",

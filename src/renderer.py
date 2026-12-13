@@ -9,7 +9,7 @@ import os
 import random
 import re
 from typing import Dict, List, Optional, Tuple
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from .knowledge import get_pdf_page_image, get_pdf_sample_images
 
@@ -21,7 +21,35 @@ except ImportError:
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS_DIR = os.path.join(REPO_ROOT, "assets")
+MOCKUPS_DIR = os.path.join(ASSETS_DIR, "mockups")
 FONTS_DIR = os.path.join(ASSETS_DIR, "fonts")
+
+LIFESTYLE_MOCKUPS = {
+    "wood_desk": {
+        "file": "wood_desk.jpg",
+        "corners": [(114, 479), (734, 314), (985, 876), (303, 1074)],
+        "dark_text": True,
+        "head_top": 72,
+    },
+    "cozy_sofa": {
+        "file": "cozy_sofa.jpg",
+        "corners": [(226, 488), (750, 464), (832, 1009), (299, 1096)],
+        "dark_text": True,
+        "head_top": 64,
+    },
+    "kids_shelf": {
+        "file": "kids_shelf.jpg",
+        "corners": [(330, 461), (753, 458), (721, 938), (296, 906)],
+        "dark_text": True,
+        "head_top": 95,
+    },
+    "gift_flatlay": {
+        "file": "gift_flatlay.jpg",
+        "corners": [(199, 332), (882, 332), (883, 1021), (199, 1021)],
+        "dark_text": True,
+        "head_top": 64,
+    },
+}
 
 # Farbpalette exakt aus Flyer, Visitenkarte & Instagram
 MINT = (93, 168, 159)       # #5DA89F
@@ -36,25 +64,25 @@ TEXT_MUTED = (85, 112, 109)
 LAYOUT_VARIANTS = (
     "raw_photo", "spread_open", "peek_quiz", "bento_grid", "typo_poster", "dialog_card",
     "grammar_editorial", "grammar_split", "steckbrief_card", "night_read", "clean_photo",
-    "buy_gift", "warm_sun", "story_duo",
+    "buy_gift", "warm_sun", "story_duo", "lifestyle_scene",
     "editorial", "polaroid", "magazine", "arc",
 )
 
 FOCUS_LAYOUT_POOLS = {
     "book_launch": (
-        "launch_spotlight", "launch_split", "launch_editorial",
+        "launch_lifestyle", "launch_spotlight", "launch_split", "launch_editorial",
         "launch_night", "launch_bento", "launch_poster",
     ),
     "peek": (
-        "spread_open", "peek_quiz", "raw_photo",
+        "spread_open", "peek_quiz", "raw_photo", "lifestyle_scene",
         "bento_grid", "typo_poster", "dialog_card",
     ),
     "grammar": (
         "grammar_editorial", "grammar_split", "dialog_card",
-        "typo_poster", "steckbrief_card", "night_read",
+        "typo_poster", "steckbrief_card", "night_read", "lifestyle_scene",
     ),
     "buy": (
-        "buy_gift", "warm_sun", "night_read",
+        "lifestyle_scene", "buy_gift", "warm_sun", "night_read",
         "bento_grid", "steckbrief_card", "raw_photo",
     ),
     "story": (
@@ -78,6 +106,8 @@ FOCUS_LAYOUT_POOLS = {
 LAYOUT_FAMILIES = {
     "raw_photo": "pure_photo",
     "clean_photo": "photo_native",
+    "lifestyle_scene": "lifestyle",
+    "launch_lifestyle": "lifestyle",
     "editorial": "photo_native",
     "magazine": "photo_native",
     "spread_open": "book_spread",
@@ -116,6 +146,8 @@ LAYOUT_FAMILIES = {
 LAYOUT_TONES = {
     "raw_photo": "photo",
     "clean_photo": "photo",
+    "lifestyle_scene": "photo",
+    "launch_lifestyle": "photo",
     "launch_spotlight": "accent",
     "launch_split": "accent",
     "launch_editorial": "light",
@@ -149,14 +181,14 @@ LAYOUT_TONES = {
 STORY_MODE_LAYOUT_POOLS = {
     "erklären": (
         "story_3satz_example", "story_3satz_infographic", "story_dialog_bubble",
-        "story_night_read", "story_typo_poster", "story_quote_note",
+        "story_night_read", "story_typo_poster", "story_lifestyle", "story_quote_note",
     ),
     "vorstellen": (
         "story_quote_note", "story_night_read", "story_bento",
         "story_steckbrief", "polaroid", "clean_photo",
     ),
     "einblick": (
-        "spread_open", "story_bento", "story_typo_poster",
+        "story_lifestyle", "spread_open", "story_bento", "story_typo_poster",
         "story_night_read", "warm_sun", "clean_photo",
     ),
     "mitmachen": (
@@ -164,12 +196,13 @@ STORY_MODE_LAYOUT_POOLS = {
         "story_typo_poster", "story_night_read", "spread_open",
     ),
     "anwerben": (
-        "story_steckbrief", "story_night_read", "story_bento",
+        "story_lifestyle", "story_steckbrief", "story_night_read", "story_bento",
         "warm_sun", "mint", "arc", "clean_photo",
     ),
 }
 
 STORY_LAYOUT_TONES = {
+    "story_lifestyle": "photo",
     "story_3satz_example": "light",
     "story_3satz_infographic": "accent",
     "story_dialog_bubble": "light",
@@ -910,6 +943,12 @@ def _render_hero_slide(
     pal = _theme_palette(book, abc_sample)
     acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
 
+    if layout == "lifestyle_scene":
+        return _render_lifestyle_hero(
+            book=book, photo_path=photo_path, badge=badge, headline=headline,
+            subline=subline, page_label=page_label, cta_pill=cta_pill,
+        )
+
     if layout == "night_read":
         return _render_night_canvas(
             photo_path=photo_path, badge=badge, headline=headline, subline=subline,
@@ -1535,59 +1574,201 @@ def _paste_pdf_sample_grid(
         _paste_photo_rounded(canvas, path, cbox, radius=radius)
 
 
+def _solve_perspective_coeffs(
+    dst_pts: List[Tuple[float, float]],
+    src_pts: List[Tuple[float, float]],
+) -> Tuple[float, ...]:
+    """Loest die 8 Perspektiv-Koeffizienten fuer PIL Image.transform(PERSPECTIVE) exakt."""
+    matrix = []
+    for p_d, p_s in zip(dst_pts, src_pts):
+        matrix.append([p_d[0], p_d[1], 1.0, 0.0, 0.0, 0.0, -p_s[0] * p_d[0], -p_s[0] * p_d[1]])
+        matrix.append([0.0, 0.0, 0.0, p_d[0], p_d[1], 1.0, -p_s[1] * p_d[0], -p_s[1] * p_d[1]])
+    rhs = [float(c) for p_s in src_pts for c in p_s]
+    n = 8
+    aug = [matrix[i] + [rhs[i]] for i in range(n)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(aug[r][col]))
+        aug[col], aug[piv] = aug[piv], aug[col]
+        div = aug[col][col] or 1e-9
+        aug[col] = [x / div for x in aug[col]]
+        for r in range(n):
+            if r != col:
+                f = aug[r][col]
+                aug[r] = [aug[r][k] - f * aug[col][k] for k in range(n + 1)]
+    return tuple(aug[i][n] for i in range(n))
+
+
+def _render_lifestyle_mockup_image(
+    book: Optional[Dict],
+    photo_path: str,
+    scene_key: Optional[str] = None,
+) -> Optional[Tuple[Image.Image, Dict]]:
+    """Projiziert das echte Buchcover perspektivisch & lichtecht in eine Raum-Szene (1080x1350)."""
+    avail = [k for k, v in LIFESTYLE_MOCKUPS.items() if os.path.exists(os.path.join(MOCKUPS_DIR, v["file"]))]
+    if not avail:
+        return None
+    chosen_k = scene_key if scene_key in avail else random.choice(avail)
+    meta = LIFESTYLE_MOCKUPS[chosen_k]
+    base = Image.open(os.path.join(MOCKUPS_DIR, meta["file"])).convert("RGB")
+
+    cov_path = _cover_path_for_book(book)
+    if cov_path and os.path.exists(cov_path) and not (book or {}).get("is_custom"):
+        cov = ImageOps.exif_transpose(Image.open(cov_path)).convert("RGB")
+    elif photo_path and os.path.exists(photo_path):
+        cov = ImageOps.fit(ImageOps.exif_transpose(Image.open(photo_path)).convert("RGB"), (900, 900), method=Image.Resampling.LANCZOS)
+    else:
+        return None
+
+    w, h = cov.size
+    # 2px Inset verhindert jeden dunklen Rand-Artefakt bei Bikubik-Transformation
+    src_pts = [(2.0, 2.0), (w - 2.0, 2.0), (w - 2.0, h - 2.0), (2.0, h - 2.0)]
+    coeffs = _solve_perspective_coeffs(meta["corners"], src_pts)
+    warped = cov.transform(base.size, Image.Transform.PERSPECTIVE, coeffs, Image.Resampling.BICUBIC)
+    mask = Image.new("L", base.size, 0)
+    ImageDraw.Draw(mask).polygon(meta["corners"], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(0.8))
+
+    lifted = base.point(lambda p: min(255, int(p * 1.07 + 10)))
+    mult = ImageChops.multiply(lifted, warped)
+    out = Image.composite(mult, base, mask).convert("RGBA")
+    return out, {**meta, "scene_key": chosen_k}
+
+
+def _render_lifestyle_hero(
+    book: Optional[Dict],
+    photo_path: str,
+    badge: str,
+    headline: str,
+    subline: str,
+    page_label: str = "",
+    cta_pill: Optional[str] = None,
+    scene_key: Optional[str] = None,
+) -> Image.Image:
+    """Native Raum-Inszenierung ohne Flyer-Kaesten: echtes Szenen-Mockup + dezente Typografie."""
+    W, H = 1080, 1350
+    pal = _theme_palette(book)
+    acc, acc_d, hi = pal["accent"], pal["accent_dark"], pal["highlight"]
+    res = _render_lifestyle_mockup_image(book, photo_path, scene_key=scene_key)
+    if not res:
+        return _render_hero_slide(photo_path, "clean_photo", badge, headline, subline, book=book, page_label=page_label, cta_pill=cta_pill)
+
+    canvas, meta = res
+    # Dezenter heller Verlauf oben + unten fuer sichere Typo-Lesbarkeit auf Holz/Leinen/Sofa
+    grad = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(grad)
+    for i in range(340):
+        a = int(215 * (1.0 - i / 340.0) ** 1.25)
+        gd.line([(0, i), (W, i)], fill=(252, 249, 242, a))
+    for i in range(300):
+        a = int(205 * (i / 300.0) ** 1.25)
+        gd.line([(0, H - 300 + i), (W, H - 300 + i)], fill=(252, 249, 242, a))
+    canvas.alpha_composite(grad)
+
+    d = ImageDraw.Draw(canvas)
+    y0 = meta.get("head_top", 68)
+    eye = badge.upper()
+    f_eye = _load_font("body", 23, "ExtraBold")
+    tb_e = d.textbbox((0, 0), eye, font=f_eye)
+    d.text(((W - (tb_e[2] - tb_e[0])) // 2, y0), eye, font=f_eye, fill=acc_d + (255,))
+    f_ser = _load_font("serif", 52, "Bold")
+    y = y0 + 42
+    for ln in _wrap_text(d, headline, f_ser, W - 120)[:2]:
+        tb = d.textbbox((0, 0), ln, font=f_ser)
+        d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_ser, fill=TEXT_DARK + (255,))
+        y += 62
+
+    f_sub = _load_font("body", 27, "Bold")
+    for ln in _wrap_text(d, subline, f_sub, W - 140)[:1]:
+        tb_s = d.textbbox((0, 0), ln, font=f_sub)
+        d.text(((W - (tb_s[2] - tb_s[0])) // 2, H - 188), ln, font=f_sub, fill=TEXT_DARK + (255,))
+    if cta_pill:
+        _draw_pill(canvas, W // 2, H - 120, cta_pill, fill=acc, text_color=WHITE, font_size=22, pad_x=24, pad_y=10)
+    _draw_footer_brand(canvas, W, H, page_label)
+    return canvas
+
+
 def _paste_3d_book_mockup(
     canvas: Image.Image,
     book: Optional[Dict],
     photo_path: str,
     center: Tuple[int, int],
     img_size: Tuple[int, int] = (460, 460),
-    angle: float = -4.0,
+    angle: float = -3.5,
 ) -> None:
-    """Rendert ein reales 3D-Taschenbuch-Mockup (Seitenblock, Buchfalz, Bodenschatten)."""
+    """
+    Rendert ein realistisches Softcover-Taschenbuch mit spitzen Ecken, duennem Buchruecken,
+    echter perspektivischer Verjuengung (3D-Trapez) und natuerlichem Papierlicht + Bodenschatten.
+    """
     cov = _cover_path_for_book(book)
     src_path = cov if (cov and os.path.exists(cov) and not (book or {}).get("is_custom")) else photo_path
     if not src_path or not os.path.exists(src_path):
         return
     w, h = img_size
-    depth_x, depth_y = 20, 16
-    pad = 72
-    layer_w = w + depth_x + pad * 2
-    layer_h = h + depth_y + pad * 2
-    layer = Image.new("RGBA", (layer_w, layer_h), (0, 0, 0, 0))
+    pad = 54
+    cw, ch = w + pad * 2, h + pad * 2
 
-    sh = Image.new("RGBA", (layer_w, layer_h), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(sh)
-    sd.rounded_rectangle(
-        (pad + 12, pad + 26, pad + w + depth_x + 12, pad + h + depth_y + 22),
-        radius=18,
-        fill=(22, 46, 42, 105),
-    )
-    sh = sh.filter(ImageFilter.GaussianBlur(22))
+    # Perspektiv-Eckpunkte eines schlanken, leicht im Raum gekippten Softcover-Buchs (vorne spitz, rechts verjuengt)
+    taper_y = int(h * 0.036)
+    shift_x = int(w * 0.04)
+    tl = (pad + 4, pad)
+    tr = (pad + w - shift_x, pad + taper_y)
+    br = (pad + w - shift_x + 4, pad + h - taper_y)
+    bl = (pad, pad + h)
+
+    # 1. Weicher Schlagschatten leicht nach links/unten versetzt (auf einem unsichtbaren Boden/Wand)
+    sh = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    sh_pts = [(p[0] + 14, p[1] + 22) for p in (tl, tr, br, bl)]
+    ImageDraw.Draw(sh).polygon(sh_pts, fill=(18, 34, 32, 92))
+    sh = sh.filter(ImageFilter.GaussianBlur(18))
+    layer = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
     layer.alpha_composite(sh)
 
+    # 2. Duenner 52-Seiten-Blattblock rechts (ca. 6-8px statt dicker Pappe!)
+    edge_off = max(5, w // 70)
     ld = ImageDraw.Draw(layer)
-    ld.rounded_rectangle(
-        (pad + 8, pad + 6, pad + w + depth_x, pad + h + depth_y),
-        radius=12,
-        fill=(238, 229, 209, 255),
-        outline=(214, 203, 180, 255),
-        width=2,
-    )
-    for px in range(pad + w + 3, pad + w + depth_x - 2, 4):
-        ld.line([(px, pad + 14), (px, pad + h + depth_y - 8)], fill=(219, 208, 185, 220), width=1)
-    for py in range(pad + h + 3, pad + h + depth_y - 2, 4):
-        ld.line([(pad + 14, py), (pad + w + depth_x - 6, py)], fill=(219, 208, 185, 220), width=1)
+    page_poly = [
+        tr,
+        (tr[0] + edge_off, tr[1] + 3),
+        (br[0] + edge_off, br[1] - 2),
+        br,
+    ]
+    ld.polygon(page_poly, fill=(238, 233, 222, 255), outline=(212, 206, 194, 255))
+    bot_poly = [
+        bl,
+        br,
+        (br[0] + edge_off, br[1] + 2),
+        (bl[0] + 4, bl[1] + 4),
+    ]
+    ld.polygon(bot_poly, fill=(224, 218, 206, 255))
 
+    # 3. Cover vorbereiten + feinen Licht-Glanz ueber die Papierflaeche legen + Falzrille links
     im = ImageOps.exif_transpose(Image.open(src_path)).convert("RGBA")
     cov_fit = ImageOps.fit(im, (w, h), method=Image.Resampling.LANCZOS)
-    mask = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w, h), radius=12, fill=255)
-    cov_rgba = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    cov_rgba.paste(cov_fit, (0, 0), mask)
-    cd = ImageDraw.Draw(cov_rgba)
-    cd.line([(16, 4), (16, h - 4)], fill=(0, 0, 0, 48), width=3)
-    cd.line([(19, 4), (19, h - 4)], fill=(255, 255, 255, 70), width=2)
-    layer.alpha_composite(cov_rgba, (pad, pad))
+    sheen = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sheen)
+    for x in range(w):
+        # Weicher Diagonal-Glanz und leichter Randabfall rechts fuer echte Papierwoelbung
+        if x < max(12, w // 32):
+            a = int(38 * (1.0 - x / float(max(12, w // 32))))
+            sd.line([(x, 0), (x, h)], fill=(255, 255, 255, a))
+        elif x > w - 18:
+            a = int(26 * ((x - (w - 18)) / 18.0))
+            sd.line([(x, 0), (x, h)], fill=(0, 0, 0, a))
+    # Subtile Softcover-Falznut links bei ~3.5% der Breite
+    fx = max(10, int(w * 0.036))
+    sd.line([(fx, 0), (fx, h)], fill=(0, 0, 0, 52), width=2)
+    sd.line([(fx + 2, 0), (fx + 2, h)], fill=(255, 255, 255, 72), width=2)
+    cov_lit = Image.alpha_composite(cov_fit, sheen)
+
+    coeffs = _solve_perspective_coeffs(
+        [tl, tr, br, bl],
+        [(2.0, 2.0), (w - 2.0, 2.0), (w - 2.0, h - 2.0), (2.0, h - 2.0)],
+    )
+    warped = cov_lit.transform((cw, ch), Image.Transform.PERSPECTIVE, coeffs, Image.Resampling.BICUBIC)
+    mask = Image.new("L", (cw, ch), 0)
+    ImageDraw.Draw(mask).polygon([tl, tr, br, bl], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(0.6))
+    layer.paste(warped, (0, 0), mask)
 
     rot = layer.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True)
     canvas.alpha_composite(rot, (center[0] - rot.width // 2, center[1] - rot.height // 2))
@@ -2228,6 +2409,46 @@ def render_ig_story(
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
         canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
         return out_path
+
+    if chosen == "story_lifestyle":
+        # 9:16 Fotorealistische Lifestyle-Buchszene
+        res = _render_lifestyle_mockup_image(book, photo_path)
+        if res:
+            hero_scene, meta = res
+            canvas = Image.new("RGBA", (W, H), sbg + (255,))
+            top_strip = ImageOps.flip(hero_scene.crop((0, 0, W, 290))).filter(ImageFilter.GaussianBlur(28))
+            bot_strip = ImageOps.flip(hero_scene.crop((0, 1060, W, 1350))).filter(ImageFilter.GaussianBlur(28))
+            canvas.paste(top_strip, (0, 0))
+            canvas.paste(bot_strip, (0, 1630))
+            canvas.alpha_composite(hero_scene, (0, 285))
+            d = ImageDraw.Draw(canvas)
+            grad = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            gd = ImageDraw.Draw(grad)
+            for i in range(520):
+                a = int(235 * (1.0 - i / 520.0) ** 1.15)
+                gd.line([(0, i), (W, i)], fill=(252, 249, 242, a))
+            for i in range(440):
+                a = int(235 * (i / 440.0) ** 1.15)
+                gd.line([(0, H - 440 + i), (W, H - 440 + i)], fill=(252, 249, 242, a))
+            canvas.alpha_composite(grad)
+            d = ImageDraw.Draw(canvas)
+            f_e = _load_font("body", 25, "ExtraBold")
+            tb_e = d.textbbox((0, 0), badge.upper(), font=f_e)
+            d.text(((W - (tb_e[2] - tb_e[0])) // 2, 155), badge.upper(), font=f_e, fill=acc_d + (255,))
+            f_ser = _load_font("serif", 58, "Bold")
+            y = 205
+            for ln in _wrap_text(d, headline, f_ser, W - 120)[:2]:
+                tb = d.textbbox((0, 0), ln, font=f_ser)
+                d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_ser, fill=TEXT_DARK + (255,))
+                y += 70
+            f_sub = _load_font("body", 29, "Bold")
+            for ln in _wrap_text(d, subtext or "52 ABC-Seiten voller Struktur & Mitmach-Spaß", f_sub, W - 140)[:2]:
+                tb_s = d.textbbox((0, 0), ln, font=f_sub)
+                d.text(((W - (tb_s[2] - tb_s[0])) // 2, 1580), ln, font=f_sub, fill=TEXT_DARK + (255,))
+            _draw_pill(canvas, W // 2, 1710, cta, fill=acc, text_color=WHITE, font_size=26, pad_x=30, pad_y=13)
+            os.makedirs(os.path.dirname(out_path), exist_ok=True)
+            canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
+            return out_path
 
     if chosen == "story_3satz_example":
         # Konkrete 3-Satz-Beispiel-Story: echtes Buchmotiv + aufgeschluesselte 3 Saetze + Lern-Erklaerung
@@ -2913,6 +3134,12 @@ def _render_book_launch_hero(
     W, H = 1080, 1350
     pal = _theme_palette(book, abc_sample)
     acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
+
+    if variant == "launch_lifestyle":
+        return _render_lifestyle_hero(
+            book=book, photo_path=photo_path, badge=badge, headline=headline,
+            subline=subline, page_label=page_label, cta_pill=cta_pill,
+        )
 
     if variant == "launch_night":
         return _render_night_canvas(
@@ -3662,33 +3889,45 @@ def render_reel_scene_cards(
     scenes: List[str] = []
 
     if focus == "book_launch":
-        # Beat 0: Dramatischer Abend-/Spotlight-Hook mit 3D-Buch + PDF-Einblick (kein doppeltes Cover!)
-        c0 = _draw_night_bg(W, H) if random.random() < 0.5 else Image.new("RGBA", (W, H), acc + (255,))
-        is_night = True
-        d0 = ImageDraw.Draw(c0)
-        if c0.getpixel((10, 500))[:3] == acc:
-            is_night = False
-            d0.ellipse((-180, -140, 420, 460), fill=acc_d + (140,))
-            d0.ellipse((W - 360, H - 520, W + 160, H), fill=acc_d + (120,))
-        _draw_pill(c0, W // 2, 160, (copy.get("badge") or _brand_band_pill(book)).upper(), fill=hi, text_color=TEXT_DARK, font_size=26, pad_x=28, pad_y=10)
-        f0 = _load_font("serif", 62, "Bold")
-        y0 = 232
-        for ln in _wrap_text(d0, copy.get("headline", book.get("title", "")), f0, W - 130)[:2]:
-            tb = d0.textbbox((0, 0), ln, font=f0)
-            d0.text(((W - (tb[2] - tb[0])) // 2, y0), ln, font=f0, fill=WHITE + (255,))
-            y0 += 76
-        _paste_3d_book_mockup(c0, book, primary, center=(365, 865), img_size=(510, 510), angle=-4.0)
-        circle_src = primary if os.path.abspath(primary) != os.path.abspath(_cover_path_for_book(book) or "__none__") else alt_peek
-        _paste_circular_photo(c0, circle_src, (590, 745, 990, 1145), outline_w=10, outline_color=hi)
-        rb1, rb2 = _band_badge_lines(book)
-        _draw_starburst_badge(c0, 885, 610, 84, rb1, rb2)
-        d0 = ImageDraw.Draw(c0)
-        d0.text((92, 1295), "Schau mit uns rein:", font=_load_font("hand", 54, "Bold"), fill=hi + (255,))
-        sub0 = copy.get("subline", "52 ABC-Seiten · 26 Buchstaben & 26 bunte Bilder")
-        for idx, ln in enumerate(_wrap_text(d0, sub0, _load_font("body", 32, "Bold"), W - 180)[:2]):
-            d0.text((92, 1372 + idx * 44), ln, font=_load_font("body", 32, "Bold"), fill=WHITE + (255,))
+        # Beat 0: Echte Lifestyle-Raum-Szene (wenn verfuegbar) oder Abend-Spotlight-Hook
         p0 = os.path.join(out_dir, "scene_0.png")
-        c0.convert("RGB").save(p0, "PNG")
+        ls_res = _render_lifestyle_mockup_image(book, primary)
+        if ls_res:
+            render_ig_story(
+                photo_path=primary,
+                out_path=p0,
+                book=book,
+                headline=copy.get("headline", book.get("title", "")),
+                badge=(copy.get("badge") or _brand_band_pill(book)),
+                cta_text="Schau mit uns ins Buch!",
+                subtext=copy.get("subline", "52 ABC-Seiten · 26 Buchstaben & 26 bunte Bilder"),
+                layout="story_lifestyle",
+                abc_sample=abc,
+            )
+        else:
+            c0 = _draw_night_bg(W, H) if random.random() < 0.5 else Image.new("RGBA", (W, H), acc + (255,))
+            d0 = ImageDraw.Draw(c0)
+            if c0.getpixel((10, 500))[:3] == acc:
+                d0.ellipse((-180, -140, 420, 460), fill=acc_d + (140,))
+                d0.ellipse((W - 360, H - 520, W + 160, H), fill=acc_d + (120,))
+            _draw_pill(c0, W // 2, 160, (copy.get("badge") or _brand_band_pill(book)).upper(), fill=hi, text_color=TEXT_DARK, font_size=26, pad_x=28, pad_y=10)
+            f0 = _load_font("serif", 62, "Bold")
+            y0 = 232
+            for ln in _wrap_text(d0, copy.get("headline", book.get("title", "")), f0, W - 130)[:2]:
+                tb = d0.textbbox((0, 0), ln, font=f0)
+                d0.text(((W - (tb[2] - tb[0])) // 2, y0), ln, font=f0, fill=WHITE + (255,))
+                y0 += 76
+            _paste_3d_book_mockup(c0, book, primary, center=(365, 865), img_size=(510, 510), angle=-3.5)
+            circle_src = primary if os.path.abspath(primary) != os.path.abspath(_cover_path_for_book(book) or "__none__") else alt_peek
+            _paste_circular_photo(c0, circle_src, (590, 745, 990, 1145), outline_w=10, outline_color=hi)
+            rb1, rb2 = _band_badge_lines(book)
+            _draw_starburst_badge(c0, 885, 610, 84, rb1, rb2)
+            d0 = ImageDraw.Draw(c0)
+            d0.text((92, 1295), "Schau mit uns rein:", font=_load_font("hand", 54, "Bold"), fill=hi + (255,))
+            sub0 = copy.get("subline", "52 ABC-Seiten · 26 Buchstaben & 26 bunte Bilder")
+            for idx, ln in enumerate(_wrap_text(d0, sub0, _load_font("body", 32, "Bold"), W - 180)[:2]):
+                d0.text((92, 1372 + idx * 44), ln, font=_load_font("body", 32, "Bold"), fill=WHITE + (255,))
+            c0.convert("RGB").save(p0, "PNG")
         scenes.append(p0)
 
         # Beat 1: Echtes Anschauungsfoto in voller Groesse (beweist echtes gedrucktes Buch)
