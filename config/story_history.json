@@ -8,8 +8,14 @@
     "17869470066575604",
     "18120279847806932",
     "18015550592843748",
-    "18120236369316979"
+    "18120236369316979",
+    "18053885636468104"
   ],
-  "last_mode": "vorstellen",
-  "last_layout": "spread_open"
+  "last_mode": "erklären",
+  "last_layout": "story_3satz_example",
+  "used_letters": [
+    "tiere:I"
+  ],
+  "last_word": "Igel",
+  "last_explain_style": "story_3satz_example"
 }
