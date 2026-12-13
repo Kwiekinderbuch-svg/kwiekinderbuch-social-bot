@@ -307,6 +307,7 @@ def cmd_render(args: argparse.Namespace) -> None:
             work_dir=os.path.join(work_dir, "reel_cuts"),
             focus=args.focus,
             with_music=with_music,
+            book_key=args.book_key,
         )
         if not built:
             _tg_call(tg_token, "sendMessage", {"chat_id": chat_id, "text": "❌ Video-Schnitt fehlgeschlagen."})

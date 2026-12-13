@@ -15,9 +15,10 @@ from typing import Any, Dict, List, Optional, Tuple
 import requests
 from PIL import Image, ImageDraw
 
-from .knowledge import load_brand_knowledge
+from .knowledge import get_abc_sample, get_pdf_sample_images, load_brand_knowledge
 from .renderer import (
     CREAM,
+    LETTER_RGB,
     MINT,
     MINT_DARK,
     REPO_ROOT,
@@ -27,10 +28,16 @@ from .renderer import (
     _brand_band_pill,
     _cover_path_for_book,
     _draw_pill,
+    _draw_rounded_card,
+    _infer_book_key,
     _load_font,
     _paste_3d_book_mockup,
     _paste_logo,
+    _paste_pdf_sample_grid,
     _paste_photo_rounded,
+    _paste_tilted_card_image,
+    _resolve_pdf_page,
+    _theme_palette,
     _wrap_text,
     render_reel_scene_cards,
 )
@@ -145,13 +152,13 @@ def analyze_clips_with_gemini(
     fallback_segments = []
     for idx, info in enumerate(infos):
         dur = info["duration"] or 10.0
-        take = min(dur, max(5.0, 26.0 / max(1, len(video_paths))))
-        start = 0.3 if dur > take + 0.8 else 0.0
+        take = min(dur, max(5.0, 18.0 / max(1, len(video_paths))))
+        start = 1.2 if dur > take + 1.5 else (0.4 if dur > take + 0.6 else 0.0)
         fallback_segments.append({
             "clip_index": idx,
             "start_sec": round(start, 2),
             "end_sec": round(min(dur, start + take), 2),
-            "reason": "Standard-Ausschnitt",
+            "reason": "Dynamischer Ausschnitt",
         })
 
     hook_defaults = {
@@ -198,13 +205,14 @@ def analyze_clips_with_gemini(
 Hinweis von Kevin: {user_note or 'keiner'}.
 {f"Bekannte ABC-Seiten in diesem Buch: [{abc_list_str}]" if abc_list_str else ""}
 
-Analysiere ALLE Clips (Bild + gesprochener Ton!) und erstelle einen professionellen, dynamischen Reel-Schnitt (Gesamtziel 12–30 Sekunden).
+Analysiere ALLE Clips (Bild + gesprochener Ton!) und erstelle einen packenden, dynamischen Reel-Schnitt für maximale Watchtime (Gesamtziel 9–18 Sekunden ohne Sprache bzw. 12–26 Sekunden mit Sprache).
 Regeln:
-1. Schneide verwackelte Anfänge/Enden, lange Denkpausen, Versprecher oder leere Stellen konsequent weg.
-2. Behalte klare Buch-Einblicke, aufgeschlagene Seiten, Vorlese-Stellen, Entwurfs-Einblicke oder authentische Aussagen von Kevin/Jan.
-3. BUCHSEITEN-TREUE (EXTREM WICHTIG!): Achte genau darauf, welche aufgeschlagene Buchseite (z. B. "L wie Lastkraftwagen") bzw. welches Motiv wirklich im Video gezeigt oder vorgelesen wird (auch falls die Seite im Video gedreht oder auf dem Kopf steht!). Trage exakt diesen Buchstaben in "visible_letters" ein (z. B. ["L"]) oder [] falls keine konkrete ABC-Seite sichtbar ist. Rate niemals!
-4. UNTERTITEL BEI SPRACHE: Wenn in den gewählten Segmenten verständlich Deutsch gesprochen wird, setze "has_speech": true und transkribiere JEDE gesprochene Aussage exakt in kurzen, mobiltauglichen Untertitel-Blöcken (max. 4–6 Wörter pro Block, 100 % korrekte deutsche Rechtschreibung!) mit genauen Zeitstempeln relativ zum jeweiligen Original-Clip ("clip_index", "start_sec", "end_sec"). Wenn NICHT gesprochen wird (nur Musik/Umgebungsgeräusch), setze "has_speech": false und "subtitles": [].
-5. Falls KEIN Clip für Kinderbuch-Werbung taugt (z. B. komplett unbrauchbar/schwarz), setze "approved": false.
+1. SEKUNDE 0–2 ENTSCHEIDET (EXTREM WICHTIG!): Starte SOFORT mitten in der Aktion/Bewegung (z. B. Hand schlägt das Buch auf, Umblättern, Zeigen auf eine Illustration). Schneide ruhige Standbilder am Anfang (wie ein geschlossenes Buchcover auf dem Tisch, leere Sekunden oder Probeexemplar-Banderolen wie „Nicht zum Wiederverkauf bestimmt“) konsequent weg!
+2. Schneide auch verwackelte Enden, lange Denkpausen oder Versprecher komplett weg.
+3. Behalte dynamische Buch-Einblicke, aufgeschlagene Seiten, Vorlese-Stellen, Entwurfs-Einblicke oder authentische Aussagen von Kevin/Jan.
+4. BUCHSEITEN-TREUE (EXTREM WICHTIG!): Achte genau darauf, welche aufgeschlagene Buchseite (z. B. "L wie Lastkraftwagen") bzw. welches Motiv wirklich im Video gezeigt oder vorgelesen wird (auch falls die Seite im Video gedreht oder auf dem Kopf steht!). Trage exakt diesen Buchstaben in "visible_letters" ein (z. B. ["L"]) oder [] falls keine konkrete ABC-Seite sichtbar ist. Rate niemals!
+5. UNTERTITEL BEI SPRACHE: Wenn in den gewählten Segmenten verständlich Deutsch gesprochen wird, setze "has_speech": true und transkribiere JEDE gesprochene Aussage exakt in kurzen, mobiltauglichen Untertitel-Blöcken (max. 4–6 Wörter pro Block, 100 % korrekte deutsche Rechtschreibung!) mit genauen Zeitstempeln relativ zum jeweiligen Original-Clip ("clip_index", "start_sec", "end_sec"). Wenn NICHT gesprochen wird (nur Musik/Umgebungsgeräusch), setze "has_speech": false und "subtitles": [].
+6. Falls KEIN Clip für Kinderbuch-Werbung taugt (z. B. komplett unbrauchbar/schwarz), setze "approved": false.
 
 Antworte exakt als JSON:
 {{
@@ -261,26 +269,30 @@ Antworte exakt als JSON:
     return fallback
 
 
-def _render_hook_overlay_png(hook_text: str, out_png: str, focus: str = "peek") -> str:
+def _render_hook_overlay_png(hook_text: str, out_png: str, focus: str = "peek", book: Optional[Dict[str, Any]] = None) -> str:
     W, H = 1080, 1920
+    pal = _theme_palette(book)
+    acc, hi = pal["accent"], pal["highlight"]
     canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(canvas)
     kicker_map = {
-        "book_launch": "NEUE BUCHVORSTELLUNG",
+        "book_launch": "NEUHEIT · SCHAU MAL REIN",
         "wip": "WORK IN PROGRESS",
         "story_kevin": "AUTOREN · KEVIN",
         "story_jan": "AUTOREN · JAN",
+        "grammar": "3-SATZ-PRINZIP",
+        "buy": "GESCHENK-TIPP",
     }
-    kicker = kicker_map.get(focus, "K WIE KINDERBUCH")
-    _draw_pill(canvas, W // 2, 118, kicker, fill=YELLOW, text_color=TEXT_DARK, font_size=24, pad_x=24, pad_y=8)
+    kicker = kicker_map.get(focus, "BLICK INS BUCH")
+    _draw_pill(canvas, W // 2, 132, kicker, fill=hi, text_color=TEXT_DARK, font_size=24, pad_x=26, pad_y=9)
 
-    f_hook = _load_font("display", 50, "Bold")
+    f_hook = _load_font("serif", 52, "Bold")
     lines = _wrap_text(d, hook_text, f_hook, W - 180)[:2]
-    box_top = 178
-    box_h = 64 + len(lines) * 62
-    d.rounded_rectangle((72, box_top, W - 72, box_top + box_h), radius=32, fill=MINT + (240,))
-    d.rounded_rectangle((72, box_top, W - 72, box_top + box_h), radius=32, outline=YELLOW + (255,), width=5)
-    y = box_top + 28
+    box_top = 192
+    box_h = 56 + len(lines) * 62
+    d.rounded_rectangle((72, box_top, W - 72, box_top + box_h), radius=30, fill=acc + (235,))
+    d.rounded_rectangle((72, box_top, W - 72, box_top + box_h), radius=30, outline=hi + (255,), width=5)
+    y = box_top + 26
     for ln in lines:
         tb = d.textbbox((0, 0), ln, font=f_hook)
         d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_hook, fill=WHITE + (255,))
@@ -289,56 +301,131 @@ def _render_hook_overlay_png(hook_text: str, out_png: str, focus: str = "peek") 
     return out_png
 
 
-def _render_subtitle_png(text: str, out_png: str) -> str:
-    """Erzeugt gestochen scharfen deutschen Instagram-Untertitel in sicherer unterer Zone."""
+def _render_callout_overlay_png(
+    kicker: str,
+    text: str,
+    out_png: str,
+    book: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Rendert einen kontrastreichen Info-/Mitmach-Streifen im sicheren unteren Reel-Bereich."""
     W, H = 1080, 1920
+    pal = _theme_palette(book)
+    acc, hi = pal["accent"], pal["highlight"]
     canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(canvas)
-    f_sub = _load_font("display", 42, "Bold")
+    f_sub = _load_font("display", 40, "Bold")
     lines = _wrap_text(d, text, f_sub, W - 210)[:2]
     if not lines:
         canvas.save(out_png, "PNG")
         return out_png
-    line_h = 54
-    pad_y = 22
-    box_h = len(lines) * line_h + pad_y * 2
-    max_lw = max((d.textbbox((0, 0), ln, font=f_sub)[2] - d.textbbox((0, 0), ln, font=f_sub)[0]) for ln in lines)
-    box_w = min(W - 110, max_lw + 76)
-    x1 = (W - box_w) // 2
-    y2 = 1565
+    box_h = 84 + len(lines) * 50
+    y2 = 1560
     y1 = y2 - box_h
-    d.rounded_rectangle((x1, y1, x1 + box_w, y2), radius=26, fill=(24, 48, 45, 230), outline=YELLOW + (255,), width=4)
-    cy = y1 + pad_y
+    d.rounded_rectangle((84, y1, W - 84, y2), radius=28, fill=(22, 42, 46, 228), outline=hi + (255,), width=4)
+    _draw_pill(canvas, W // 2, y1 - 14, kicker.upper(), fill=acc, text_color=WHITE, font_size=21, pad_x=22, pad_y=7)
+    d = ImageDraw.Draw(canvas)
+    cy = y1 + 42
     for ln in lines:
         tb = d.textbbox((0, 0), ln, font=f_sub)
-        d.text(((W - (tb[2] - tb[0])) // 2, cy - tb[1] // 2), ln, font=f_sub, fill=WHITE + (255,))
-        cy += line_h
+        d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_sub, fill=WHITE + (255,))
+        cy += 50
     canvas.save(out_png, "PNG")
+    return out_png
+
+
+def _render_pdf_broll_png(
+    book: Dict[str, Any],
+    abc_sample: Optional[Dict[str, Any]],
+    out_png: str,
+) -> Optional[str]:
+    """Erzeugt eine scharfe 9:16 B-Roll-Szene aus der Original-PDF-Illustration oder 2x2-Galerie."""
+    W, H = 1080, 1920
+    bkey = _infer_book_key(book, abc_sample)
+    pdf_matched = _resolve_pdf_page(book, abc_sample) if (abc_sample or {}).get("is_page_matched") else None
+    pdf_gallery = get_pdf_sample_images(bkey, count=4) if bkey else []
+    if not pdf_matched and not pdf_gallery:
+        return None
+    pal = _theme_palette(book, abc_sample)
+    acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
+
+    canvas = Image.new("RGBA", (W, H), sbg + (255,))
+    d = ImageDraw.Draw(canvas)
+    ltr = ((abc_sample or {}).get("letter") or "A").upper()[:1]
+    lcol = LETTER_RGB.get(ltr, acc)
+    over = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(over).text((500, 150), ltr, font=_load_font("display", 780, "Bold"), fill=lcol + (34,))
+    canvas.alpha_composite(over)
+
+    title_pill = f"{ltr} WIE {(abc_sample or {}).get('word', 'ABC').upper()}" if pdf_matched else "52 ABC-SEITEN · ORIGINAL-BILDER"
+    _draw_pill(canvas, W // 2, 165, title_pill, fill=acc, text_color=WHITE, font_size=30, pad_x=34, pad_y=13)
+    if pdf_matched:
+        _paste_tilted_card_image(canvas, pdf_matched, center=(W // 2, 815), img_size=(840, 840), angle=-1.8, border=24, bottom_extra=32, radius=24)
+    else:
+        _draw_rounded_card(canvas, (78, 360, W - 78, 1300), radius=34, fill=WHITE)
+        _paste_pdf_sample_grid(canvas, pdf_gallery, (104, 386, W - 104, 1274), gap=18, radius=20)
+
+    _draw_rounded_card(canvas, (76, 1345, W - 76, 1590), radius=30, fill=WHITE, outline=acc_l, outline_w=3)
+    d = ImageDraw.Draw(canvas)
+    q = (abc_sample or {}).get("task") or "Klare 3-Satz-Struktur + Mitmach-Frage auf jeder Doppelseite!"
+    f_b = _load_font("serif", 36, "Bold")
+    lines = _wrap_text(d, q, f_b, W - 210)[:2]
+    cy = 1390 if len(lines) == 2 else 1435
+    for ln in lines:
+        tb = d.textbbox((0, 0), ln, font=f_b)
+        d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_b, fill=TEXT_DARK + (255,))
+        cy += 48
+    canvas.convert("RGB").save(out_png, "PNG")
     return out_png
 
 
 def _render_endcard_png(book: Dict[str, Any], out_png: str) -> str:
     W, H = 1080, 1920
-    canvas = Image.new("RGBA", (W, H), CREAM + (255,))
+    pal = _theme_palette(book)
+    acc, acc_d, sbg, hi = pal["accent"], pal["accent_dark"], pal["soft_bg"], pal["highlight"]
+    canvas = Image.new("RGBA", (W, H), sbg + (255,))
     d = ImageDraw.Draw(canvas)
-    d.rectangle((0, 0, W, 520), fill=MINT + (255,))
-    d.ellipse((-160, 400, W + 160, 650), fill=CREAM + (255,))
+    d.rectangle((0, 0, W, 520), fill=acc + (255,))
+    d.ellipse((-160, 400, W + 160, 650), fill=sbg + (255,))
 
-    y = _draw_pill(canvas, W // 2, 150, _brand_band_pill(book), fill=YELLOW, text_color=TEXT_DARK, font_size=30) + 34
-    f_h = _load_font("display", 58, "Bold")
+    y = _draw_pill(canvas, W // 2, 165, _brand_band_pill(book), fill=hi, text_color=TEXT_DARK, font_size=30) + 34
+    f_h = _load_font("serif", 58, "Bold")
     for ln in _wrap_text(d, book.get("title", "K wie Kinderbuch"), f_h, W - 140)[:2]:
         tb = d.textbbox((0, 0), ln, font=f_h)
         d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_h, fill=WHITE + (255,))
         y += 72
 
     cov = _cover_path_for_book(book)
-    if os.path.exists(cov):
+    if cov and os.path.exists(cov):
         _paste_3d_book_mockup(canvas, book, cov, center=(W // 2, 875), img_size=(580, 580), angle=-2.5)
 
-    _draw_pill(canvas, W // 2, 1275, "Welches Motiv liebt ihr? · Link in Bio!", fill=MINT, text_color=WHITE, font_size=30, pad_x=34, pad_y=16)
-    _paste_logo(canvas, W // 2, 1460, max_h=170)
+    _draw_pill(canvas, W // 2, 1280, "Welches Motiv liebt ihr? · Link in Bio!", fill=acc, text_color=WHITE, font_size=30, pad_x=34, pad_y=16)
+    _paste_logo(canvas, W // 2, 1465, max_h=170)
     canvas.convert("RGB").save(out_png, "PNG")
     return out_png
+
+
+def _animate_card_mp4(png_path: str, out_mp4: str, dur: float, zoom_in: bool = True) -> bool:
+    """Animiert eine 9:16-PNG-Karte mit weichem Ken-Burns-Zoom (Subpixel-Skalierung)."""
+    frames = max(24, int(round(dur * 30)))
+    z_step = 0.08 / float(frames)
+    z_expr = f"min(zoom+{z_step:.5f},1.08)" if zoom_in else f"if(eq(on,1),1.08,max(1.00,zoom-{z_step:.5f}))"
+    vf = (
+        f"scale=2160:3840:flags=lanczos,"
+        f"zoompan=z='{z_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30,"
+        f"format=yuv420p"
+    )
+    cmd = [
+        "ffmpeg", "-y",
+        "-i", png_path,
+        "-f", "lavfi", "-t", f"{dur:.2f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+        "-vf", vf,
+        "-t", f"{dur:.2f}",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+        "-c:a", "aac", "-b:a", "128k", "-shortest",
+        out_mp4,
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    return res.returncode == 0 and os.path.exists(out_mp4)
 
 
 def _concat_with_xfade(seg_files: List[str], out_merged: str, fade_dur: float = 0.30, transition: str = "fade") -> Tuple[bool, List[float]]:
@@ -411,12 +498,17 @@ def _finalize_reel_with_overlays_and_music(
     with_music: bool,
     music_only: bool = False,
     include_hook: bool = True,
+    book: Optional[Dict[str, Any]] = None,
+    callout_cues: Optional[List[Dict[str, Any]]] = None,
 ) -> Optional[str]:
     total_dur = probe_video_info(merged_mp4)["duration"] or 15.0
     overlay_items: List[Tuple[str, float, float]] = []
     if include_hook:
-        hook_png = _render_hook_overlay_png(hook_text or "K wie Kinderbuch", os.path.join(work_dir, "hook.png"), focus=focus)
-        overlay_items.append((hook_png, 0.0, min(3.2, max(1.0, total_dur - 1.5))))
+        hook_png = _render_hook_overlay_png(hook_text or "K wie Kinderbuch", os.path.join(work_dir, "hook.png"), focus=focus, book=book)
+        overlay_items.append((hook_png, 0.0, min(2.7, max(1.0, total_dur - 1.5))))
+    for idx, co in enumerate(callout_cues or []):
+        co_png = _render_callout_overlay_png(co["kicker"], co["text"], os.path.join(work_dir, f"callout_{idx}.png"), book=book)
+        overlay_items.append((co_png, float(co["start"]), float(co["end"])))
     for idx, cue in enumerate(subtitle_cues[:18]):
         txt = (cue.get("text") or "").strip()
         if not txt:
@@ -488,11 +580,12 @@ def build_smart_reel_mp4(
     work_dir: str,
     focus: str = "peek",
     with_music: bool = True,
+    book_key: str = "",
 ) -> Optional[str]:
     """
-    Schneidet alle geplanten Segmente per FFmpeg mit weichen Uebergaengen,
-    fuegt Hook-Banner, gesprochene deutsche Untertitel, Hintergrundmusik (mit Ducking)
-    und 2.0s Produkt-Endcard zusammen.
+    Schneidet alle geplanten Segmente sofort ab Sekunde 0 (echte Bewegung + Hook-Overlay),
+    haengt bei Buch-Reels eine knackige animierte Original-PDF B-Roll-Szene + Themen-Endcard an
+    und mischt Musik mit automatischem Sprach-Ducking darunter.
     """
     os.makedirs(os.path.dirname(out_mp4), exist_ok=True)
     os.makedirs(work_dir, exist_ok=True)
@@ -542,44 +635,31 @@ def build_smart_reel_mp4(
     if not seg_files:
         return None
 
-    seg_start_idx = 0
-    if focus == "book_launch":
-        # Hingucker-Intro (2.8s animierte Buch-Buehne) vor die Videoclips schalten
-        intro_frame = extract_preview_frame(seg_files[0], os.path.join(work_dir, "intro_src.jpg"), timestamp="00:00:01")
-        if intro_frame:
-            intro_copy = {
-                "badge": f"Band {book.get('band', '1')}" if book.get("band") else "Neuheiten",
-                "headline": plan.get("hook_text") or f"Endlich da: {book.get('short_name', 'Unser Buch')}!",
-                "subline": "52 ABC-Seiten · 26 Buchstaben & 26 Bilder",
-            }
-            scene_intro = render_reel_scene_cards([intro_frame], os.path.join(work_dir, "intro_cards"), book, intro_copy, "book_launch")[0]
-            intro_mp4 = os.path.join(work_dir, "seg_intro.mp4")
-            cmd_in = [
-                "ffmpeg", "-y", "-i", scene_intro,
-                "-f", "lavfi", "-t", "2.8", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
-                "-vf", "scale=2160:3840:flags=lanczos,zoompan=z='min(zoom+0.0009,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=84:s=1080x1920:fps=30,format=yuv420p",
-                "-t", "2.8", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-                "-c:a", "aac", "-b:a", "128k", "-shortest", intro_mp4,
-            ]
-            if subprocess.run(cmd_in, capture_output=True, text=True).returncode == 0 and os.path.exists(intro_mp4):
-                seg_files.insert(0, intro_mp4)
-                seg_start_idx = 1
+    has_speech = bool(plan.get("has_speech") and any(infos[m["clip_index"]]["has_audio"] for m in seg_meta))
+    clip_total_dur = sum(max(0.5, probe_video_info(sf)["duration"]) for sf in seg_files)
+    vis_letters = [str(x).strip().upper() for x in (plan.get("visible_letters") or []) if str(x).strip()]
+    eff_bkey = book_key or _infer_book_key(book)
+    abc_sample = get_abc_sample(eff_bkey or "tiere", letter=(vis_letters[0] if vis_letters else None))
+    abc_sample["is_page_matched"] = bool(vis_letters)
 
+    # Nach dem echten Video-Einblick (bei Stumm-Reels): scharfer 1.8s PDF-Original-B-Roll Flash als Pattern Interrupt!
+    if focus in ("book_launch", "peek", "grammar") and not has_speech:
+        broll_png = _render_pdf_broll_png(book, abc_sample, os.path.join(work_dir, "broll_pdf.png"))
+        if broll_png:
+            broll_mp4 = os.path.join(work_dir, "seg_broll.mp4")
+            if _animate_card_mp4(broll_png, broll_mp4, dur=1.8, zoom_in=True):
+                seg_files.append(broll_mp4)
+
+    # Kurze, sanft animierte Themen-Endcard (1.7s statt eingefrorenem 2.8s Stillstand)
     end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"))
     end_mp4 = os.path.join(work_dir, "seg_endcard.mp4")
-    cmd_end = [
-        "ffmpeg", "-y", "-loop", "1", "-t", "2.8", "-i", end_png,
-        "-f", "lavfi", "-t", "2.8", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
-        "-vf", "fps=30,format=yuv420p",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-        "-c:a", "aac", "-b:a", "128k", "-shortest",
-        end_mp4,
-    ]
-    if subprocess.run(cmd_end, capture_output=True, text=True).returncode == 0:
+    if _animate_card_mp4(end_png, end_mp4, dur=1.7, zoom_in=False):
         seg_files.append(end_mp4)
 
     merged_mp4 = os.path.join(work_dir, "merged.mp4")
-    ok_cat, seg_starts = _concat_with_xfade(seg_files, merged_mp4, fade_dur=0.30, transition=("wipeleft" if focus == "book_launch" else "fade"))
+    ok_cat, seg_starts = _concat_with_xfade(
+        seg_files, merged_mp4, fade_dur=0.28, transition=("wipeleft" if focus == "book_launch" else "fade")
+    )
     if not ok_cat:
         return None
 
@@ -596,12 +676,39 @@ def build_smart_reel_mp4(
             if sm["clip_index"] == sci and sen > sm["orig_start"] and sst < sm["orig_end"]:
                 rel_st = max(0.0, sst - sm["orig_start"])
                 rel_en = max(rel_st + 0.5, min(sm["orig_end"], sen) - sm["orig_start"])
-                out_st = seg_starts[idx + seg_start_idx] + rel_st
-                out_en = seg_starts[idx + seg_start_idx] + rel_en
+                out_st = seg_starts[idx] + rel_st
+                out_en = seg_starts[idx] + rel_en
                 mapped_subs.append({"text": txt, "out_start": out_st, "out_end": out_en})
                 break
 
-    has_speech = bool(plan.get("has_speech") and any(infos[m["clip_index"]]["has_audio"] for m in seg_meta))
+    # Dynamische Storytelling-Overlays waehrend des laufenden Clips (wenn nicht gesprochen wird)
+    callout_cues: List[Dict[str, Any]] = []
+    if not has_speech and clip_total_dur > 3.2:
+        t1_end = min(clip_total_dur - 0.15, 5.8)
+        if t1_end > 2.8:
+            if vis_letters:
+                callout_cues.append({
+                    "kicker": f"{abc_sample['letter']} WIE {abc_sample['word'].upper()}",
+                    "text": "52 ABC-Seiten mit klarer 3-Satz-Struktur",
+                    "start": 2.6,
+                    "end": t1_end,
+                })
+            else:
+                callout_cues.append({
+                    "kicker": "52 ABC-SEITEN",
+                    "text": "26 Buchstabenseiten · 26 bunte Bildseiten",
+                    "start": 2.6,
+                    "end": t1_end,
+                })
+        if clip_total_dur > 6.3:
+            q_txt = (abc_sample.get("task") or "Artikel, Pronomen, Singular & Plural ganz ohne Druck").strip()
+            callout_cues.append({
+                "kicker": "MITMACH-FRAGE IM BUCH" if abc_sample.get("task") else "3-SATZ-PRINZIP",
+                "text": q_txt,
+                "start": 5.8,
+                "end": min(clip_total_dur - 0.15, 9.4),
+            })
+
     return _finalize_reel_with_overlays_and_music(
         merged_mp4=merged_mp4,
         out_mp4=out_mp4,
@@ -612,7 +719,9 @@ def build_smart_reel_mp4(
         has_speech=has_speech,
         with_music=with_music,
         music_only=False,
-        include_hook=(seg_start_idx == 0),
+        include_hook=True,
+        book=book,
+        callout_cues=callout_cues,
     )
 
 
@@ -626,8 +735,8 @@ def build_photo_motion_reel_mp4(
     with_music: bool = True,
 ) -> Optional[str]:
     """
-    Erzeugt aus 1 oder mehreren Fotos / Archiv-Bildern ein professionelles animiertes 9:16 Reel
-    (Ken-Burns Zoom + Themen-Design + xfade-Uebergaenge + Musik + Endcard).
+    Erzeugt aus 1 oder mehreren Fotos eine schnelle, abwechslungsreiche 9:16-Reel-Montage
+    (knackiges 1.7–2.4s Pacing je Beat, Ken-Burns Zoom, Themenfarben & animierte Endcard).
     """
     os.makedirs(os.path.dirname(out_mp4), exist_ok=True)
     os.makedirs(work_dir, exist_ok=True)
@@ -635,42 +744,26 @@ def build_photo_motion_reel_mp4(
     scene_dir = os.path.join(work_dir, "scenes")
     scene_pngs = render_reel_scene_cards(photo_paths, scene_dir, book, copy, focus)
     end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"))
-    # Genug ruhige Lesezeit pro Karte (Titelkarte 3.8s, Detail-/Textkarten 5.5s-5.8s, Endcard 3.2s)
+
+    beat_durs = [1.7, 2.3, 2.4, 2.3, 2.1]
     all_cards = [
-        (p, (3.8 if i == 0 else (5.8 if i == 1 else 5.5)), i % 2 == 0)
+        (p, beat_durs[i] if i < len(beat_durs) else 2.2, i % 2 == 0)
         for i, p in enumerate(scene_pngs)
-    ] + [(end_png, 3.2, False)]
+    ] + [(end_png, 1.7, False)]
 
     seg_files: List[str] = []
     for idx, (card_png, dur, zoom_in) in enumerate(all_cards):
         seg_out = os.path.join(work_dir, f"pseg_{idx}.mp4")
-        frames = int(dur * 30)
-        z_expr = f"min(zoom+0.0005,1.08)" if zoom_in else f"if(eq(on,1),1.06,max(1.00,zoom-0.0004))"
-        # Vorher auf 2160x3840 skalieren fuer butterweiches Subpixel-Zoompan ohne Zittern
-        vf = (
-            f"scale=2160:3840:flags=lanczos,"
-            f"zoompan=z='{z_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30,"
-            f"format=yuv420p"
-        )
-        cmd = [
-            "ffmpeg", "-y",
-            "-i", card_png,
-            "-f", "lavfi", "-t", str(dur), "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
-            "-vf", vf,
-            "-t", str(dur),
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-            "-c:a", "aac", "-b:a", "128k", "-shortest",
-            seg_out,
-        ]
-        res = subprocess.run(cmd, capture_output=True, text=True)
-        if res.returncode == 0 and os.path.exists(seg_out):
+        if _animate_card_mp4(card_png, seg_out, dur=dur, zoom_in=zoom_in):
             seg_files.append(seg_out)
 
     if not seg_files:
         return None
 
     merged_mp4 = os.path.join(work_dir, "merged_photo.mp4")
-    ok_cat, _ = _concat_with_xfade(seg_files, merged_mp4, fade_dur=0.32, transition=("wipeleft" if focus == "book_launch" else "fade"))
+    ok_cat, _ = _concat_with_xfade(
+        seg_files, merged_mp4, fade_dur=0.28, transition=("wipeleft" if focus == "book_launch" else "fade")
+    )
     if not ok_cat:
         return None
 
@@ -685,4 +778,5 @@ def build_photo_motion_reel_mp4(
         with_music=with_music,
         music_only=True,
         include_hook=False,
+        book=book,
     )
