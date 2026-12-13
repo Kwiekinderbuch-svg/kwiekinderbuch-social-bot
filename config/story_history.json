@@ -17,5 +17,16 @@
     "tiere:I"
   ],
   "last_word": "Igel",
-  "last_explain_style": "story_3satz_example"
+  "last_explain_style": "story_3satz_example",
+  "last_published": {
+    "story_id": "st_468104_989",
+    "book_key": "tiere",
+    "book_short": "Tiere",
+    "book_title": "K wie Kinderbuch: Tiere – Mein erstes Tier-ABC",
+    "letter": "I",
+    "word": "Igel",
+    "story_mode": "erklären",
+    "story_layout": "story_3satz_example",
+    "published_at": "13.12.2026 · 11:45 Uhr"
+  }
 }
