@@ -102,6 +102,9 @@ STORY_MODE_LABELS = {
     "anwerben": "Geschenk- & Kauftipp",
 }
 STORY_LAYOUT_LABELS = {
+    "clean_photo": "Vollbild-Foto (Pur)",
+    "warm_sun": "Sonnengelb-Design",
+    "spread_open": "Aufgeschlagene Buchseite",
     "arc": "Bogen-Design",
     "polaroid": "Polaroid-Look",
     "mint": "Mint-Karte",
@@ -307,7 +310,10 @@ def cmd_render(args: argparse.Namespace) -> None:
             out_path=os.path.join(media_out_dir, "ig_story.jpg"),
             book=book,
             headline=cut_plan.get("hook_text") or copy["headline"],
-            badge="Neues Reel · Jetzt ansehen",
+            badge=(copy["badge"] if args.focus == "book_launch" else "Neues Reel · Jetzt ansehen"),
+            subtext=copy.get("subline", ""),
+            focus=args.focus,
+            abc_sample=copy.get("abc_sample"),
         )
         story_url = f"{PAGES_BASE_URL}/media/{draft_id}/ig_story.jpg"
     elif args.format == "reel":
@@ -363,7 +369,10 @@ def cmd_render(args: argparse.Namespace) -> None:
             out_path=os.path.join(media_out_dir, "ig_story.jpg"),
             book=book,
             headline=copy["headline"],
-            badge="Neues Reel · Jetzt ansehen",
+            badge=(copy["badge"] if args.focus == "book_launch" else "Neues Reel · Jetzt ansehen"),
+            subtext=copy.get("subline", ""),
+            focus=args.focus,
+            abc_sample=copy.get("abc_sample"),
         )
         story_url = f"{PAGES_BASE_URL}/media/{draft_id}/ig_story.jpg"
     else:
@@ -378,7 +387,7 @@ def cmd_render(args: argparse.Namespace) -> None:
         pillars = get_verified_assets()
 
         if args.format == "single":
-            cta_pill = f"Kommentiere {book.get('dm_keyword', 'TIERE')} für den Link"
+            cta_pill = "Link zum Buch direkt in unserer Bio"
             single_path, chosen_layout = render_ig_single(
                 photo_path=primary_photo,
                 out_path=os.path.join(media_out_dir, "ig_single.jpg"),
@@ -423,7 +432,10 @@ def cmd_render(args: argparse.Namespace) -> None:
             out_path=os.path.join(media_out_dir, "ig_story.jpg"),
             book=book,
             headline=copy["headline"],
-            badge="Neuer Beitrag · K wie Kinderbuch",
+            badge=(copy["badge"] if args.focus == "book_launch" else "Neuer Beitrag · K wie Kinderbuch"),
+            subtext=copy.get("subline", ""),
+            focus=args.focus,
+            abc_sample=copy.get("abc_sample"),
         )
         story_url = f"{PAGES_BASE_URL}/media/{draft_id}/ig_story.jpg"
 
@@ -670,47 +682,54 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
     mode_pool = [m for m in all_modes if m != last_mode]
     story_mode = random.choice(mode_pool)
     abc_sample = get_abc_sample(book_key)
+    abc_sample["is_page_matched"] = True
+    pdf_img = abc_sample.get("pdf_image") or ""
 
     subtext = ""
     cta_text = None
     story_photo = src_jpg
     if story_mode == "erklären":
         badge = "So funktioniert's · 3-Satz-Prinzip"
-        headline = "Warum unsere Bücher Kindern Halt geben"
+        headline = "Warum 3 kurze Sätze beim Vorlesen helfen"
         subtext = "1. Artikel + Singular • 2. Pronomen • 3. Plural / Ort"
-        cta_text = f"Neugierig? Schreib uns \"{book.get('dm_keyword', 'TIERE')}\"!"
+        cta_text = "Alle ABC-Bände findest du über den Link in unserer Bio!"
     elif story_mode == "vorstellen":
         badge = "Die Autoren · Kevin & Jan"
         headline = "Zwei Kfz-Mechatroniker machen Kinderbücher"
         subtext = "Entstanden aus Freundschaft, Spaziergängen & Papa-Alltag"
-        cta_text = "Folgt uns für noch mehr Einblicke ins Buch!"
+        cta_text = "Folgt uns für mehr echte Einblicke!"
         founders_p = os.path.join(REPO_ROOT, "assets", "founders_cutout.png")
         if os.path.exists(founders_p) and random.random() < 0.5:
             story_photo = founders_p
     elif story_mode == "einblick":
         badge = f"Blick ins {book['short_name']}-ABC"
         headline = f"{abc_sample['letter']} wie {abc_sample['word']} entdecken"
-        subtext = abc_sample.get("text", "")[:92]
-        cta_text = f"Hol dir Band {book.get('band', '1')} für {book['price_eur']} – schreib \"{book.get('dm_keyword', 'TIERE')}\"!"
+        subtext = "52 ABC-Seiten · ruhige 3-Satz-Struktur & Mitmach-Frage"
+        cta_text = f"Band {book.get('band', '1')} entdecken · Link in unserer Bio!"
+        if pdf_img and os.path.exists(pdf_img):
+            story_photo = pdf_img
     elif story_mode == "mitmachen":
-        badge = "Mitmach-Rätsel für euch"
-        q = abc_sample.get("task") or "Welches Thema soll als Nächstes kommen?"
+        badge = f"Mitmach-Rätsel · {abc_sample['letter']} wie {abc_sample['word']}"
+        q = abc_sample.get("task") or f"Was entdeckt ihr bei {abc_sample['word']}?"
         headline = q if len(q) <= 44 else f"Rätsel zu {abc_sample['letter']} wie {abc_sample['word']}"
-        subtext = q if len(q) > 44 else "Schaut gemeinsam auf das Bild und ratet mit!"
-        cta_text = "Antwortet uns gerne direkt hier in der Story!"
+        subtext = q if len(q) > 44 else "Schaut gemeinsam aufs Bild und ratet mit!"
+        cta_text = "Antwortet uns direkt hier in der Story!"
+        if pdf_img and os.path.exists(pdf_img):
+            story_photo = pdf_img
     else:  # anwerben
         if season:
             badge = season["badge_hint"]
             headline = f"{season['name']}-Geschenk mit Herz"
             subtext = season["caption_hint"][:92]
         else:
-            badge = f"Buchtipp · {book['price_eur']} bei Amazon"
-            headline = f"Entdeckt unser {book['short_name']}-ABC!"
-            subtext = "Große Buchstaben, bunte Bilder & Mitmach-Fragen"
-        cta_text = f"Schreib uns \"{book.get('dm_keyword', 'TIERE')}\" für den Amazon-Link!"
+            badge = f"Band {book.get('band', '1')} · K wie Kinderbuch"
+            headline = f"52 ABC-Seiten: Unser {book['short_name']}-Buch!"
+            subtext = "26 Buchstabenseiten · 26 bunte Bildseiten & Mitmach-Fragen"
+        cta_text = "Alle Bücher findest du direkt über den Link in unserer Bio!"
 
     last_layout = hist.get("last_layout", "")
-    layout_pool = [l for l in ("arc", "polaroid", "mint", "clean") if l != last_layout]
+    all_story_layouts = ("clean_photo", "warm_sun", "spread_open", "arc", "polaroid", "mint", "clean")
+    layout_pool = [l for l in all_story_layouts if l != last_layout]
     chosen_story_layout = random.choice(layout_pool)
 
     story_filename = f"{story_id}.jpg"
@@ -724,6 +743,7 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
         cta_text=cta_text,
         subtext=subtext,
         layout=chosen_story_layout,
+        abc_sample=abc_sample,
     )
 
     used.append(chosen_item["id"])
