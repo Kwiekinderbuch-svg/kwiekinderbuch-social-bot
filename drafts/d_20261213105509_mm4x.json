@@ -1,0 +1,58 @@
+{
+  "draft_id": "d_20261213105509_mm4x",
+  "chat_id": "9090186025",
+  "format": "reel",
+  "layout": "launch_bento",
+  "book_key": "fahrzeuge",
+  "custom_book": "",
+  "focus": "book_launch",
+  "music": "on",
+  "file_ids": [
+    "BAACAgIAAxkBAAIBW2seeXye6XILaCgyeDDhV5XlakSgAAJ1tQAC93fwSCmmGDIAAWX_Tj0E"
+  ],
+  "file_id": "BAACAgIAAxkBAAIBW2seeXye6XILaCgyeDDhV5XlakSgAAJ1tQAC93fwSCmmGDIAAWX_Tj0E",
+  "user_note": "",
+  "cut_summary": "Vorstellung des Kinderbuchs 'K wie Kinderbuch: Fahrzeuge' vom Cover bis zum Aufschlagen der Seite 'I wie ICE'.",
+  "book": {
+    "band": 3,
+    "title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "short_name": "Fahrzeuge",
+    "status": "live",
+    "asin": "B0HGQF4626",
+    "amazon_url": "https://www.amazon.de/dp/B0HGQF4626",
+    "price_eur": "11,99 €",
+    "dm_keyword": "FAHRZEUGE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "Spielerisch das ABC entdecken",
+    "headline": "Das ABC-Buch für kleine Fahrzeug-Fans",
+    "subline": "52 bunte Seiten voller Fahrzeuge zum Mitsprechen und Staunen.",
+    "ig_caption": "Gibt es in der Adventszeit etwas Gemütlicheres als gemeinsame Vorlesestunden auf dem Sofa? 📖✨\n\nHeute nehmen wir euch mit und schlagen unser Buch „K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC“ auf. Schaut mal im Video: Hier sind wir gerade bei „I wie ICE“! 🚄💨\n\nAls Kfz-Mechatroniker und Ingenieure schlagen unsere Herzen natürlich für Technik und Fahrzeuge – und als Papas und Freunde wollten wir genau diese Faszination kindgerecht weitergeben. Unser Buch umfasst 52 ABC-Seiten: Auf der linken Seite startet jeder Buchstabe mit unserer bewährten 3-Satz-Struktur und einer Mitmach-Frage (wie: „Bist du schon mit dem ICE mitgefahren?“), rechts lädt die große, bunte Illustration zum Entdecken ein. \n\nSo bekommen kleine Weltentdecker in Kindergarten & Vorschule spielerisch ein erstes Gefühl für Buchstaben und Grammatik – ganz ohne Schulgefühl. Eine wunderbar herzliche Geschenkidee für 11,99 € für unter den Weihnachtsbaum! 🎄🎁\n\n💬 Bagger, Polizei oder Traktor – welches Fahrzeug gewinnt bei euch? Schreib’s in die Kommentare! 🔗 Den Amazon-Link zu unserem Fahrzeuge-Buch findest du in unserer Bio.\n\nEuer Jan und Kevin ☺️\n\n#kinderbuch #fahrzeuge #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "Fahrzeuge-ABC für Kinder: Spielerisch Buchstaben lernen mit ICE, Bagger & Co.",
+    "pin_description": "Entdecke unser liebevoll gestaltetes Fahrzeuge-ABC mit 52 ABC-Seiten! Feste 3-Satz-Struktur, bunte Illustrationen und spannende Mitmach-Fragen wie beim schnellen ICE. Perfekt für Kindergarten, Vorschule und gemütliche Vorlesestunden im Advent.",
+    "pin_bullets": [
+      "52 bunte ABC-Seiten",
+      "Klare 3-Satz-Struktur zum Mitsprechen",
+      "Spannende Mitmach-Fragen inklusive"
+    ],
+    "abc_sample": {
+      "letter": "I",
+      "word": "ICE",
+      "text": "Der ICE ist ein Zug und fährt auf Schienen. ICE steht für Intercity-Express. Intercity-Expresse erreichen Geschwindigkeiten von über 300km/h.",
+      "task": "Bist du schon mit dem ICE mitgefahren?",
+      "book_key": "fahrzeuge",
+      "pdf_image": "/home/runner/work/kwiekinderbuch-social-bot/kwiekinderbuch-social-bot/assets/pdf_pages/fahrzeuge/I.jpg",
+      "is_page_matched": true
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213105509_mm4x/reel.mp4"
+  ],
+  "reel_cover_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213105509_mm4x/reel_cover.jpg",
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213105509_mm4x/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213105509_mm4x/ig_story.jpg",
+  "status": "pending_approval"
+}
