@@ -102,6 +102,8 @@ STORY_MODE_LABELS = {
     "anwerben": "Geschenk- & Kauftipp",
 }
 STORY_LAYOUT_LABELS = {
+    "story_quiz_full": "Mitmach-Rätsel (ohne Box)",
+    "story_quote_note": "Notiz-Zettel (Editorial)",
     "clean_photo": "Vollbild-Foto (Pur)",
     "warm_sun": "Sonnengelb-Design",
     "spread_open": "Aufgeschlagene Buchseite",
@@ -728,7 +730,10 @@ def cmd_daily_story_draft(args: argparse.Namespace) -> None:
         cta_text = "Alle Bücher findest du direkt über den Link in unserer Bio!"
 
     last_layout = hist.get("last_layout", "")
-    all_story_layouts = ("clean_photo", "warm_sun", "spread_open", "arc", "polaroid", "mint", "clean")
+    all_story_layouts = (
+        "story_quiz_full", "story_quote_note", "clean_photo", "warm_sun",
+        "spread_open", "arc", "polaroid", "mint", "clean",
+    )
     layout_pool = [l for l in all_story_layouts if l != last_layout]
     chosen_story_layout = random.choice(layout_pool)
 

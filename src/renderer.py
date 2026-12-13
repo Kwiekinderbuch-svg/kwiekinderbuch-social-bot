@@ -32,21 +32,84 @@ WHITE = (255, 255, 255)
 TEXT_DARK = (31, 58, 55)    # #1F3A37
 TEXT_MUTED = (85, 112, 109)
 
-LAYOUT_VARIANTS = ("clean_photo", "spread_open", "warm_sun", "editorial", "polaroid", "magazine", "arc")
+LAYOUT_VARIANTS = (
+    "raw_photo", "spread_open", "peek_quiz",
+    "grammar_editorial", "grammar_split", "clean_photo",
+    "buy_gift", "warm_sun", "story_duo",
+    "editorial", "polaroid", "magazine", "arc",
+)
+
+FOCUS_LAYOUT_POOLS = {
+    "book_launch": ("launch_spotlight", "launch_split", "launch_editorial"),
+    "peek": ("spread_open", "peek_quiz", "raw_photo"),
+    "grammar": ("grammar_editorial", "grammar_split", "clean_photo"),
+    "buy": ("buy_gift", "warm_sun", "raw_photo"),
+    "story": ("story_duo", "clean_photo"),
+    "wip": ("wip_studio", "wip_strip"),
+    "story_kevin": ("portrait_card", "portrait_split"),
+    "story_jan": ("portrait_card", "portrait_split"),
+}
 
 LAYOUT_FAMILIES = {
+    "raw_photo": "pure_photo",
     "clean_photo": "photo_native",
     "editorial": "photo_native",
     "magazine": "photo_native",
     "spread_open": "book_spread",
+    "peek_quiz": "quiz_visual",
+    "grammar_editorial": "typo_card",
+    "grammar_split": "split_horizontal",
+    "buy_gift": "gift_3d",
     "warm_sun": "warm_sun",
+    "story_duo": "editorial_story",
     "polaroid": "flyer_card",
     "arc": "flyer_card",
-    "book_launch": "flyer_card",
-    "wip_studio": "flyer_card",
-    "portrait_kevin": "flyer_card",
-    "portrait_jan": "flyer_card",
+    "launch_spotlight": "launch_spotlight",
+    "launch_split": "launch_split",
+    "launch_editorial": "launch_editorial",
+    "wip_studio": "wip_studio",
+    "wip_strip": "wip_strip",
+    "portrait_card": "portrait_card",
+    "portrait_split": "portrait_split",
 }
+
+BOOK_PALETTES = {
+    "tiere": {
+        "accent": (88, 146, 108),       # Warmes Salbei-Waldgruen
+        "accent_dark": (50, 92, 65),
+        "accent_light": (232, 243, 234),
+        "soft_bg": (248, 243, 229),     # Natur-Sand
+        "highlight": (249, 226, 145),
+    },
+    "berufe": {
+        "accent": (206, 109, 76),       # Warmes Terrakotta-Apricot
+        "accent_dark": (142, 66, 42),
+        "accent_light": (251, 236, 230),
+        "soft_bg": (251, 244, 236),     # Helles Papier-Creme
+        "highlight": (252, 230, 152),
+    },
+    "fahrzeuge": {
+        "accent": (72, 134, 194),       # Klares Baustellen-/Himmelblau
+        "accent_dark": (40, 84, 132),
+        "accent_light": (231, 241, 252),
+        "soft_bg": (246, 244, 237),     # Warmes Hellgrau-Creme
+        "highlight": (252, 224, 118),
+    },
+    "default": {
+        "accent": MINT,
+        "accent_dark": MINT_DARK,
+        "accent_light": MINT_LIGHT,
+        "soft_bg": CREAM,
+        "highlight": YELLOW,
+    },
+}
+
+
+def _theme_palette(book: Optional[Dict], abc_sample: Optional[Dict] = None) -> Dict[str, Tuple[int, int, int]]:
+    bk = _infer_book_key(book, abc_sample)
+    if bk in BOOK_PALETTES:
+        return BOOK_PALETTES[bk]
+    return BOOK_PALETTES["default"]
 
 LETTER_RGB = {
     "A": (254, 0, 0), "B": (0, 117, 254), "C": (212, 175, 0), "D": (55, 117, 28),
@@ -58,19 +121,27 @@ LETTER_RGB = {
 }
 
 
-def pick_layout(layout: Optional[str] = None, exclude: Optional[List[str]] = None) -> str:
-    if layout in LAYOUT_VARIANTS:
+def pick_layout_for_focus(
+    focus: str,
+    layout: Optional[str] = None,
+    exclude: Optional[List[str]] = None,
+) -> str:
+    """Waehlt eine zum Fokus passende, deutlich vom vorherigen Post getrennte Design-Variante."""
+    pool = list(FOCUS_LAYOUT_POOLS.get(focus) or LAYOUT_VARIANTS)
+    if layout and (layout in pool or layout in LAYOUT_VARIANTS):
         return layout
     excl = list(exclude or [])
-    pool = [l for l in LAYOUT_VARIANTS if l not in excl]
+    fresh = [l for l in pool if l not in excl]
     if excl:
         last_fam = LAYOUT_FAMILIES.get(excl[-1])
-        diff_fam = [l for l in pool if LAYOUT_FAMILIES.get(l) != last_fam]
+        diff_fam = [l for l in (fresh or pool) if LAYOUT_FAMILIES.get(l) != last_fam]
         if diff_fam:
-            pool = diff_fam
-    if not pool:
-        pool = list(LAYOUT_VARIANTS)
-    return random.choice(pool)
+            return random.choice(diff_fam)
+    return random.choice(fresh or pool)
+
+
+def pick_layout(layout: Optional[str] = None, exclude: Optional[List[str]] = None) -> str:
+    return pick_layout_for_focus("default", layout=layout, exclude=exclude)
 
 
 def _cover_path_for_book(book: Optional[Dict]) -> str:
@@ -126,7 +197,13 @@ def _paste_book_or_custom_mockup(
 
 
 def _load_font(family: str, size: int, weight: str = "Bold") -> ImageFont.FreeTypeFont:
-    fname = "Fredoka-Bold.ttf" if family == "display" else "Nunito-Bold.ttf"
+    font_map = {
+        "display": "Fredoka-Bold.ttf",
+        "body": "Nunito-Bold.ttf",
+        "serif": "Fraunces-Bold.ttf",
+        "hand": "Caveat-Bold.ttf",
+    }
+    fname = font_map.get(family, "Nunito-Bold.ttf")
     fpath = os.path.join(FONTS_DIR, fname)
     if os.path.exists(fpath):
         f = ImageFont.truetype(fpath, size)
@@ -314,6 +391,203 @@ def _render_hero_slide(
     abc_sample: Optional[Dict[str, str]] = None,
 ) -> Image.Image:
     W, H = 1080, 1350
+    pal = _theme_palette(book, abc_sample)
+    acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
+
+    if layout == "raw_photo":
+        # 100% pures, unbearbeitetes Real-Foto – maximal organisch (nur winziges "1 / 4 >" bei Karussells)
+        canvas = Image.new("RGBA", (W, H), sbg + (255,))
+        _paste_photo_rounded(canvas, photo_path, (0, 0, W, H), radius=0)
+        if page_label:
+            d = ImageDraw.Draw(canvas)
+            _draw_pill(canvas, W - 92, H - 56, page_label, fill=(24, 48, 44), text_color=WHITE, font_size=21, pad_x=18, pad_y=8)
+        return canvas
+
+    if layout == "peek_quiz":
+        # Fokus "Blick ins Buch & Raetsel": Grosses Motiv/PDF im Mittelpunkt + Fragezeichen-Stopper
+        canvas = Image.new("RGBA", (W, H), sbg + (255,))
+        d = ImageDraw.Draw(canvas)
+        d.ellipse((-120, -120, 340, 340), fill=hi + (185,))
+        abc = abc_sample or {}
+        pdf_m = _resolve_pdf_page(book, abc) if (abc.get("is_page_matched") or (book or {}).get("is_custom")) else None
+        gal = get_pdf_sample_images(_infer_book_key(book, abc), count=4) if _infer_book_key(book, abc) else []
+
+        f_eye = _load_font("hand", 40, "Bold")
+        eye_t = "Schau mal genau hin:" if abc.get("is_page_matched") else "Mitmach-Blick ins Buch:"
+        tb_e = d.textbbox((0, 0), eye_t, font=f_eye)
+        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 48), eye_t, font=f_eye, fill=acc_d + (255,))
+
+        f_head = _load_font("display", 52, "Bold")
+        y = 104
+        for ln in _wrap_text(d, headline, f_head, W - 120)[:2]:
+            tb = d.textbbox((0, 0), ln, font=f_head)
+            d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_head, fill=TEXT_DARK + (255,))
+            y += 62
+
+        frame = (90, 265, W - 90, 1085)
+        _draw_rounded_card(canvas, frame, radius=34, fill=WHITE)
+        if pdf_m:
+            _paste_photo_rounded(canvas, pdf_m, (112, 287, W - 112, 1063), radius=24)
+        elif gal:
+            _paste_pdf_sample_grid(canvas, gal, (118, 293, W - 118, 1057), gap=16, radius=20)
+        else:
+            _paste_photo_rounded(canvas, photo_path, (112, 287, W - 112, 1063), radius=24)
+
+        # Grosses Raetsel-Fragezeichen oben rechts
+        d.ellipse((W - 185, 225, W - 55, 355), fill=acc + (255,), outline=WHITE + (255,), width=6)
+        f_q = _load_font("display", 78, "Bold")
+        tb_q = d.textbbox((0, 0), "?", font=f_q)
+        d.text((W - 120 - (tb_q[0] + tb_q[2]) // 2, 290 - (tb_q[1] + tb_q[3]) // 2), "?", font=f_q, fill=WHITE + (255,))
+
+        q_txt = (abc.get("task") or subline or "Was entdeckt ihr hier zusammen?").strip()
+        f_sub = _load_font("body", 29, "Bold")
+        sy = 1128
+        for ln in _wrap_text(d, q_txt, f_sub, W - 150)[:2]:
+            tb_s = d.textbbox((0, 0), ln, font=f_sub)
+            d.text(((W - (tb_s[2] - tb_s[0])) // 2, sy), ln, font=f_sub, fill=acc_d + (255,))
+            sy += 38
+        _draw_footer_brand(canvas, W, H, page_label)
+        return canvas
+
+    if layout == "grammar_editorial":
+        # Fokus "3-Satz-Prinzip & Grammatik": Ruhige Magazin-/Wissenskarte in Fraunces Serif (Save-Magnet!)
+        canvas = Image.new("RGBA", (W, H), (252, 248, 240, 255))
+        d = ImageDraw.Draw(canvas)
+        d.rectangle((0, 0, W, 18), fill=acc + (255,))
+        f_eye = _load_font("body", 23, "ExtraBold")
+        d.text((84, 64), badge.upper(), font=f_eye, fill=acc_d + (255,))
+        d.line([(84, 102), (310, 102)], fill=acc + (255,), width=5)
+
+        f_ser = _load_font("serif", 58, "Bold")
+        y = 132
+        for ln in _wrap_text(d, headline, f_ser, W - 168)[:3]:
+            d.text((84, y), ln, font=f_ser, fill=TEXT_DARK + (255,))
+            y += 72
+
+        card_y = max(y + 38, 390)
+        rules = [
+            ("01", "Artikel + Wort im Singular", "Klarer Einstieg – jedes Wort mit passendem Begleiter."),
+            ("02", "Pronomen & Beschreibung", "Er, sie oder es – kindgerecht verknüpft ohne Pause."),
+            ("03", "Plural / Ort + Mitmach-Frage", "Verbindet Sprachgefühl direkt mit dem Bild rechts."),
+        ]
+        for num, ttl, desc in rules:
+            _draw_rounded_card(canvas, (84, card_y, W - 84, card_y + 205), radius=24, fill=WHITE)
+            d.rounded_rectangle((114, card_y + 34, 198, card_y + 118), radius=20, fill=acc_l + (255,))
+            d.text((134, card_y + 52), num, font=_load_font("display", 40, "Bold"), fill=acc_d + (255,))
+            d.text((226, card_y + 38), ttl, font=_load_font("serif", 32, "Bold"), fill=TEXT_DARK + (255,))
+            dy = card_y + 92
+            for ln in _wrap_text(d, desc, _load_font("body", 25, "SemiBold"), W - 340)[:2]:
+                d.text((226, dy), ln, font=_load_font("body", 25, "SemiBold"), fill=TEXT_MUTED + (255,))
+                dy += 34
+            card_y += 230
+
+        f_note = _load_font("hand", 42, "Bold")
+        d.text((84, card_y + 18), "Spielerisch lesen – ganz ohne Schulgefühl.", font=f_note, fill=acc_d + (255,))
+        _paste_3d_book_mockup(canvas, book, photo_path, center=(W - 175, H - 155), img_size=(195, 195), angle=5.0)
+        _draw_footer_brand(canvas, W, H, page_label)
+        return canvas
+
+    if layout == "grammar_split":
+        # Horizontale Zweiteilung: oben Vorlese-Foto, unten Themen-Typo in Fraunces Serif
+        canvas = Image.new("RGBA", (W, H), sbg + (255,))
+        _paste_photo_rounded(canvas, photo_path, (0, 0, W, 620), radius=0)
+        d = ImageDraw.Draw(canvas)
+        d.rectangle((0, 620, W, 632), fill=acc + (255,))
+        _draw_pill(canvas, W // 2, 632, badge.upper(), fill=acc, text_color=WHITE, font_size=22, pad_x=24, pad_y=9)
+
+        f_ser = _load_font("serif", 52, "Bold")
+        y = 690
+        for ln in _wrap_text(d, headline, f_ser, W - 140)[:2]:
+            tb = d.textbbox((0, 0), ln, font=f_ser)
+            d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_ser, fill=TEXT_DARK + (255,))
+            y += 64
+
+        chips = ["1. Artikel", "2. Pronomen", "3. Plural & Frage"]
+        cx_list = [215, 540, 865]
+        for cx, ch_t in zip(cx_list, chips):
+            _draw_pill(canvas, cx, 885, ch_t, fill=WHITE, text_color=acc_d, font_size=24, pad_x=24, pad_y=12)
+
+        f_sub = _load_font("body", 29, "Bold")
+        sy = 985
+        for ln in _wrap_text(d, subline, f_sub, W - 160)[:2]:
+            tb_s = d.textbbox((0, 0), ln, font=f_sub)
+            d.text(((W - (tb_s[2] - tb_s[0])) // 2, sy), ln, font=f_sub, fill=TEXT_DARK + (255,))
+            sy += 40
+        f_hand = _load_font("hand", 40, "Bold")
+        ht = "Ruhige Struktur für kleine Entdecker"
+        tb_h = d.textbbox((0, 0), ht, font=f_hand)
+        d.text(((W - (tb_h[2] - tb_h[0])) // 2, 1110), ht, font=f_hand, fill=acc_d + (255,))
+        _draw_footer_brand(canvas, W, H, page_label)
+        return canvas
+
+    if layout == "buy_gift":
+        # Fokus "Geschenk-Idee & Kaufen": Warme Geschenk-Buehne mit schwebendem 3D-Buch & Anlaessen
+        canvas = Image.new("RGBA", (W, H), sbg + (255,))
+        d = ImageDraw.Draw(canvas)
+        d.ellipse((140, 290, W - 140, 1070), fill=hi + (115,))
+        f_eye = _load_font("body", 24, "ExtraBold")
+        eye_t = "GESCHENK-IDEE FÜR KLEINE ENTDECKER"
+        tb_e = d.textbbox((0, 0), eye_t, font=f_eye)
+        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 64), eye_t, font=f_eye, fill=acc_d + (255,))
+
+        f_ser = _load_font("serif", 54, "Bold")
+        y = 116
+        for ln in _wrap_text(d, headline, f_ser, W - 120)[:2]:
+            tb = d.textbbox((0, 0), ln, font=f_ser)
+            d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_ser, fill=TEXT_DARK + (255,))
+            y += 66
+
+        _paste_3d_book_mockup(canvas, book, photo_path, center=(W // 2, 625), img_size=(500, 500), angle=-3.5)
+        b1, b2 = _band_badge_lines(book)
+        _draw_starburst_badge(canvas, 835, 385, 76, b1, b2)
+
+        # 3 kleine Geschenk-Anlaesse unten sauber auf einer weissen Karte
+        _draw_rounded_card(canvas, (76, 975, W - 76, 1215), radius=28, fill=WHITE)
+        f_at = _load_font("hand", 40, "Bold")
+        at = "Perfekt als liebevolles Mitbringsel:"
+        tb_at = d.textbbox((0, 0), at, font=f_at)
+        d.text(((W - (tb_at[2] - tb_at[0])) // 2, 998), at, font=f_at, fill=acc_d + (255,))
+        for ox, ot in [(245, "Vorlesen abends"), (540, "Kindergeburtstag"), (835, "Für unterwegs")]:
+            _draw_pill(canvas, ox, 1078, ot, fill=acc_l, text_color=acc_d, font_size=23, pad_x=22, pad_y=11)
+        f_bio = _load_font("body", 24, "Bold")
+        bt = "Alle Bände findest du direkt über den Link in unserer Bio"
+        tb_bt = d.textbbox((0, 0), bt, font=f_bio)
+        d.text(((W - (tb_bt[2] - tb_bt[0])) // 2, 1152), bt, font=f_bio, fill=TEXT_MUTED + (255,))
+        _draw_footer_brand(canvas, W, H, page_label)
+        return canvas
+
+    if layout == "story_duo":
+        # Fokus "Ueber Kevin & Jan": Persoenliche Autoren-Editorial-Kachel
+        canvas = Image.new("RGBA", (W, H), (252, 249, 242, 255))
+        d = ImageDraw.Draw(canvas)
+        d.rectangle((0, 0, W, 250), fill=acc + (255,))
+        f_eye = _load_font("body", 23, "ExtraBold")
+        tb_e = d.textbbox((0, 0), badge.upper(), font=f_eye)
+        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 54), badge.upper(), font=f_eye, fill=hi + (255,))
+        f_ser = _load_font("serif", 50, "Bold")
+        y = 104
+        for ln in _wrap_text(d, headline, f_ser, W - 120)[:2]:
+            tb = d.textbbox((0, 0), ln, font=f_ser)
+            d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_ser, fill=WHITE + (255,))
+            y += 62
+        cutout = os.path.join(ASSETS_DIR, "founders_cutout.png")
+        use_p = cutout if (os.path.exists(cutout) and "autoren" not in os.path.basename(photo_path).lower()) else photo_path
+        _draw_rounded_card(canvas, (110, 290, W - 110, 945), radius=34, fill=WHITE)
+        _paste_photo_rounded(canvas, use_p, (126, 306, W - 126, 929), radius=24)
+
+        f_q = _load_font("serif", 34, "Bold")
+        qt = "„Wie zeige ich meinem Kind die Welt – ohne Schulgefühl?“"
+        qy = 985
+        for ln in _wrap_text(d, qt, f_q, W - 160)[:2]:
+            tb_q = d.textbbox((0, 0), ln, font=f_q)
+            d.text(((W - (tb_q[2] - tb_q[0])) // 2, qy), ln, font=f_q, fill=TEXT_DARK + (255,))
+            qy += 46
+        f_sig = _load_font("hand", 46, "Bold")
+        sg = "Euer Jan & Kevin"
+        tb_sg = d.textbbox((0, 0), sg, font=f_sig)
+        d.text(((W - (tb_sg[2] - tb_sg[0])) // 2, qy + 18), sg, font=f_sig, fill=acc_d + (255,))
+        _draw_footer_brand(canvas, W, H, page_label)
+        return canvas
 
     if layout == "clean_photo":
         # Natives Vollformat-Foto ohne Flyer-Kasten/Pillen/Logo-Stempel + 1 emotionale Eltern-Hook-Zeile
@@ -350,16 +624,16 @@ def _render_hero_slide(
         return canvas
 
     if layout == "warm_sun":
-        # Sonniger Warmgelb/Buttercreme-Kontrast statt Pastell-Mint (ohne Pillen-Baukasten)
+        # Sonniger Warmgelb/Buttercreme-Kontrast mit Themenfarbe (ohne Pillen-Baukasten)
         canvas = Image.new("RGBA", (W, H), (253, 244, 212, 255))
         d = ImageDraw.Draw(canvas)
-        d.ellipse((680, -160, 1240, 400), fill=(250, 229, 158, 175))
-        d.ellipse((-180, 940, 320, 1440), fill=(247, 232, 180, 150))
+        d.ellipse((680, -160, 1240, 400), fill=hi + (185,))
+        d.ellipse((-180, 940, 320, 1440), fill=acc_l + (185,))
 
         f_eye = _load_font("body", 23, "ExtraBold")
         eye_txt = badge.upper()
         tb_e = d.textbbox((0, 0), eye_txt, font=f_eye)
-        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 54), eye_txt, font=f_eye, fill=MINT_DARK + (255,))
+        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 54), eye_txt, font=f_eye, fill=acc_d + (255,))
 
         f_head = _load_font("display", 52, "Bold")
         y = 100
@@ -383,12 +657,12 @@ def _render_hero_slide(
 
     if layout == "spread_open":
         # Helle warme Tischbuehne mit direkt aufgeschlagenem Buch (PDF + Anschauung)
-        canvas = Image.new("RGBA", (W, H), (247, 239, 224, 255))
+        canvas = Image.new("RGBA", (W, H), sbg + (255,))
         d = ImageDraw.Draw(canvas)
         f_eye = _load_font("body", 23, "ExtraBold")
         eye_txt = badge.upper()
         tb_e = d.textbbox((0, 0), eye_txt, font=f_eye)
-        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 52), eye_txt, font=f_eye, fill=MINT_DARK + (255,))
+        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 52), eye_txt, font=f_eye, fill=acc_d + (255,))
 
         f_head = _load_font("display", 50, "Bold")
         y = 96
@@ -860,6 +1134,7 @@ def render_ig_single(
     abc_sample: Optional[Dict[str, str]] = None,
 ) -> Tuple[str, str]:
     if focus == "book_launch":
+        chosen = pick_layout_for_focus("book_launch", layout=layout, exclude=exclude_layouts)
         canvas = _render_book_launch_hero(
             photo_path=photo_path,
             badge=badge,
@@ -869,9 +1144,10 @@ def render_ig_single(
             page_label="",
             cta_pill=cta_pill,
             abc_sample=abc_sample,
+            variant=chosen,
         )
-        chosen = "book_launch"
     elif focus == "wip":
+        chosen = pick_layout_for_focus("wip", layout=layout, exclude=exclude_layouts)
         canvas = _render_wip_hero(
             photo_path=photo_path,
             badge=badge,
@@ -880,10 +1156,11 @@ def render_ig_single(
             book=book or {},
             page_label="",
             cta_pill=cta_pill,
+            variant=chosen,
         )
-        chosen = "wip_studio"
     elif focus in ("story_kevin", "story_jan"):
         person = "kevin" if focus == "story_kevin" else "jan"
+        v_pick = pick_layout_for_focus(focus, layout=layout, exclude=exclude_layouts)
         canvas = _render_founder_hero(
             photo_path=photo_path,
             person=person,
@@ -893,10 +1170,11 @@ def render_ig_single(
             book=book or {},
             page_label="",
             cta_pill=cta_pill,
+            variant=v_pick,
         )
-        chosen = f"portrait_{person}"
+        chosen = f"{v_pick}_{person}"
     else:
-        chosen = pick_layout(layout, exclude=exclude_layouts)
+        chosen = pick_layout_for_focus(focus, layout=layout, exclude=exclude_layouts)
         canvas = _render_hero_slide(
             photo_path=photo_path,
             layout=chosen,
@@ -935,26 +1213,29 @@ def render_ig_carousel(
     W, H = 1080, 1350
     os.makedirs(out_dir, exist_ok=True)
     if focus == "book_launch":
+        v_bl = pick_layout_for_focus("book_launch", layout=layout, exclude=exclude_layouts)
         return _render_book_launch_carousel(
             photo_path=photo_path, out_dir=out_dir, prefix=prefix, book=book,
             badge=badge, headline=headline, subline=subline, pillars=pillars,
-            abc_sample=abc_sample, extra_photos=extra_photos,
+            abc_sample=abc_sample, extra_photos=extra_photos, variant=v_bl,
         )
     if focus == "wip":
+        v_wp = pick_layout_for_focus("wip", layout=layout, exclude=exclude_layouts)
         return _render_wip_carousel(
             photo_path=photo_path, out_dir=out_dir, prefix=prefix, book=book,
             badge=badge, headline=headline, subline=subline, abc_sample=abc_sample,
-            extra_photos=extra_photos,
+            extra_photos=extra_photos, variant=v_wp,
         )
     if focus in ("story_kevin", "story_jan"):
+        v_fd = pick_layout_for_focus(focus, layout=layout, exclude=exclude_layouts)
         return _render_founder_carousel(
             photo_path=photo_path, out_dir=out_dir, prefix=prefix, book=book,
             person=("kevin" if focus == "story_kevin" else "jan"),
             badge=badge, headline=headline, subline=subline, abc_sample=abc_sample,
-            extra_photos=extra_photos,
+            extra_photos=extra_photos, variant=v_fd,
         )
 
-    chosen = pick_layout(layout, exclude=exclude_layouts)
+    chosen = pick_layout_for_focus(focus, layout=layout, exclude=exclude_layouts)
     paths: List[str] = []
 
     # --- SLIDE 1: Hero Slide in gewaehltem Layout ---
@@ -1344,22 +1625,90 @@ def render_ig_story(
     mit ehrlichem Bio-Link / Story-CTA (ohne Preis & ohne pausierte DM-Versprechen).
     """
     W, H = 1080, 1920
-    story_layouts = ("clean_photo", "warm_sun", "spread_open", "arc", "polaroid", "mint", "clean")
+    story_layouts = ("story_quiz_full", "story_quote_note", "clean_photo", "warm_sun", "spread_open", "arc", "polaroid", "mint", "clean")
     chosen = layout if layout in story_layouts else random.choice(story_layouts)
     cta = cta_text or "Alle Bücher & Infos in unserer Bio!"
+    pal = _theme_palette(book, abc_sample)
+    acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
 
     if focus == "book_launch":
-        canvas = Image.new("RGBA", (W, H), CREAM + (255,))
+        canvas = Image.new("RGBA", (W, H), sbg + (255,))
+        v_st = pick_layout_for_focus("book_launch")
         hero = _render_book_launch_hero(
             photo_path=photo_path, badge=badge, headline=headline,
             subline=subtext or "52 ABC-Seiten · 26 Buchstaben & 26 Bildseiten",
-            book=book, page_label="", cta_pill=cta, abc_sample=abc_sample,
+            book=book, page_label="", cta_pill=cta, abc_sample=abc_sample, variant=v_st,
         )
         bg_top = hero.getpixel((W // 2, 10))
         d = ImageDraw.Draw(canvas)
         d.rectangle((0, 0, W, 285), fill=bg_top)
         canvas.alpha_composite(hero, (0, 260))
         _paste_logo(canvas, W // 2, 1735, max_h=145)
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
+        return out_path
+
+    if chosen == "story_quiz_full":
+        # Kastenfreie Quiz-Story (ohne weissen Textkasten & ohne Logo-Stempel unten – Platz fuer IG Umfrage/Quiz!)
+        canvas = Image.new("RGBA", (W, H), sbg + (255,))
+        d = ImageDraw.Draw(canvas)
+        d.ellipse((-120, -140, 420, 400), fill=hi + (185,))
+        d.ellipse((W - 260, H - 360, W + 140, H + 40), fill=acc_l + (185,))
+        f_hand = _load_font("hand", 52, "Bold")
+        h_eye = "Mitmach-Rätsel für euch:"
+        tb_h = d.textbbox((0, 0), h_eye, font=f_hand)
+        d.text(((W - (tb_h[2] - tb_h[0])) // 2, 145), h_eye, font=f_hand, fill=acc_d + (255,))
+        f_q = _load_font("display", 58, "Bold")
+        y = 220
+        for ln in _wrap_text(d, headline, f_q, W - 120)[:3]:
+            tb = d.textbbox((0, 0), ln, font=f_q)
+            d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_q, fill=TEXT_DARK + (255,))
+            y += 72
+        pdf_m = _resolve_pdf_page(book, abc_sample)
+        img_use = pdf_m if (pdf_m and os.path.exists(pdf_m)) else photo_path
+        f_top = max(y + 42, 465)
+        f_bot = f_top + (W - 156)
+        _draw_rounded_card(canvas, (78, f_top, W - 78, f_bot), radius=36, fill=WHITE)
+        _paste_photo_rounded(canvas, img_use, (96, f_top + 18, W - 96, f_bot - 18), radius=24)
+        # Fragezeichen-Badge
+        d.ellipse((W - 195, f_top - 48, W - 55, f_top + 92), fill=acc + (255,), outline=WHITE + (255,), width=7)
+        f_qq = _load_font("display", 82, "Bold")
+        tb_qq = d.textbbox((0, 0), "?", font=f_qq)
+        d.text((W - 125 - (tb_qq[0] + tb_qq[2]) // 2, f_top + 22 - (tb_qq[1] + tb_qq[3]) // 2), "?", font=f_qq, fill=WHITE + (255,))
+        _draw_pill(canvas, W // 2, f_bot + 110, cta, fill=acc, text_color=WHITE, font_size=28, pad_x=32, pad_y=14)
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
+        return out_path
+
+    if chosen == "story_quote_note":
+        # Kastenfreie Minimal-Notizbuch-Story (Fraunces Serif + Caveat Handschrift + kleines 3D-Cover)
+        canvas = Image.new("RGBA", (W, H), (252, 248, 240, 255))
+        d = ImageDraw.Draw(canvas)
+        d.rectangle((0, 0, W, 24), fill=acc + (255,))
+        f_eye = _load_font("body", 24, "ExtraBold")
+        d.text((96, 175), badge.upper(), font=f_eye, fill=acc_d + (255,))
+        d.line([(96, 218), (340, 218)], fill=acc + (255,), width=6)
+
+        f_ser = _load_font("serif", 64, "Bold")
+        y = 285
+        for ln in _wrap_text(d, headline, f_ser, W - 192)[:4]:
+            d.text((96, y), ln, font=f_ser, fill=TEXT_DARK + (255,))
+            y += 84
+
+        if subtext:
+            f_sub = _load_font("body", 32, "SemiBold")
+            sy = max(y + 40, 680)
+            for ln in _wrap_text(d, subtext, f_sub, W - 192)[:3]:
+                d.text((96, sy), ln, font=f_sub, fill=TEXT_MUTED + (255,))
+                sy += 46
+            y = sy
+        else:
+            y = max(y + 40, 720)
+
+        f_sig = _load_font("hand", 54, "Bold")
+        d.text((96, y + 36), "– Euer Jan & Kevin", font=f_sig, fill=acc_d + (255,))
+        _paste_3d_book_mockup(canvas, book, photo_path, center=(W // 2, 1265), img_size=(400, 400), angle=-3.0)
+        _draw_pill(canvas, W // 2, 1615, cta, fill=acc_l, text_color=acc_d, font_size=26, pad_x=28, pad_y=12)
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
         canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
         return out_path
@@ -1389,19 +1738,19 @@ def render_ig_story(
                 tb = d.textbbox((0, 0), ln, font=f_s)
                 d.text(((W - (tb[2] - tb[0])) // 2, y + 12), ln, font=f_s, fill=YELLOW + (255,))
                 y += 38
-        _draw_pill(canvas, W // 2, max(y + 32, 1690), cta, fill=YELLOW, text_color=TEXT_DARK, font_size=26, pad_x=28, pad_y=12)
+        _draw_pill(canvas, W // 2, max(y + 32, 1690), cta, fill=hi, text_color=TEXT_DARK, font_size=26, pad_x=28, pad_y=12)
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
         canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
         return out_path
 
     if chosen == "warm_sun":
-        canvas = Image.new("RGBA", (W, H), (253, 244, 212, 255))
+        canvas = Image.new("RGBA", (W, H), sbg + (255,))
         d = ImageDraw.Draw(canvas)
-        d.ellipse((650, -140, 1250, 460), fill=(250, 229, 158, 175))
-        d.ellipse((-160, 1340, 380, 1880), fill=(247, 232, 180, 150))
+        d.ellipse((650, -140, 1250, 460), fill=hi + (155,))
+        d.ellipse((-160, 1340, 380, 1880), fill=acc_l + (150,))
         f_e = _load_font("body", 26, "ExtraBold")
         tb_e = d.textbbox((0, 0), badge.upper(), font=f_e)
-        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 120), badge.upper(), font=f_e, fill=MINT_DARK + (255,))
+        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 120), badge.upper(), font=f_e, fill=acc_d + (255,))
         f_h = _load_font("display", 56, "Bold")
         y = 175
         for ln in _wrap_text(d, headline, f_h, W - 130)[:2]:
@@ -1421,20 +1770,20 @@ def render_ig_story(
                 tb = d.textbbox((0, 0), ln, font=f_s)
                 d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_s, fill=TEXT_DARK + (255,))
                 sy += 36
-            _draw_pill(canvas, W // 2, 1502, cta, fill=MINT, text_color=WHITE, font_size=26, pad_x=26, pad_y=11)
+            _draw_pill(canvas, W // 2, 1502, cta, fill=acc, text_color=WHITE, font_size=26, pad_x=26, pad_y=11)
         else:
-            _draw_pill(canvas, W // 2, 1460, cta, fill=MINT, text_color=WHITE, font_size=28, pad_x=28, pad_y=14)
+            _draw_pill(canvas, W // 2, 1460, cta, fill=acc, text_color=WHITE, font_size=28, pad_x=28, pad_y=14)
         _paste_logo(canvas, W // 2, 1690, max_h=140)
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
         canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
         return out_path
 
     if chosen == "spread_open":
-        canvas = Image.new("RGBA", (W, H), (247, 239, 224, 255))
+        canvas = Image.new("RGBA", (W, H), sbg + (255,))
         d = ImageDraw.Draw(canvas)
         f_e = _load_font("body", 26, "ExtraBold")
         tb_e = d.textbbox((0, 0), badge.upper(), font=f_e)
-        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 120), badge.upper(), font=f_e, fill=MINT_DARK + (255,))
+        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 120), badge.upper(), font=f_e, fill=acc_d + (255,))
         f_h = _load_font("display", 54, "Bold")
         y = 175
         for ln in _wrap_text(d, headline, f_h, W - 120)[:2]:
@@ -1453,7 +1802,7 @@ def render_ig_story(
             tb = d.textbbox((0, 0), ln, font=f_s)
             d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_s, fill=TEXT_DARK + (255,))
             sy += 36
-        _draw_pill(canvas, W // 2, 1475, cta, fill=MINT, text_color=WHITE, font_size=26, pad_x=26, pad_y=12)
+        _draw_pill(canvas, W // 2, 1475, cta, fill=acc, text_color=WHITE, font_size=26, pad_x=26, pad_y=12)
         _paste_logo(canvas, W // 2, 1685, max_h=140)
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
         canvas.convert("RGB").save(out_path, "JPEG", quality=92, optimize=True)
@@ -1462,18 +1811,18 @@ def render_ig_story(
     if chosen == "clean":
         canvas = Image.new("RGBA", (W, H), WHITE + (255,))
         d = ImageDraw.Draw(canvas)
-        d.rectangle((64, 120, 82, 370), fill=MINT + (255,))
+        d.rectangle((64, 120, 82, 370), fill=acc + (255,))
         f_b = _load_font("body", 28, "ExtraBold")
-        d.text((108, 128), badge.upper(), font=f_b, fill=MINT_DARK + (255,))
+        d.text((108, 128), badge.upper(), font=f_b, fill=acc_d + (255,))
         f_h = _load_font("display", 56, "Bold")
         hy = 185
         for ln in _wrap_text(d, headline, f_h, W - 180)[:2]:
             d.text((108, hy), ln, font=f_h, fill=TEXT_DARK + (255,))
             hy += 70
-        _draw_rounded_card(canvas, (64, 415, W - 64, 1290), radius=34, fill=CREAM)
+        _draw_rounded_card(canvas, (64, 415, W - 64, 1290), radius=34, fill=sbg)
         _paste_photo_rounded(canvas, photo_path, (82, 433, W - 82, 1272), radius=24)
         _paste_3d_book_mockup(canvas, book, photo_path, center=(W - 205, 1215), img_size=(240, 240), angle=5.0)
-        _draw_rounded_card(canvas, (64, 1365, W - 64, 1605), radius=30, fill=MINT_LIGHT, shadow=False)
+        _draw_rounded_card(canvas, (64, 1365, W - 64, 1605), radius=30, fill=acc_l, shadow=False)
         if subtext:
             f_s = _load_font("body", 27, "SemiBold")
             sy = 1392
@@ -1481,19 +1830,19 @@ def render_ig_story(
                 tb = d.textbbox((0, 0), ln, font=f_s)
                 d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_s, fill=TEXT_DARK + (255,))
                 sy += 36
-            _draw_pill(canvas, W // 2, 1490, cta, fill=MINT, text_color=WHITE, font_size=26, pad_x=28, pad_y=12)
+            _draw_pill(canvas, W // 2, 1490, cta, fill=acc, text_color=WHITE, font_size=26, pad_x=28, pad_y=12)
         else:
             f_c = _load_font("body", 32, "ExtraBold")
             cy = 1445
             for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
                 tb = d.textbbox((0, 0), ln, font=f_c)
-                d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
+                d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=acc_d + (255,))
                 cy += 44
         _paste_logo(canvas, W // 2, 1650, max_h=140)
     elif chosen == "mint":
         canvas = _draw_flyer_bg(W, H, mode="mint_full")
         d = ImageDraw.Draw(canvas)
-        y = _draw_pill(canvas, W // 2, 115, badge, fill=YELLOW, text_color=TEXT_DARK, font_size=28) + 28
+        y = _draw_pill(canvas, W // 2, 115, badge, fill=hi, text_color=TEXT_DARK, font_size=28) + 28
         f_h = _load_font("display", 56, "Bold")
         for ln in _wrap_text(d, headline, f_h, W - 120)[:2]:
             tb = d.textbbox((0, 0), ln, font=f_h)
@@ -1504,7 +1853,7 @@ def render_ig_story(
         _draw_rounded_card(canvas, (64, card_top, W - 64, card_bot), radius=38, fill=WHITE)
         _paste_photo_rounded(canvas, photo_path, (84, card_top + 20, W - 84, card_bot - 20), radius=28)
         _paste_3d_book_mockup(canvas, book, photo_path, center=(W - 205, card_bot - 95), img_size=(250, 250), angle=5.0)
-        _draw_rounded_card(canvas, (64, 1375, W - 64, 1605), radius=32, fill=CREAM)
+        _draw_rounded_card(canvas, (64, 1375, W - 64, 1605), radius=32, fill=sbg)
         if subtext:
             f_s = _load_font("body", 27, "SemiBold")
             sy = 1400
@@ -1512,7 +1861,7 @@ def render_ig_story(
                 tb = d.textbbox((0, 0), ln, font=f_s)
                 d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_s, fill=TEXT_DARK + (255,))
                 sy += 36
-            _draw_pill(canvas, W // 2, 1495, cta, fill=MINT, text_color=WHITE, font_size=26, pad_x=26, pad_y=12)
+            _draw_pill(canvas, W // 2, 1495, cta, fill=acc, text_color=WHITE, font_size=26, pad_x=26, pad_y=12)
         else:
             f_c = _load_font("body", 32, "ExtraBold")
             cy = 1442
@@ -1524,7 +1873,7 @@ def render_ig_story(
     elif chosen == "polaroid":
         canvas = _draw_flyer_bg(W, H, mode="visitenkarte")
         d = ImageDraw.Draw(canvas)
-        y = _draw_pill(canvas, W // 2, 115, badge, fill=MINT, text_color=WHITE, font_size=28) + 28
+        y = _draw_pill(canvas, W // 2, 115, badge, fill=acc, text_color=WHITE, font_size=28) + 28
         f_h = _load_font("display", 56, "Bold")
         for ln in _wrap_text(d, headline, f_h, W - 120)[:2]:
             tb = d.textbbox((0, 0), ln, font=f_h)
@@ -1540,20 +1889,20 @@ def render_ig_story(
                 tb = d.textbbox((0, 0), ln, font=f_s)
                 d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_s, fill=TEXT_DARK + (255,))
                 sy += 36
-            _draw_pill(canvas, W // 2, 1495, cta, fill=YELLOW, text_color=TEXT_DARK, font_size=26, pad_x=26, pad_y=12)
+            _draw_pill(canvas, W // 2, 1495, cta, fill=hi, text_color=TEXT_DARK, font_size=26, pad_x=26, pad_y=12)
         else:
             f_c = _load_font("body", 32, "ExtraBold")
             cy = 1442
             for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
                 tb = d.textbbox((0, 0), ln, font=f_c)
-                d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
+                d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=acc_d + (255,))
                 cy += 44
         _paste_logo(canvas, W // 2, 1650, max_h=140)
     else:
         # Standard "arc" Flyer-Story
         canvas = _draw_flyer_bg(W, H, mode="mint_arc")
         d = ImageDraw.Draw(canvas)
-        y = _draw_pill(canvas, W // 2, 115, badge, fill=YELLOW, text_color=TEXT_DARK, font_size=28) + 28
+        y = _draw_pill(canvas, W // 2, 115, badge, fill=hi, text_color=TEXT_DARK, font_size=28) + 28
         f_h = _load_font("display", 56, "Bold")
         for ln in _wrap_text(d, headline, f_h, W - 120)[:2]:
             tb = d.textbbox((0, 0), ln, font=f_h)
@@ -1572,13 +1921,13 @@ def render_ig_story(
                 tb = d.textbbox((0, 0), ln, font=f_s)
                 d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_s, fill=TEXT_DARK + (255,))
                 sy += 36
-            _draw_pill(canvas, W // 2, 1495, cta, fill=MINT, text_color=WHITE, font_size=26, pad_x=26, pad_y=12)
+            _draw_pill(canvas, W // 2, 1495, cta, fill=acc, text_color=WHITE, font_size=26, pad_x=26, pad_y=12)
         else:
             f_c = _load_font("body", 32, "ExtraBold")
             cy = 1442
             for ln in _wrap_text(d, cta, f_c, W - 200)[:2]:
                 tb = d.textbbox((0, 0), ln, font=f_c)
-                d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=MINT_DARK + (255,))
+                d.text(((W - (tb[2] - tb[0])) // 2, cy), ln, font=f_c, fill=acc_d + (255,))
                 cy += 44
         _paste_logo(canvas, W // 2, 1650, max_h=140)
 
@@ -1675,29 +2024,91 @@ def _render_book_launch_hero(
     page_label: str = "",
     cta_pill: Optional[str] = None,
     abc_sample: Optional[Dict[str, str]] = None,
+    variant: str = "launch_spotlight",
 ) -> Image.Image:
     W, H = 1080, 1350
-    canvas = Image.new("RGBA", (W, H), CREAM + (255,))
-    d = ImageDraw.Draw(canvas)
+    pal = _theme_palette(book, abc_sample)
+    acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
 
-    # Luftige zweifarbige Studio-Buehne: weiches Warm-Mint oben -> helle Creme-Tischflaeche unten
-    d.rectangle((0, 0, W, 620), fill=MINT + (255,))
+    if variant == "launch_split":
+        # 50/50 Vertikale Buehnen-Teilung: links Real-Foto vollhoch, rechts Themenfarbe + 3D-Buch
+        canvas = Image.new("RGBA", (W, H), acc + (255,))
+        _paste_photo_rounded(canvas, photo_path, (0, 0, 500, H), radius=0)
+        d = ImageDraw.Draw(canvas)
+        d.rectangle((500, 0, 512, H), fill=hi + (255,))
+
+        f_eye = _load_font("body", 22, "ExtraBold")
+        eye_txt = "NEUVORSTELLUNG" if badge.upper().startswith("BAND") else badge.upper()
+        d.text((552, 74), eye_txt, font=f_eye, fill=hi + (255,))
+        f_ser = _load_font("serif", 46, "Bold")
+        y = 122
+        for ln in _wrap_text(d, headline, f_ser, W - 590)[:3]:
+            d.text((552, y), ln, font=f_ser, fill=WHITE + (255,))
+            y += 58
+
+        _paste_3d_book_mockup(canvas, book, photo_path, center=(795, 725), img_size=(410, 410), angle=3.0)
+        b1, b2 = _band_badge_lines(book)
+        _draw_starburst_badge(canvas, 965, 480, 70, b1, b2)
+
+        f_sub = _load_font("body", 25, "Bold")
+        sy = 1035
+        for ln in _wrap_text(d, subline, f_sub, W - 590)[:2]:
+            d.text((552, sy), ln, font=f_sub, fill=hi + (255,))
+            sy += 34
+        cta_t = cta_pill or ("Wischen & entdecken >>" if page_label else "Link in der Bio")
+        _draw_pill(canvas, 785, 1175, cta_t, fill=WHITE, text_color=acc_d, font_size=22, pad_x=24, pad_y=11)
+        _draw_footer_brand(canvas, W, H, page_label, light_text=True)
+        return canvas
+
+    if variant == "launch_editorial":
+        # Klare Verlags-/Magazin-Enthuellungsbuehne auf Warm-Weiss mit zentriertem 3D-Buch
+        canvas = Image.new("RGBA", (W, H), (253, 251, 246, 255))
+        d = ImageDraw.Draw(canvas)
+        d.rectangle((0, 0, W, 16), fill=acc + (255,))
+        f_eye = _load_font("body", 24, "ExtraBold")
+        tb_e = d.textbbox((0, 0), badge.upper(), font=f_eye)
+        d.text(((W - (tb_e[2] - tb_e[0])) // 2, 58), badge.upper(), font=f_eye, fill=acc_d + (255,))
+
+        f_ser = _load_font("serif", 58, "Bold")
+        y = 108
+        for ln in _wrap_text(d, headline, f_ser, W - 140)[:2]:
+            tb = d.textbbox((0, 0), ln, font=f_ser)
+            d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_ser, fill=TEXT_DARK + (255,))
+            y += 70
+        d.line([(W // 2 - 120, y + 14), (W // 2 + 120, y + 14)], fill=acc + (255,), width=5)
+
+        _paste_3d_book_mockup(canvas, book, photo_path, center=(W // 2, 665), img_size=(540, 540), angle=-2.5)
+        b1, b2 = _band_badge_lines(book)
+        _draw_starburst_badge(canvas, 865, 420, 76, b1, b2)
+
+        f_sub = _load_font("body", 28, "Bold")
+        for ln in _wrap_text(d, subline, f_sub, W - 160)[:1]:
+            tb_s = d.textbbox((0, 0), ln, font=f_sub)
+            d.text(((W - (tb_s[2] - tb_s[0])) // 2, 1055), ln, font=f_sub, fill=TEXT_DARK + (255,))
+        cta_t = cta_pill or ("Jetzt reinblättern >>" if page_label else "Mehr dazu in unserer Bio")
+        _draw_pill(canvas, W // 2, 1142, cta_t, fill=acc, text_color=WHITE, font_size=24)
+        _draw_footer_brand(canvas, W, H, page_label)
+        return canvas
+
+    # Variante 1: "launch_spotlight" (3D-Taschenbuch + Anschauungsfoto auf Themen-Buehne)
+    canvas = Image.new("RGBA", (W, H), sbg + (255,))
+    d = ImageDraw.Draw(canvas)
+    d.rectangle((0, 0, W, 620), fill=acc + (255,))
     for step in range(180):
         t = step / 180.0
-        col = tuple(int(MINT[i] * (1 - t) + CREAM[i] * t) for i in range(3)) + (255,)
+        col = tuple(int(acc[i] * (1 - t) + sbg[i] * t) for i in range(3)) + (255,)
         d.line([(0, 520 + step), (W, 520 + step)], fill=col)
 
     halo = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(halo).ellipse((80, 320, 980, 1080), fill=YELLOW + (95,))
+    ImageDraw.Draw(halo).ellipse((80, 320, 980, 1080), fill=hi + (95,))
     halo = halo.filter(ImageFilter.GaussianBlur(45))
     canvas.alpha_composite(halo)
     d = ImageDraw.Draw(canvas)
 
-    # Aufgeraeumter Kopfbereich: dezente Dachzeile + mutige Eltern-Hook-Headline mit Luft zum Atmen
     f_eye = _load_font("body", 24, "ExtraBold")
     eye = badge.upper()
     tb_e = d.textbbox((0, 0), eye, font=f_eye)
-    d.text(((W - (tb_e[2] - tb_e[0])) // 2, 54), eye, font=f_eye, fill=YELLOW + (255,))
+    d.text(((W - (tb_e[2] - tb_e[0])) // 2, 54), eye, font=f_eye, fill=hi + (255,))
 
     f_h = _load_font("display", 58, "Bold")
     y = 104
@@ -1708,7 +2119,6 @@ def _render_book_launch_hero(
         d.text((lx, y), ln, font=f_h, fill=WHITE + (255,))
         y += 68
 
-    # Mittelpunkt: echtes 3D-Taschenbuch + harmonisch ueberlappendes Real-Foto (Anschauung)
     _paste_3d_book_mockup(canvas, book, photo_path, center=(365, 680), img_size=(480, 480), angle=-4.0)
 
     fbox = (595, 535, 1005, 945)
@@ -1719,11 +2129,9 @@ def _render_book_launch_hero(
     fitted = ImageOps.fit(im, (410, 410), method=Image.Resampling.LANCZOS)
     canvas.paste(fitted, (fbox[0], fbox[1]), mask)
 
-    # Genau EIN schlanker BAND-Badge (nichts anderes)
     b1, b2 = _band_badge_lines(book)
     _draw_starburst_badge(canvas, 895, 455, 78, b1, b2)
 
-    # Aufgeraeumte weiche Info-Leiste unten (ohne 3 Mini-Pillen & ohne schweren Schwarz-Balken)
     _draw_rounded_card(canvas, (76, 1045, W - 76, 1218), radius=30, fill=WHITE)
     f_sub = _load_font("body", 28, "Bold")
     sy = 1072
@@ -1731,7 +2139,7 @@ def _render_book_launch_hero(
         tb = d.textbbox((0, 0), ln, font=f_sub)
         d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_sub, fill=TEXT_DARK + (255,))
     cta_txt = cta_pill or ("Jetzt entdecken & nach rechts wischen >>" if page_label else "Alle Infos über den Link in unserer Bio")
-    _draw_pill(canvas, W // 2, 1132, cta_txt, fill=MINT, text_color=WHITE, font_size=24)
+    _draw_pill(canvas, W // 2, 1132, cta_txt, fill=acc, text_color=WHITE, font_size=24)
 
     _draw_footer_brand(canvas, W, H, page_label)
     return canvas
@@ -1748,12 +2156,15 @@ def _render_book_launch_carousel(
     pillars: List[str],
     abc_sample: Dict[str, str],
     extra_photos: Optional[List[str]] = None,
+    variant: str = "launch_spotlight",
 ) -> Tuple[List[str], str]:
     W, H = 1080, 1350
     paths: List[str] = []
 
-    # Slide 1: Luftige 3D-Buch-Buehne
-    c1 = _render_book_launch_hero(photo_path, badge, headline, subline, book, page_label="1 / 4  >", abc_sample=abc_sample)
+    c1 = _render_book_launch_hero(
+        photo_path, badge, headline, subline, book,
+        page_label="1 / 4  >", abc_sample=abc_sample, variant=variant,
+    )
     p1 = os.path.join(out_dir, f"{prefix}_slide1.jpg")
     c1.convert("RGB").save(p1, "JPEG", quality=92, optimize=True)
     paths.append(p1)
@@ -1854,7 +2265,7 @@ def _render_book_launch_carousel(
     p4 = os.path.join(out_dir, f"{prefix}_slide4.jpg")
     c4.convert("RGB").save(p4, "JPEG", quality=92, optimize=True)
     paths.append(p4)
-    return paths, "book_launch"
+    return paths, variant
 
 
 # ---------------- 2. WORK IN PROGRESS ----------------
@@ -1867,17 +2278,44 @@ def _render_wip_hero(
     book: Dict,
     page_label: str = "",
     cta_pill: Optional[str] = None,
+    variant: str = "wip_studio",
 ) -> Image.Image:
     W, H = 1080, 1350
     canvas = _draw_grid_paper_bg(W, H)
     d = ImageDraw.Draw(canvas)
 
-    # Top Werkstatt-Banner
+    if variant == "wip_strip":
+        # Atelier-Filmstreifen: Handschrift-Spalte links + 2 Prozess-Schritte + fertiges Buch rechts
+        f_hand_big = _load_font("hand", 54, "Bold")
+        d.text((64, 58), "Aus unserer Werkstatt:", font=f_hand_big, fill=MINT_DARK + (255,))
+        f_h = _load_font("display", 48, "Bold")
+        y = 128
+        for ln in _wrap_text(d, headline, f_h, W - 128)[:2]:
+            d.text((64, y), ln, font=f_h, fill=TEXT_DARK + (255,))
+            y += 58
+
+        # 2 grosse Prozess-Karten + 3D-Buch unten rechts
+        _paste_tilted_card_image(canvas, photo_path, center=(360, 625), img_size=(540, 440), angle=-2.5, border=20, bottom_extra=48, radius=18)
+        _draw_masking_tape(canvas, 170, 390, angle=-20.0, w=135, h=36)
+        d.text((140, 815), "1. Erster Entwurf", font=_load_font("hand", 40, "Bold"), fill=TEXT_DARK + (255,))
+
+        _paste_3d_book_mockup(canvas, book, photo_path, center=(775, 815), img_size=(380, 380), angle=3.5)
+        d.text((665, 540), "2. Fertiges Buch!", font=_load_font("hand", 42, "Bold"), fill=MINT_DARK + (255,))
+
+        _draw_rounded_card(canvas, (64, 1080, W - 64, 1228), radius=24, fill=WHITE)
+        f_s = _load_font("body", 27, "Bold")
+        for ln in _wrap_text(d, subline, f_s, W - 160)[:2]:
+            tb = d.textbbox((0, 0), ln, font=f_s)
+            d.text(((W - (tb[2] - tb[0])) // 2, 1110), ln, font=f_s, fill=TEXT_DARK + (255,))
+            break
+        _draw_footer_brand(canvas, W, H, page_label)
+        return canvas
+
+    # Standard Atelier-Variante: "wip_studio" mit Handschrift-Notiz
     d.rectangle((0, 0, W, 132), fill=MINT + (255,))
     _draw_pill(canvas, W // 2, 34, badge.upper(), fill=YELLOW, text_color=TEXT_DARK, font_size=24)
 
     y = _draw_highlight_title(canvas, W // 2, 165, headline, W - 120, font_size=50)
-    # Fortschritts-Leiste 01 - 02 - 03 - 04 (mit sauberem Abstand unter Titel)
     sy_dots = max(y + 42, 290)
     d.line([(210, sy_dots), (W - 210, sy_dots)], fill=MINT + (255,), width=6)
     for idx, x in enumerate((210, 430, 650, 870), 1):
@@ -1886,10 +2324,13 @@ def _render_wip_hero(
         d.ellipse((x - 26, sy_dots - 26, x + 26, sy_dots + 26), fill=fill_c + (255,), outline=MINT + (255,), width=4)
         d.text((x - 14, sy_dots - 17), f"0{idx}", font=_load_font("body", 22, "ExtraBold"), fill=txt_c + (255,))
 
-    # Gekipptes Werkstatt-Foto mit Tape-Streifen
-    _paste_tilted_card_image(canvas, photo_path, center=(W // 2, 725), img_size=(780, 520), angle=-1.8, border=24, bottom_extra=38, radius=18)
-    _draw_masking_tape(canvas, 300, 450, angle=-22.0, w=150, h=40)
-    _draw_masking_tape(canvas, 785, 460, angle=19.0, w=150, h=40)
+    _paste_tilted_card_image(canvas, photo_path, center=(W // 2, 710), img_size=(760, 500), angle=-1.8, border=24, bottom_extra=52, radius=18)
+    _draw_masking_tape(canvas, 300, 445, angle=-22.0, w=150, h=40)
+    _draw_masking_tape(canvas, 785, 455, angle=19.0, w=150, h=40)
+    f_hand = _load_font("hand", 40, "Bold")
+    ht = "Idee -> Entwurf -> Probedruck"
+    tb_h = d.textbbox((0, 0), ht, font=f_hand)
+    d.text(((W - (tb_h[2] - tb_h[0])) // 2, 955), ht, font=f_hand, fill=MINT_DARK + (255,))
 
     _draw_rounded_card(canvas, (64, 1065, W - 64, 1235), radius=26, fill=WHITE)
     f_sub = _load_font("body", 28, "Bold")
@@ -1913,11 +2354,12 @@ def _render_wip_carousel(
     subline: str,
     abc_sample: Dict[str, str],
     extra_photos: Optional[List[str]] = None,
+    variant: str = "wip_studio",
 ) -> Tuple[List[str], str]:
     W, H = 1080, 1350
     paths: List[str] = []
 
-    c1 = _render_wip_hero(photo_path, badge, headline, subline, book, page_label="1 / 4  >")
+    c1 = _render_wip_hero(photo_path, badge, headline, subline, book, page_label="1 / 4  >", variant=variant)
     p1 = os.path.join(out_dir, f"{prefix}_slide1.jpg")
     c1.convert("RGB").save(p1, "JPEG", quality=92, optimize=True)
     paths.append(p1)
@@ -2009,7 +2451,7 @@ def _render_wip_carousel(
     p4 = os.path.join(out_dir, f"{prefix}_slide4.jpg")
     c4.convert("RGB").save(p4, "JPEG", quality=92, optimize=True)
     paths.append(p4)
-    return paths, "wip_studio"
+    return paths, variant
 
 
 # ---------------- 3. EINZELVORSTELLUNG KEVIN / JAN ----------------
@@ -2023,18 +2465,51 @@ def _render_founder_hero(
     book: Dict,
     page_label: str = "",
     cta_pill: Optional[str] = None,
+    variant: str = "portrait_card",
 ) -> Image.Image:
     W, H = 1080, 1350
     name = "KEVIN" if person == "kevin" else "JAN"
+    name_nice = "Kevin" if person == "kevin" else "Jan"
     quote = (
         "„Ich liebe es, Dinge verständlich zu strukturieren.“"
         if person == "kevin"
         else "„Wie zeige ich meinem Kind die Welt am besten?“"
     )
+
+    if variant == "portrait_split":
+        # 50/50 Editorial Portrait: links hohes Bild, rechts Steckbrief + Handschrift-Zitat
+        canvas = Image.new("RGBA", (W, H), (252, 248, 240, 255))
+        _paste_photo_rounded(canvas, photo_path, (0, 0, 520, H), radius=0)
+        d = ImageDraw.Draw(canvas)
+        d.rectangle((520, 0, 532, H), fill=MINT + (255,))
+        d.text((572, 110), "AUTOREN-TEAM", font=_load_font("body", 23, "ExtraBold"), fill=MINT_DARK + (255,))
+        d.text((572, 152), f"DAS IST {name}", font=_load_font("display", 58, "Bold"), fill=TEXT_DARK + (255,))
+        d.line([(572, 232), (830, 232)], fill=YELLOW + (255,), width=7)
+
+        f_sub = _load_font("body", 28, "Bold")
+        sy = 278
+        for ln in _wrap_text(d, subline, f_sub, W - 620)[:3]:
+            d.text((572, sy), ln, font=f_sub, fill=TEXT_MUTED + (255,))
+            sy += 38
+
+        f_q = _load_font("serif", 38, "Bold")
+        qy = 520
+        for ln in _wrap_text(d, quote, f_q, W - 620)[:4]:
+            d.text((572, qy), ln, font=f_q, fill=TEXT_DARK + (255,))
+            qy += 50
+
+        d.text((572, qy + 38), f"– Euer {name_nice}", font=_load_font("hand", 52, "Bold"), fill=MINT_DARK + (255,))
+        _paste_3d_book_mockup(canvas, book, photo_path, center=(795, 1020), img_size=(250, 250), angle=4.0)
+        d.text((572, H - 64), "@k_wie_kinderbuch", font=_load_font("body", 26, "Bold"), fill=MINT_DARK + (255,))
+        if page_label:
+            f_p = _load_font("body", 26, "ExtraBold")
+            tb_p = d.textbbox((0, 0), page_label, font=f_p)
+            d.text((W - 60 - (tb_p[2] - tb_p[0]), H - 64), page_label, font=f_p, fill=MINT_DARK + (255,))
+        return canvas
+
     canvas = _draw_flyer_bg(W, H, mode="visitenkarte")
     d = ImageDraw.Draw(canvas)
 
-    # Kraeftiges Autoren-Kopffeld
     d.rectangle((0, 0, W, 240), fill=MINT + (255,))
     _draw_pill(canvas, W // 2, 38, badge.upper(), fill=YELLOW, text_color=TEXT_DARK, font_size=24)
     f_name = _load_font("display", 72, "Bold")
@@ -2042,15 +2517,13 @@ def _render_founder_hero(
     tb_n = d.textbbox((0, 0), t_name, font=f_name)
     d.text(((W - (tb_n[2] - tb_n[0])) // 2, 108), t_name, font=f_name, fill=WHITE + (255,))
 
-    # Grosses Portrait in Visitenkarten-Rahmen
     pbox = (170, 275, W - 170, 885)
     _draw_rounded_card(canvas, (pbox[0] - 16, pbox[1] - 16, pbox[2] + 16, pbox[3] + 16), radius=42, fill=WHITE, outline=MINT, outline_w=8)
     _paste_photo_rounded(canvas, photo_path, pbox, radius=30)
 
-    # Steckbrief-Zitatkarte darunter
     _draw_rounded_card(canvas, (64, 920, W - 64, 1230), radius=30, fill=WHITE)
     _draw_pill(canvas, W // 2, 945, subline[:46], fill=MINT_LIGHT, text_color=MINT_DARK, font_size=24, pad_x=24, pad_y=10)
-    f_q = _load_font("display", 38, "Bold")
+    f_q = _load_font("serif", 35, "Bold")
     qy = 1020
     for ln in _wrap_text(d, quote, f_q, W - 180)[:2]:
         tb_q = d.textbbox((0, 0), ln, font=f_q)
@@ -2059,7 +2532,7 @@ def _render_founder_hero(
     if cta_pill:
         _draw_pill(canvas, W // 2, 1142, cta_pill, fill=YELLOW, text_color=TEXT_DARK, font_size=23)
     else:
-        _draw_pill(canvas, W // 2, 1142, f"Autoren-Team von K wie Kinderbuch", fill=YELLOW, text_color=TEXT_DARK, font_size=23)
+        d.text((W // 2 - 90, 1126), f"– Euer {name_nice}", font=_load_font("hand", 46, "Bold"), fill=MINT_DARK + (255,))
 
     _draw_footer_brand(canvas, W, H, page_label)
     return canvas
@@ -2076,12 +2549,13 @@ def _render_founder_carousel(
     subline: str,
     abc_sample: Dict[str, str],
     extra_photos: Optional[List[str]] = None,
+    variant: str = "portrait_card",
 ) -> Tuple[List[str], str]:
     W, H = 1080, 1350
     paths: List[str] = []
     name = "Kevin" if person == "kevin" else "Jan"
 
-    c1 = _render_founder_hero(photo_path, person, badge, headline, subline, book, page_label="1 / 4  >")
+    c1 = _render_founder_hero(photo_path, person, badge, headline, subline, book, page_label="1 / 4  >", variant=variant)
     p1 = os.path.join(out_dir, f"{prefix}_slide1.jpg")
     c1.convert("RGB").save(p1, "JPEG", quality=92, optimize=True)
     paths.append(p1)
@@ -2188,7 +2662,7 @@ def _render_founder_carousel(
     p4 = os.path.join(out_dir, f"{prefix}_slide4.jpg")
     c4.convert("RGB").save(p4, "JPEG", quality=92, optimize=True)
     paths.append(p4)
-    return paths, f"portrait_{person}"
+    return paths, f"{variant}_{person}"
 
 
 # ---------------- 4. HOCHKANT-SZENEN (1080x1920) FUER FOTO-ZU-REEL ----------------
@@ -2470,26 +2944,27 @@ def render_reel_cover(
     """
     W, H = 1080, 1920
     if focus == "book_launch":
+        chosen = pick_layout_for_focus("book_launch", exclude=exclude_layouts)
         hero = _render_book_launch_hero(
             photo_path=photo_path, badge=badge, headline=headline, subline=subline,
-            book=book, page_label="", cta_pill="Reel ansehen", abc_sample=abc_sample,
+            book=book, page_label="", cta_pill="Reel ansehen", abc_sample=abc_sample, variant=chosen,
         )
-        chosen = "reel_cover_book_launch"
     elif focus == "wip":
+        chosen = pick_layout_for_focus("wip", exclude=exclude_layouts)
         hero = _render_wip_hero(
             photo_path=photo_path, badge=badge, headline=headline, subline=subline,
-            book=book, page_label="", cta_pill="Behind the Scenes",
+            book=book, page_label="", cta_pill="Behind the Scenes", variant=chosen,
         )
-        chosen = "reel_cover_wip"
     elif focus in ("story_kevin", "story_jan"):
         person = "kevin" if focus == "story_kevin" else "jan"
+        v_fd = pick_layout_for_focus(focus, exclude=exclude_layouts)
         hero = _render_founder_hero(
             photo_path=photo_path, person=person, badge=badge, headline=headline, subline=subline,
-            book=book, page_label="", cta_pill="Reel ansehen",
+            book=book, page_label="", cta_pill="Reel ansehen", variant=v_fd,
         )
-        chosen = f"reel_cover_{person}"
+        chosen = f"{v_fd}_{person}"
     else:
-        chosen = pick_layout(exclude=exclude_layouts)
+        chosen = pick_layout_for_focus(focus, exclude=exclude_layouts)
         hero = _render_hero_slide(
             photo_path=photo_path, layout=chosen, badge=badge, headline=headline,
             subline=subline, book=book, page_label="", cta_pill=None, abc_sample=abc_sample,
@@ -2497,7 +2972,7 @@ def render_reel_cover(
 
     canvas = Image.new("RGBA", (W, H), (247, 239, 224, 255))
     top_pad = (H - 1350) // 2
-    if chosen == "clean_photo":
+    if chosen in ("clean_photo", "raw_photo"):
         _paste_photo_rounded(canvas, photo_path, (0, 0, W, H), radius=0)
     else:
         bg_top = hero.getpixel((W // 2, 10))
