@@ -1,0 +1,59 @@
+{
+  "draft_id": "d_20261213022736_vvhb",
+  "chat_id": "9090186025",
+  "format": "single",
+  "layout": "spread_open",
+  "book_key": "fahrzeuge",
+  "custom_book": "",
+  "focus": "grammar",
+  "music": "on",
+  "file_ids": [
+    "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+    "AgACAgIAAxkBAAN3ax3LLPRZtMUOMHQvQfEgQGB3qPsAAigiaxv3d_BIXin-Rul4p5YBAAMCAAN3AAM9BA"
+  ],
+  "file_id": "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+  "user_note": "",
+  "cut_summary": "",
+  "book": {
+    "band": 3,
+    "title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "short_name": "Fahrzeuge",
+    "status": "live",
+    "asin": "B0HGQF4626",
+    "amazon_url": "https://www.amazon.de/dp/B0HGQF4626",
+    "price_eur": "11,99 €",
+    "dm_keyword": "FAHRZEUGE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "Spielerische Sprachförderung von A–Z",
+    "headline": "Grammatik lernen ohne jedes Schulgefühl",
+    "subline": "Wie unsere feste 3-Satz-Struktur Kindern Sicherheit beim Sprechen schenkt",
+    "ig_caption": "Gerade jetzt in der gemütlichen Vorweihnachtszeit machen wir es uns am liebsten mit einem Buch auf dem Sofa bequem 📖🎄\n\nAls Ingenieure lieben wir klare Strukturen – und genau das spiegelt sich in unserem Buch „Fahrzeuge“ wider. Jedes unserer Bücher umfasst 52 liebevoll gestaltete ABC-Seiten (26 Buchstabenseiten links und 26 passende Bildseiten rechts).\n\nAuf jeder Buchstabenseite folgt der Text einer festen 3-Satz-Struktur, wie zum Beispiel bei „L wie Lastkraftwagen“:\n1️⃣ Artikel & Singular: „Der Lastkraftwagen ist groß, lang und schwer.“\n2️⃣ Pronomen: „Er fährt meistens langsamer als ein Auto.“\n3️⃣ Plural & Funktion: „Lastkraftwagen transportieren viele Waren und Produkte durch die ganze Welt.“\n\nDazu kommt eine kleine Mitmach-Frage, die zum genauen Hinsehen und Erzählen anregt. So entdecken kleine Weltentdecker in Kindergarten & Vorschule ganz nebenbei wichtige Grundlagen der deutschen Sprache – völlig ohne Druck und ohne Schulgefühl. Eine schöne, liebevolle Geschenkidee für unter den Weihnachtsbaum! 🎁✨\n\n💬 Bagger, Polizei oder Traktor – welches Fahrzeug gewinnt bei euch? Schreib’s in die Kommentare! 🔗 Den Amazon-Link zu unserem Fahrzeuge-Buch findest du in unserer Bio.\n\nLiebe Grüße, euer Jan & Kevin 💛\n\n#kinderbuch #fahrzeuge #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "Fahrzeuge-ABC für Kinder: Spielerisch Sprache & Grammatik entdecken",
+    "pin_description": "Unser Fahrzeuge-ABC mit 52 ABC-Seiten vermittelt spielerisch erste Grammatik durch eine feste 3-Satz-Struktur. Ideal für Kindergarten & Vorschule – und eine wundervolle Geschenkidee zu Weihnachten!",
+    "pin_bullets": [
+      "Feste 3-Satz-Struktur",
+      "52 bunte ABC-Seiten",
+      "Sprachförderung ohne Schulgefühl"
+    ],
+    "abc_sample": {
+      "letter": "L",
+      "word": "Lastkraftwagen",
+      "text": "Der Lastkraftwagen ist groß, lang und schwer. Er fährt meistens langsamer als ein Auto. Lastkraftwagen transportieren viele Waren und Produkte durch die ganze Welt.",
+      "task": "Was transportiert der Lastkraftwagen auf dem Bild?",
+      "book_key": "fahrzeuge",
+      "pdf_image": "/home/runner/work/kwiekinderbuch-social-bot/kwiekinderbuch-social-bot/assets/pdf_pages/fahrzeuge/L.jpg",
+      "is_page_matched": true
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022736_vvhb/ig_single.jpg"
+  ],
+  "reel_cover_url": "",
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022736_vvhb/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022736_vvhb/ig_story.jpg",
+  "status": "pending_approval"
+}
