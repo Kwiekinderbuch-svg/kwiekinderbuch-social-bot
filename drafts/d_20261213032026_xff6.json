@@ -1,0 +1,62 @@
+{
+  "draft_id": "d_20261213032026_xff6",
+  "chat_id": "9090186025",
+  "format": "carousel",
+  "layout": "spread_open",
+  "book_key": "fahrzeuge",
+  "custom_book": "",
+  "focus": "peek",
+  "music": "on",
+  "file_ids": [
+    "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+    "AgACAgIAAxkBAAN3ax3LLPRZtMUOMHQvQfEgQGB3qPsAAigiaxv3d_BIXin-Rul4p5YBAAMCAAN3AAM9BA"
+  ],
+  "file_id": "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+  "user_note": "",
+  "cut_summary": "",
+  "book": {
+    "band": 3,
+    "title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "short_name": "Fahrzeuge",
+    "status": "live",
+    "asin": "B0HGQF4626",
+    "amazon_url": "https://www.amazon.de/dp/B0HGQF4626",
+    "price_eur": "11,99 €",
+    "dm_keyword": "FAHRZEUGE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "Blick ins Fahrzeuge-ABC",
+    "headline": "Kleine Baustellen-Fans aufgepasst!",
+    "subline": "Entdeckt mit uns das L wie Lastkraftwagen im neuen Buch.",
+    "ig_caption": "Heute nehmen wir euch wieder mit an unseren Vorlesetisch und zeigen euch einen ganz besonderen Ausschnitt aus unserem neuen Fahrzeuge-ABC. Auf der Seite „L wie Lastkraftwagen“ geht es für kleine Weltentdecker auf große Fahrt! Unser Buch hat insgesamt 52 ABC-Seiten und folgt einer ganz bewussten, wiederkehrenden Struktur mit drei klaren Sätzen. So wissen Kinder genau, was sie erwartet, und entdecken spielerisch und ganz ohne Schulgefühl erste Grammatik und neue Wörter. Ob für gemütliche Vorlesestunden im Advent oder als liebevolle Geschenkidee für unter den Weihnachtsbaum – wir freuen uns riesig, wenn unsere Geschichten bei euch einziehen. 💬 Bagger, Polizei oder Traktor – welches Fahrzeug gewinnt bei euch? Schreib’s in die Kommentare! 🔗 Den Amazon-Link zu unserem Fahrzeuge-Buch findest du in unserer Bio.\n\nEuer Jan und Kevin ☺️\n\n#kinderbuch #fahrzeuge #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "K wie Kinderbuch: Fahrzeuge - Ein Blick ins Buch mit L wie Lastkraftwagen",
+    "pin_description": "Entdeckt unser neues Fahrzeuge-ABC! Mit klarer 3-Satz-Struktur, 52 ABC-Seiten und wunderschönen Illustrationen lernen Kinder spielerisch Sprache und erste Grammatik. Ideal zum Vorlesen im Advent und als Geschenkidee für unter den Weihnachtsbaum.",
+    "pin_bullets": [
+      "52 liebevolle ABC-Seiten",
+      "Klare 3-Satz-Struktur",
+      "Spielerische Sprachförderung"
+    ],
+    "abc_sample": {
+      "letter": "L",
+      "word": "Lastkraftwagen",
+      "text": "Der Lastkraftwagen ist groß, lang und schwer. Er fährt meistens langsamer als ein Auto. Lastkraftwagen transportieren viele Waren und Produkte durch die ganze Welt.",
+      "task": "Was transportiert der Lastkraftwagen auf dem Bild?",
+      "book_key": "fahrzeuge",
+      "pdf_image": "/home/runner/work/kwiekinderbuch-social-bot/kwiekinderbuch-social-bot/assets/pdf_pages/fahrzeuge/L.jpg",
+      "is_page_matched": true
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213032026_xff6/ig_slide1.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213032026_xff6/ig_slide2.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213032026_xff6/ig_slide3.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213032026_xff6/ig_slide4.jpg"
+  ],
+  "reel_cover_url": "",
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213032026_xff6/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213032026_xff6/ig_story.jpg",
+  "status": "pending_approval"
+}
