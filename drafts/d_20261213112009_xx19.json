@@ -1,0 +1,58 @@
+{
+  "draft_id": "d_20261213112009_xx19",
+  "chat_id": "9090186025",
+  "format": "single",
+  "layout": "launch_night",
+  "book_key": "fahrzeuge",
+  "custom_book": "",
+  "focus": "book_launch",
+  "music": "on",
+  "file_ids": [
+    "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA"
+  ],
+  "file_id": "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+  "user_note": "",
+  "cut_summary": "",
+  "book": {
+    "band": 3,
+    "title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "short_name": "Fahrzeuge",
+    "status": "live",
+    "asin": "B0HGQF4626",
+    "amazon_url": "https://www.amazon.de/dp/B0HGQF4626",
+    "price_eur": "11,99 €",
+    "dm_keyword": "FAHRZEUGE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "Unser neues Fahrzeuge-ABC",
+    "headline": "Das perfekte Geschenk für kleine Fahrzeug-Fans",
+    "subline": "Entdeckt mit 52 ABC-Seiten spielerisch die Welt der Fahrzeuge.",
+    "ig_caption": "Hi ihr Lieben 💛 Als Ingenieure und ehemalige Kfz-Mechatroniker schlagen unsere Herzen natürlich sofort höher, wenn es um Bagger, Rennwagen und Schiffe geht! 🚜🏎️ Auf dem Foto seht ihr unser frisch eingetroffenes Fahrzeuge-ABC – wunderschön dekoriert neben einer roten Rose und unserem Tier-Buch. Jedes Buch bietet euch insgesamt 52 ABC-Seiten: Links findet ihr eine klare 3-Satz-Struktur, die Kindern Sicherheit beim Vorlesen gibt, und rechts wartet ein farbenfrohes Bild mit einer spannenden Mitmach-Frage. Das verbindet Lesen, Denken und Sprechen ganz ohne Schulgefühl. Für 11,99 € ist dieses liebevoll gestaltete Buch eine wunderbare Geschenkidee für unter den Weihnachtsbaum und sorgt für gemütliche Vorlesestunden im Advent 🎄✨ 💬 Bagger, Polizei oder Traktor – welches Fahrzeug gewinnt bei euch? Schreib’s in die Kommentare! 🔗 Den Amazon-Link zu unserem Fahrzeuge-Buch findest du in unserer Bio.\n\nEuer Jan und Kevin ☺️\n\n#kinderbuch #fahrzeuge #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC für Kinder",
+    "pin_description": "Entdeckt unser neues Fahrzeuge-ABC mit 52 ABC-Seiten! Klare 3-Satz-Struktur, bunte Bilder und Mitmach-Fragen fördern spielerisch die Sprache von kleinen Weltentdeckern. Ideal für gemütliche Vorlesestunden und als Geschenk zu Weihnachten.",
+    "pin_bullets": [
+      "52 liebevolle ABC-Seiten",
+      "Klare 3-Satz-Struktur",
+      "Mit spannenden Mitmach-Fragen"
+    ],
+    "abc_sample": {
+      "letter": "Z",
+      "word": "Zeppelin",
+      "text": "Der Zeppelin ist ein großes Luftschiff. Er benötigt Luft und Gas zum Fliegen. Zeppeline bewegen sich langsam durch die Luft.",
+      "task": "Hast du schon einmal einen Zeppelin am Himmel gesehen?",
+      "book_key": "fahrzeuge",
+      "pdf_image": "/home/runner/work/kwiekinderbuch-social-bot/kwiekinderbuch-social-bot/assets/pdf_pages/fahrzeuge/Z.jpg",
+      "is_page_matched": false
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213112009_xx19/ig_single.jpg"
+  ],
+  "reel_cover_url": "",
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213112009_xx19/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213112009_xx19/ig_story.jpg",
+  "status": "pending_approval"
+}
