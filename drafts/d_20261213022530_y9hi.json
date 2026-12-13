@@ -1,0 +1,62 @@
+{
+  "draft_id": "d_20261213022530_y9hi",
+  "chat_id": "9090186025",
+  "format": "carousel",
+  "layout": "magazine",
+  "book_key": "tiere",
+  "custom_book": "",
+  "focus": "peek",
+  "music": "on",
+  "file_ids": [
+    "ARCHIVE"
+  ],
+  "file_id": "ARCHIVE",
+  "user_note": "",
+  "cut_summary": "",
+  "book": {
+    "band": 1,
+    "title": "K wie Kinderbuch: Tiere – Mein erstes Tier-ABC",
+    "short_name": "Tiere",
+    "status": "live",
+    "asin": "B0GF2NWJ3S",
+    "amazon_url": "https://www.amazon.de/dp/B0GF2NWJ3S",
+    "short_url": "https://amzn.eu/d/08SrSyJ9",
+    "price_eur": "11,99 €",
+    "dm_keyword": "TIERE",
+    "pinterest_board_name": "Tier-ABC für Kinder – Tiere entdecken",
+    "pinterest_board_slug": "tier-abc-für-kinder-tiere-entdecken"
+  },
+  "copy": {
+    "badge": "Ein Blick ins Tier-ABC",
+    "headline": "D wie Delfin im Kinderzimmer",
+    "subline": "Gemeinsam Tiere entdecken und spielerisch Sprache fördern",
+    "ig_caption": "Heute nehmen wir euch kurz mit an unseren Vorlesetisch und zeigen euch einen ganz besonderen Buchstaben aus unserem Tier-ABC: D wie Delfin 🐬 Auf der linken Seite startet jeder Buchstabe ganz ruhig und übersichtlich – rechts wartet dann die passende Illustration zum gemeinsamen Entdecken. Manchmal fragen uns Eltern, warum unsere Sätze in jedem Band ähnlich aufgebaut sind: Satz 1 startet mit dem Artikel im Singular, Satz 2 knüpft mit dem Pronomen an und Satz 3 zeigt den Plural. Genau diese Wiederkehr gibt kleinen Weltentdecker Halt und stärkt das Sprachgefühl, ohne dass es sich nach Schule anfühlt.\n\nFür gemütliche Vorlesestunden im Advent ist unser erstes Tier-ABC für 11,99 € auch eine liebevolle Geschenkidee für unter den Weihnachtsbaum 🎄✨\n\n💬 Welches Tier begeistert dein Kind gerade am meisten? Schreib’s in die Kommentare! 🔗 Den Amazon-Link zu unserem Tiere-Buch findest du direkt in unserer Bio.\n\nLiebe Grüße, euer Jan & Kevin 💛\n\n#kinderbuch #tiereentdecken #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "D wie Delfin – Blick ins erste Tier-ABC zum Vorlesen",
+    "pin_description": "Entdecke mit unserem Tier-ABC das ABC spielerisch und ohne Schulgefühl. Mit großen Buchstaben und klarer 3-Satz-Struktur – ideal für gemütliche Vorlesestunden und als Geschenkidee für unter den Weihnachtsbaum!",
+    "pin_bullets": [
+      "Große farbige Buchstaben",
+      "Klares 3-Satz-Prinzip",
+      "Mit liebevollen Illustrationen"
+    ],
+    "abc_sample": {
+      "letter": "D",
+      "word": "Delfin",
+      "text": "Der Delfin ist ein kluges Meerestier. Er springt gerne aus dem Wasser. Delfine sind sehr freundlich und verspielt.",
+      "task": "",
+      "book_key": "tiere",
+      "pdf_image": "/home/runner/work/kwiekinderbuch-social-bot/kwiekinderbuch-social-bot/assets/pdf_pages/tiere/D.jpg",
+      "is_page_matched": true
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022530_y9hi/ig_slide1.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022530_y9hi/ig_slide2.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022530_y9hi/ig_slide3.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022530_y9hi/ig_slide4.jpg"
+  ],
+  "reel_cover_url": "",
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022530_y9hi/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213022530_y9hi/ig_story.jpg",
+  "status": "pending_approval"
+}
