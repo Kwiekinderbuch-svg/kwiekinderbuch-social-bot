@@ -1,0 +1,62 @@
+{
+  "draft_id": "d_20261213032349_atdy",
+  "chat_id": "9090186025",
+  "format": "carousel",
+  "layout": "buy_gift",
+  "book_key": "fahrzeuge",
+  "custom_book": "",
+  "focus": "buy",
+  "music": "on",
+  "file_ids": [
+    "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+    "AgACAgIAAxkBAAN3ax3LLPRZtMUOMHQvQfEgQGB3qPsAAigiaxv3d_BIXin-Rul4p5YBAAMCAAN3AAM9BA"
+  ],
+  "file_id": "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+  "user_note": "",
+  "cut_summary": "",
+  "book": {
+    "band": 3,
+    "title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "short_name": "Fahrzeuge",
+    "status": "live",
+    "asin": "B0HGQF4626",
+    "amazon_url": "https://www.amazon.de/dp/B0HGQF4626",
+    "price_eur": "11,99 €",
+    "dm_keyword": "FAHRZEUGE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "Fahrzeuge von A bis Z",
+    "headline": "Das perfekte Geschenk für kleine Entdecker",
+    "subline": "Spielerisch Sprache lernen mit unserem Fahrzeuge-ABC für Kinder.",
+    "ig_caption": "Manchmal fragen uns Eltern, warum unsere Sätze in jedem Band ähnlich aufgebaut sind: Satz 1 startet mit dem Artikel im Singular, Satz 2 knüpft mit dem Pronomen an und Satz 3 zeigt den Plural. Genau diese Wiederkehr gibt kleinen Weltentdeckern Halt und stärkt das Sprachgefühl, ohne dass es sich nach Schule anfühlt.\n\nHeute nehmen wir euch kurz mit an unseren Vorlesetisch und zeigen euch unser Buch „K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC“ mit 52 ABC-Seiten für den Kindergarten & die Vorschule. Auf den Seiten gibt es viel zu entdecken – wie zum Beispiel das L wie Lastkraftwagen: Der Lastkraftwagen ist groß, lang und schwer. Er fährt meistens langsamer als ein Auto. Lastkraftwagen transportieren viele Waren und Produkte durch die ganze Welt. Und was transportiert der Lastkraftwagen auf dem Bild?\n\nFür gemütliche Vorlesestunden im Advent und als liebevolle Geschenkidee unter dem Weihnachtsbaum ist unser Fahrzeuge-Buch für 11,99 € genau das Richtige.\n\n💬 Bagger, Polizei oder Traktor – welches Fahrzeug gewinnt bei euch? Schreib’s in die Kommentare! 🔗 Den Amazon-Link zu unserem Fahrzeuge-Buch findest du in unserer Bio.\n\nBis ganz bald, euer Jan und Kevin 👋\n\n#kinderbuch #fahrzeuge #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "pin_description": "Entdecke das Fahrzeuge-ABC für kleine Weltentdecker! Mit klarer 3-Satz-Struktur und 52 ABC-Seiten spielerisch Sprache lernen. Ideal zum Vorlesen im Advent.",
+    "pin_bullets": [
+      "52 ABC-Seiten",
+      "Klare 3-Satz-Struktur",
+      "Fahrzeuge von A bis Z"
+    ],
+    "abc_sample": {
+      "letter": "L",
+      "word": "Lastkraftwagen",
+      "text": "Der Lastkraftwagen ist groß, lang und schwer. Er fährt meistens langsamer als ein Auto. Lastkraftwagen transportieren viele Waren und Produkte durch die ganze Welt.",
+      "task": "Was transportiert der Lastkraftwagen auf dem Bild?",
+      "book_key": "fahrzeuge",
+      "pdf_image": "/home/runner/work/kwiekinderbuch-social-bot/kwiekinderbuch-social-bot/assets/pdf_pages/fahrzeuge/L.jpg",
+      "is_page_matched": true
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213032349_atdy/ig_slide1.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213032349_atdy/ig_slide2.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213032349_atdy/ig_slide3.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213032349_atdy/ig_slide4.jpg"
+  ],
+  "reel_cover_url": "",
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213032349_atdy/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261213032349_atdy/ig_story.jpg",
+  "status": "pending_approval"
+}
