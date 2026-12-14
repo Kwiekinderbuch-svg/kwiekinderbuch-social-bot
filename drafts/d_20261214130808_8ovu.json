@@ -1,0 +1,59 @@
+{
+  "draft_id": "d_20261214130808_8ovu",
+  "chat_id": "9090186025",
+  "format": "single",
+  "layout": "bento_grid",
+  "book_key": "fahrzeuge",
+  "custom_book": "",
+  "focus": "peek",
+  "music": "on",
+  "file_ids": [
+    "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+    "AgACAgIAAxkBAAN3ax3LLPRZtMUOMHQvQfEgQGB3qPsAAigiaxv3d_BIXin-Rul4p5YBAAMCAAN3AAM9BA"
+  ],
+  "file_id": "AgACAgIAAxkBAAN2ax3LLIngaMmxbI4rBOfE_4HYA0MAAiciaxv3d_BIkehaUEXXcOQBAAMCAAN3AAM9BA",
+  "user_note": "",
+  "cut_summary": "",
+  "book": {
+    "band": 3,
+    "title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "short_name": "Fahrzeuge",
+    "status": "live",
+    "asin": "B0HGQF4626",
+    "amazon_url": "https://www.amazon.de/dp/B0HGQF4626",
+    "price_eur": "11,99 €",
+    "dm_keyword": "FAHRZEUGE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "Blick ins Fahrzeuge-Buch",
+    "headline": "Warum genau 3 Sätze beim Vorlesen?",
+    "subline": "Kleine Weltentdecker lieben klare Strukturen und Wiederholungen.",
+    "ig_caption": "Hi ihr Lieben 💛📚 heute nehmen wir euch mit auf einen kleinen Blick in unser Fahrzeuge-ABC! Manchmal fragen uns Eltern, warum unsere Sätze in jedem Band ganz bewusst ähnlich aufgebaut sind. Genau diese wiederkehrende Struktur gibt kleinen Weltentdecker Halt, stärkt das Sprachgefühl und macht das Vorlesen besonders entspannt. Auf jeder unserer 52 ABC-Seiten – wie hier mit dem großen Lastkraftwagen auf der linken und dem passenden Bild auf der rechten Seite – wartet zudem eine kleine Mitmach-Frage. So wird gemeinsames Anschauen im Advent zu einer wunderschönen Geschenkidee für unter den Weihnachtsbaum. 💬 Bagger, Polizei oder Traktor – welches Fahrzeug gewinnt bei euch? Schreib’s in die Kommentare! 🔗 Den Amazon-Link zu unserem Fahrzeuge-Buch findest du in unserer Bio.\n\n#kinderbuch #fahrzeuge #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "Fahrzeuge-ABC für Kinder: Blick ins Buch",
+    "pin_description": "Entdecke unser Fahrzeuge-ABC mit klarer 3-Satz-Struktur und liebevollen Illustrationen. Perfekt für kleine Fahrzeug-Fans und gemütliche Vorlesestunden im Advent.",
+    "pin_bullets": [
+      "52 ABC-Seiten",
+      "Klare 3-Satz-Struktur",
+      "Mit Mitmach-Frage"
+    ],
+    "abc_sample": {
+      "letter": "L",
+      "word": "Lastkraftwagen",
+      "text": "Der Lastkraftwagen ist groß, lang und schwer. Er fährt meistens langsamer als ein Auto. Lastkraftwagen transportieren viele Waren und Produkte durch die ganze Welt.",
+      "task": "Was transportiert der Lastkraftwagen auf dem Bild?",
+      "book_key": "fahrzeuge",
+      "pdf_image": "/home/runner/work/kwiekinderbuch-social-bot/kwiekinderbuch-social-bot/assets/pdf_pages/fahrzeuge/L.jpg",
+      "is_page_matched": true
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261214130808_8ovu/ig_single.jpg"
+  ],
+  "reel_cover_url": "",
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261214130808_8ovu/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261214130808_8ovu/ig_story.jpg",
+  "status": "pending_approval"
+}
