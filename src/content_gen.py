@@ -493,8 +493,8 @@ VERIFIZIERTE WISSENSBASIS:
 - Hinweis von Kevin: {user_note or 'keiner'}
 
 4. REICHWEITEN-HOOKS FÜR ELTERN, GROSSELTERN & KITAS:
-   - Die `headline` auf Bild 1 muss sofort neugierig machen oder eine Alltagssituation ansprechen (z. B. Vorlesen am Abend, Baustellen-Fans, Sprachförderung ohne Schulgefühl, Geschenkidee/Mitbringsel) – bei Fokus 'book_launch' MUSS zusätzlich sofort sichtbar sein, dass ein brandneues Buch erschienen ist (z. B. „Neu erschienen: Unser Fahrzeuge-ABC!“ oder „Endlich da: Das neue Tiere-Buch!“).
-   - Verwende als `cta` eine echte Frage an Eltern/Großeltern + Bio-Link-Hinweis (kein „Wir senden automatisch per DM“ versprechen!).
+   - Die `headline` auf Bild 1 muss sofort neugierig machen, einen konkreten Alltagsnutzen zeigen oder zum Speichern/Swipen anregen (z. B. „Warum stehen hier 3 Sätze?“, „So lernen Zug-Fans Artikel!“, Vorlesen am Abend) – VERMEIDE flaches Eigenlob wie „Dieses Buch liebt jedes Kind!“ oder „Das beste Kinderbuch!“. Bei Fokus 'book_launch' MUSS zusätzlich sofort sichtbar sein, dass ein brandneues Buch erschienen ist (z. B. „Neu erschienen: Unser Fahrzeuge-ABC!“ oder „Endlich da: Das neue Tiere-Buch!“).
+   - Verwende als `cta` eine echte Frage an Eltern/Großeltern + eine Einladung zum Speichern (z. B. für die nächste Geschenkidee) + Bio-Link-Hinweis (kein „Wir senden automatisch per DM“ versprechen!).
 
 FORMATVORGABEN:
 - CTA in der Instagram-Caption muss dieses Kommentar-Stichwort / CTA enthalten: {cta}

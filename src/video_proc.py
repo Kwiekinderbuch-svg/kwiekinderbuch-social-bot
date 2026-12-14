@@ -39,6 +39,7 @@ from .renderer import (
     _resolve_pdf_page,
     _split_three_sentences,
     _theme_palette,
+    _three_sentence_labels,
     _wrap_text,
     render_reel_scene_cards,
 )
@@ -171,9 +172,9 @@ def analyze_clips_with_gemini(
     short_n = (book.get("short_name") or "Kinderbuch").lower()
     hook_defaults = {
         "book_launch": (
-            f"Neues Buch für kleine {book.get('short_name', 'Entdecker')}-Fans!"
+            f"Neues {book.get('short_name', 'ABC')}-Buch: Warum genau 3 Sätze?"
             if short_n in ("tiere", "berufe", "fahrzeuge")
-            else "Unser neues Kinderbuch ist endlich da!"
+            else "Neues Kinderbuch mit 3-Satz-Prinzip!"
         ),
         "wip": "So entsteht ein Kinderbuch wirklich",
         "story_kevin": "Warum wir als Ingenieure Kinderbücher machen",
@@ -213,7 +214,7 @@ def analyze_clips_with_gemini(
     abc_list_str = ", ".join(f"{l}={p[0]}" for l, p in sorted(abc_map.items()) if p) if abc_map else ""
 
     launch_rule = (
-        " BEI NEUER BUCHVORSTELLUNG (book_launch) PFLICHT: Der `hook_text` MUSS unübersehbar machen, dass es eine Buch-Neuerscheinung / ein brandneues Kinderbuch ist, UND Neugier wecken – z. B. „Neues Buch für kleine Bagger-Fans!“, „Neu erschienen: Tier-ABC zum Mitmachen!“ oder „Endlich da: Unser neues Kinderbuch!“."
+        " BEI NEUER BUCHVORSTELLUNG (book_launch) PFLICHT: Der `hook_text` MUSS sofort Neugier + den Neuerscheinungs-Hinweis verbinden – z. B. „Neues Fahrzeuge-Buch: Warum genau 3 Sätze?“, „Neu erschienen: So lernen Zug-Fans Artikel!“ oder „Endlich da: Mein erstes Fahrzeuge-ABC!“."
         if focus == "book_launch"
         else ""
     )
@@ -225,8 +226,8 @@ Hinweis von Kevin: {user_note or 'keiner'}.
 
 Analysiere ALLE Clips (Bild + gesprochener Ton!) und erstelle einen packenden, dynamischen Reel-Schnitt für maximale Watchtime (Gesamtziel 7–15 Sekunden ohne Sprache bzw. 11–24 Sekunden mit Sprache).
 STRENGE REGELN:
-1. SEKUNDE 0–1 MUSS SOFORT IN DER AKTION STARTEN (EXTREM WICHTIG!): Überspringe das geschlossene Buchcover am Anfang komplett! Setze `start_sec` EXAKT dann, wenn das Buch bereits aufgeklappt wird oder offen vor der Kamera liegt – NIEMALS auf Sekunden mit geschlossenem Cover oder grauem Streifen „Nicht zum Wiederverkauf bestimmt“. Lieber 1–2 Sekunden später ins Video schneiden als mit einem geschlossenen Deckel starten!
-2. SCROLL-STOPPER-HOOK (`hook_text`, max. 7 Wörter, OHNE Emojis!): Schreibe KEINEN trockenen Seitennamen wie „I wie ICE im Fahrzeuge-ABC!“ und verwende KEINE Emojis. Formuliere stattdessen einen psychologischen Eltern-Hook, der sofort Neugier weckt, z. B.: „Dein Kind liebt Züge & Bagger? Schau hin!“, „So lernt dein Kind Artikel ganz ohne Druck“, „Warum immer genau 3 Sätze pro Seite?“ oder „Darum lieben Kita-Kinder diese Doppelseiten“.{launch_rule}
+1. SEKUNDE 0–1 MUSS SOFORT DIE OFFENE INNENSEITE ZEIGEN (EXTREM WICHTIG!): Überspringe das geschlossene Buchcover UND das erste halb zugeklappte Anheben des Deckels komplett! Setze `start_sec` EXAKT dann, wenn linke Textseite und rechte Bildseite bereits vollständig aufgeklappt und lesbar im Bild liegen – NIEMALS auf Sekunden mit geschlossenem Cover oder grauem Streifen „Nicht zum Wiederverkauf bestimmt“. Selbst wenn ein kurzer Clip erst bei 1.5s–2.0s ganz offen liegt, setze `start_sec` dorthin (wir ergänzen automatisch passende 3-Satz- & PDF-Szenen)!
+2. SCROLL-STOPPER-HOOK (`hook_text`, max. 7 Wörter, OHNE Emojis!): Schreibe KEINEN trockenen Seitennamen wie „I wie ICE im Fahrzeuge-ABC!“ und KEIN flaches Eigenlob wie „Dieses Buch liebt jedes Kind!“ oder „Das beste Buch!“ (keine Emojis!). Formuliere stattdessen einen psychologischen Eltern-Hook mit Neugier-/Aha-Effekt, z. B.: „Warum stehen hier genau 3 Sätze?“, „So lernt dein Kind Artikel ganz ohne Druck“, „Neues Fahrzeuge-Buch: Warum genau 3 Sätze?“ oder „Darum sprechen Zug-Fans hier sofort mit“.{launch_rule}
 3. Schneide verwackelte Enden, lange Denkpausen oder Versprecher komplett weg.
 4. BUCHSEITEN-TREUE (EXTREM WICHTIG!): Achte genau darauf, welche aufgeschlagene Buchseite (z. B. "L wie Lastkraftwagen") bzw. welches Motiv wirklich im Video gezeigt oder vorgelesen wird (auch falls die Seite im Video gedreht oder auf dem Kopf steht!). Trage exakt diesen Buchstaben in "visible_letters" ein (z. B. ["L"]) oder [] falls keine konkrete ABC-Seite sichtbar ist. Rate niemals!
 5. UNTERTITEL BEI SPRACHE: Wenn in den gewählten Segmenten verständlich Deutsch gesprochen wird, setze "has_speech": true und transkribiere JEDE gesprochene Aussage exakt in kurzen, mobiltauglichen Untertitel-Blöcken (max. 4–6 Wörter pro Block, 100 % korrekte deutsche Rechtschreibung!) mit genauen Zeitstempeln relativ zum jeweiligen Original-Clip ("clip_index", "start_sec", "end_sec"). Wenn NICHT gesprochen wird (nur Musik/Umgebungsgeräusch), setze "has_speech": false und "subtitles": [].
@@ -273,6 +274,18 @@ Antworte exakt als JSON:
                             max_d = infos[ci]["duration"] or 60.0
                             st = max(0.0, min(float(s.get("start_sec", 0.0)), max_d - 0.8))
                             en = max(st + 0.8, min(float(s.get("end_sec", max_d)), max_d))
+                            # Schutz gegen geschlossenen Deckel / Aufblättern bei Sekunde 0 in kurzen Buch-Clips
+                            sum_low = (f"{parsed.get('summary', '')} {s.get('reason', '')}").lower()
+                            if (
+                                len(parsed.get("segments", [])) == 1
+                                and focus in ("book_launch", "peek", "grammar")
+                                and not bool(parsed.get("has_speech"))
+                                and st < 0.7
+                                and max_d >= 3.4
+                                and any(k in sum_low for k in ("aufschlag", "aufblätt", "cover", "geöffnet"))
+                            ):
+                                st = min(max(st, 1.35), max_d - 2.1)
+                                en = max(st + 1.8, en)
                             segs.append({"clip_index": ci, "start_sec": round(st, 2), "end_sec": round(en, 2), "reason": s.get("reason", "")})
                     if segs:
                         parsed["segments"] = segs
@@ -294,33 +307,33 @@ def _clean_video_text(text: str) -> str:
 
 
 def _render_hook_overlay_png(hook_text: str, out_png: str, focus: str = "peek", book: Optional[Dict[str, Any]] = None) -> str:
-    """Organischer Instagram-Native-Text-Hook ohne werblichen Balken-Kasten."""
+    """Organischer Instagram-Native-Text-Hook im 9:16 + 4:5 Feed-Safe-Bereich."""
     W, H = 1080, 1920
     canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(canvas)
-    f_hook = _load_font("display", 58, "Bold")
-    lines = _wrap_text(d, _clean_video_text(hook_text), f_hook, W - 150)[:2]
+    f_hook = _load_font("display", 52, "Bold")
+    lines = _wrap_text(d, _clean_video_text(hook_text), f_hook, W - 230)[:3]
     if not lines:
         canvas.save(out_png, "PNG")
         return out_png
 
-    y_start = 200
+    # 4:5-Feed-Crop von 1080x1920 beginnt bei y=285 -> Hook sitzt sicher bei y>=290, ohne Beschnitt!
+    y_start = 305
     if focus == "book_launch":
         pal = _theme_palette(book)
         band = str((book or {}).get("band") or "").strip()
         pill_txt = f"NEUERSCHEINUNG · BAND {band}" if band.isdigit() else "NEUERSCHEINUNG · NEUES BUCH"
         pill_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         y_pill_bot = _draw_pill(
-            pill_layer, W // 2, 138, pill_txt,
-            fill=pal["highlight"], text_color=TEXT_DARK, font_size=22, pad_x=24, pad_y=8,
+            pill_layer, W // 2, 290, pill_txt,
+            fill=pal["highlight"], text_color=TEXT_DARK, font_size=21, pad_x=24, pad_y=8,
         )
-        # Weicher Tropfschatten hinter der Release-Pill fuer Videos
         p_sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         p_sh.paste((10, 18, 20, 165), (0, 4), pill_layer.split()[3])
         p_sh = p_sh.filter(ImageFilter.GaussianBlur(8))
         canvas.alpha_composite(p_sh)
         canvas.alpha_composite(pill_layer)
-        y_start = max(210, y_pill_bot + 16)
+        y_start = max(352, y_pill_bot + 16)
 
     # Weicher Kontrast-Schatten hinter der nativen weissen Instagram-Typo (kein Kasten!)
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -330,7 +343,7 @@ def _render_hook_overlay_png(hook_text: str, out_png: str, focus: str = "peek", 
         tb = sd.textbbox((0, 0), ln, font=f_hook)
         lx = (W - (tb[2] - tb[0])) // 2
         sd.text((lx, y + 4), ln, font=f_hook, fill=(10, 18, 20, 225), stroke_width=8, stroke_fill=(10, 18, 20, 225))
-        y += 70
+        y += 64
     sh = sh.filter(ImageFilter.GaussianBlur(8))
     canvas.alpha_composite(sh)
 
@@ -343,7 +356,7 @@ def _render_hook_overlay_png(hook_text: str, out_png: str, focus: str = "peek", 
             (lx, y), ln, font=f_hook, fill=WHITE + (255,),
             stroke_width=3, stroke_fill=(18, 30, 32, 235),
         )
-        y += 70
+        y += 64
     canvas.save(out_png, "PNG")
     return out_png
 
@@ -424,6 +437,67 @@ def _render_subtitle_png(text: str, out_png: str) -> str:
     return out_png
 
 
+def _render_3satz_broll_png(
+    book: Dict[str, Any],
+    abc_sample: Optional[Dict[str, Any]],
+    out_png: str,
+) -> str:
+    """Save-Magnet 9:16-Szene: Erklaert das konkrete 3-Satz-Prinzip in 3 klaren Karten."""
+    W, H = 1080, 1920
+    bkey = _infer_book_key(book, abc_sample)
+    pal = _theme_palette(book, abc_sample)
+    acc, acc_d, acc_l, sbg, hi = pal["accent"], pal["accent_dark"], pal["accent_light"], pal["soft_bg"], pal["highlight"]
+
+    canvas = Image.new("RGBA", (W, H), sbg + (255,))
+    d = ImageDraw.Draw(canvas)
+    d.rectangle((0, 0, W, 24), fill=acc + (255,))
+
+    sample = abc_sample or {}
+    ltr = (sample.get("letter") or "A").upper()[:1]
+    word = _clean_video_text(sample.get("word") or "")
+    matched = bool(sample.get("is_page_matched") and word)
+    pill_t = f"3-SATZ-PRINZIP · {ltr} WIE {word.upper()}" if matched else "WARUM ELTERN DIESES PRINZIP LIEBEN"
+    y = _draw_pill(canvas, W // 2, 190, pill_t, fill=hi, text_color=TEXT_DARK, font_size=26, pad_x=28, pad_y=12) + 34
+
+    f_h = _load_font("serif", 56, "Bold")
+    for ln in _wrap_text(d, "Jede Seite folgt derselben Struktur:", f_h, W - 150)[:2]:
+        tb = d.textbbox((0, 0), ln, font=f_h)
+        d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_h, fill=TEXT_DARK + (255,))
+        y += 68
+
+    labels = _three_sentence_labels(bkey)
+    sents = _split_three_sentences(sample.get("text", ""))
+    defaults = [
+        "Klare Vorstellung mit passendem Artikel (der/die/das).",
+        "Kindgerechte Anknüpfung mit Pronomen (er/sie/es).",
+        "Mehr-Zahl oder Alltag – direkt zum Nachsprechen.",
+    ]
+
+    cy = max(y + 42, 430)
+    f_lbl = _load_font("body", 24, "ExtraBold")
+    f_txt = _load_font("serif", 35, "Bold")
+    f_num = _load_font("display", 40, "Bold")
+    for idx in range(3):
+        card_h = 240
+        _draw_rounded_card(canvas, (76, cy, W - 76, cy + card_h), radius=28, fill=WHITE, outline=acc_l, outline_w=3)
+        b_fill = acc if idx % 2 == 0 else hi
+        b_txt = WHITE if idx % 2 == 0 else TEXT_DARK
+        d.ellipse((108, cy + 32, 178, cy + 102), fill=b_fill + (255,))
+        nb = d.textbbox((0, 0), str(idx + 1), font=f_num)
+        d.text((143 - (nb[2] - nb[0]) // 2, cy + 44), str(idx + 1), font=f_num, fill=b_txt + (255,))
+        d.text((204, cy + 40), f"SATZ {idx + 1} · {labels[idx].upper()}", font=f_lbl, fill=acc_d + (255,))
+        raw_s = _clean_video_text(sents[idx] if idx < len(sents) else defaults[idx])
+        ty = cy + 92
+        for ln in _wrap_text(d, f"„{raw_s}“" if idx < len(sents) else raw_s, f_txt, W - 300)[:3]:
+            d.text((204, ty), ln, font=f_txt, fill=TEXT_DARK + (255,))
+            ty += 44
+        cy += card_h + 30
+
+    _draw_pill(canvas, W // 2, max(cy + 26, 1310), "Tipp: Beitrag direkt speichern!", fill=acc, text_color=WHITE, font_size=28, pad_x=32, pad_y=14)
+    canvas.convert("RGB").save(out_png, "PNG")
+    return out_png
+
+
 def _render_pdf_broll_png(
     book: Dict[str, Any],
     abc_sample: Optional[Dict[str, Any]],
@@ -486,10 +560,10 @@ def _render_endcard_png(book: Dict[str, Any], out_png: str, focus: str = "peek")
     if focus == "book_launch":
         band = str((book or {}).get("band") or "").strip()
         top_pill = f"NEUERSCHEINUNG · BAND {band}" if band.isdigit() else "NEUERSCHEINUNG · NEUES BUCH"
-        cta_txt = "Jetzt neu erschienen! · Link in Bio"
+        cta_txt = "Jetzt neu · Idee speichern & Bio-Link!"
     else:
         top_pill = _brand_band_pill(book)
-        cta_txt = "Welches Motiv liebt ihr? · Link in Bio!"
+        cta_txt = "Speicher dir den Buch-Tipp · Bio-Link!"
 
     y = _draw_pill(canvas, W // 2, 165, top_pill, fill=hi, text_color=TEXT_DARK, font_size=30) + 34
     f_h = _load_font("serif", 58, "Bold")
@@ -695,9 +769,12 @@ def _finalize_reel_with_overlays_and_music(
             mix_refs.append(s_ref)
 
         if len(mix_refs) == 1:
-            fc_parts.append(f"{mix_refs[0]}anull[aout]")
+            fc_parts.append(f"{mix_refs[0]}loudnorm=I=-14:TP=-1.5:LRA=9[aout]")
         else:
-            fc_parts.append(f"{''.join(mix_refs)}amix=inputs={len(mix_refs)}:duration=first:dropout_transition=2:normalize=0[aout]")
+            fc_parts.append(
+                f"{''.join(mix_refs)}amix=inputs={len(mix_refs)}:duration=first:dropout_transition=2:normalize=0,"
+                f"loudnorm=I=-14:TP=-1.5:LRA=9[aout]"
+            )
         a_map = "[aout]"
         a_codec = ["-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2"]
     else:
@@ -791,23 +868,28 @@ def build_smart_reel_mp4(
     abc_sample = get_abc_sample(eff_bkey or "tiere", letter=(vis_letters[0] if vis_letters else None))
     abc_sample["is_page_matched"] = bool(vis_letters)
 
-    # Kurzer, knackiger PDF-Original-B-Roll Flash (1.25s) nur wenn Video mind. 3.8s lang ist
-    if focus in ("book_launch", "peek", "grammar") and not has_speech and clip_total_dur >= 3.8:
+    # Save-Magnet 3-Satz-Szene + PDF-Original-B-Roll fuer starke 8–11s Reels auch bei kurzen Clips
+    if focus in ("book_launch", "peek", "grammar") and not has_speech and clip_total_dur >= 2.2:
+        satz_png = _render_3satz_broll_png(book, abc_sample, os.path.join(work_dir, "broll_3satz.png"))
+        satz_mp4 = os.path.join(work_dir, "seg_3satz.mp4")
+        if _animate_card_mp4(satz_png, satz_mp4, dur=2.10, zoom_in=False):
+            seg_files.append(satz_mp4)
+
         broll_png = _render_pdf_broll_png(book, abc_sample, os.path.join(work_dir, "broll_pdf.png"), focus=focus)
         if broll_png:
             broll_mp4 = os.path.join(work_dir, "seg_broll.mp4")
-            if _animate_card_mp4(broll_png, broll_mp4, dur=1.25, zoom_in=True):
+            if _animate_card_mp4(broll_png, broll_mp4, dur=1.65, zoom_in=True):
                 seg_files.append(broll_mp4)
 
-    # Knackige, sanft animierte Themen-Endcard (1.15s fuer schnellen Loop ohne Absprung)
+    # Animierte Themen-Endcard (1.45s fuer klares Speicher-/Bio-Signal)
     end_png = _render_endcard_png(book, os.path.join(work_dir, "endcard.png"), focus=focus)
     end_mp4 = os.path.join(work_dir, "seg_endcard.mp4")
-    if _animate_card_mp4(end_png, end_mp4, dur=1.15, zoom_in=False):
+    if _animate_card_mp4(end_png, end_mp4, dur=1.45, zoom_in=False):
         seg_files.append(end_mp4)
 
     merged_mp4 = os.path.join(work_dir, "merged.mp4")
     ok_cat, seg_starts = _concat_with_xfade(
-        seg_files, merged_mp4, fade_dur=0.28, transition=("wipeleft" if focus == "book_launch" else "fade")
+        seg_files, merged_mp4, fade_dur=0.24, transition=("wipeleft" if focus == "book_launch" else "fade")
     )
     if not ok_cat:
         return None
@@ -830,10 +912,10 @@ def build_smart_reel_mp4(
                 mapped_subs.append({"text": txt, "out_start": out_st, "out_end": out_en})
                 break
 
-    # Konkretes 3-Satz-Beispiel im laufenden Video (blendet exakt VOR dem Szenen-Uebergang sauber aus!)
+    # In-Clip Callout nur bei laengeren Clips (>= 3.6s), weil das 3-Satz-Prinzip danach als volle Szene folgt
     clip_vis_end = (seg_starts[len(seg_meta)] - 0.15) if len(seg_starts) > len(seg_meta) else (clip_total_dur - 0.15)
     callout_cues: List[Dict[str, Any]] = []
-    if not has_speech and clip_vis_end > 2.8:
+    if not has_speech and clip_vis_end >= 3.6:
         t1_end = min(clip_vis_end, 5.1)
         if t1_end > 2.5:
             sents = _split_three_sentences(abc_sample.get("text", ""))

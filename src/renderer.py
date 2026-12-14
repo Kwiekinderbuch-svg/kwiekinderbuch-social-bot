@@ -776,9 +776,14 @@ def _render_typo_poster_canvas(
 
     glyph = (big_glyph or (abc_sample or {}).get("letter") or "K").upper()[:1]
     l_rgb = LETTER_RGB.get(glyph, acc)
-    f_gig = _load_font("display", 780, "Bold")
-    over = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(over).text((515, 220), glyph, font=f_gig, fill=l_rgb + (34,))
+    if show_3d_book:
+        f_gig = _load_font("display", 620, "Bold")
+        over = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(over).text((680, 175), glyph, font=f_gig, fill=l_rgb + (18,))
+    else:
+        f_gig = _load_font("display", 780, "Bold")
+        over = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(over).text((515, 220), glyph, font=f_gig, fill=l_rgb + (34,))
     canvas.alpha_composite(over)
     d = ImageDraw.Draw(canvas)
 
@@ -815,9 +820,9 @@ def _render_typo_poster_canvas(
         _draw_pill(canvas, 255, min(sy + 72, 1140), cta_pill, fill=acc, text_color=WHITE, font_size=24, pad_x=28, pad_y=12)
 
     if show_3d_book:
-        _paste_3d_book_mockup(canvas, book or {}, photo_path, center=(785, 815), img_size=(460, 460), angle=-4.0)
+        _paste_3d_book_mockup(canvas, book or {}, photo_path, center=(755, 840), img_size=(430, 430), angle=-4.0)
         b1, b2 = _band_badge_lines(book)
-        _draw_starburst_badge(canvas, 935, 585, 68, b1, b2)
+        _draw_starburst_badge(canvas, 962, 608, 64, b1, b2)
     else:
         pdf_m = _resolve_pdf_page(book, abc_sample) if (abc_sample or {}).get("is_page_matched") else None
         img_p = pdf_m if (pdf_m and os.path.exists(pdf_m)) else photo_path
@@ -1319,24 +1324,26 @@ def _render_hero_slide(
         # Vollbild-Foto mit kompakter schwebender Headline-Box oben & CTA/Handle unten
         canvas = Image.new("RGBA", (W, H), CREAM + (255,))
         _paste_photo_rounded(canvas, photo_path, (0, 0, W, H), radius=0)
-        # Sanfter Verlauf oben und unten fuer perfekte Lesbarkeit
+        # Kraeftiger Verlauf oben & unten fuer kristallklare Lesbarkeit auch ueber hellen Buchseiten
         grad = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         gd = ImageDraw.Draw(grad)
-        for i in range(360):
-            alpha = int(175 * (1 - i / 360))
-            gd.line([(0, i), (W, i)], fill=(31, 58, 55, alpha))
-        for i in range(250):
-            alpha = int(185 * (i / 250))
-            gd.line([(0, H - 250 + i), (W, H - 250 + i)], fill=(31, 58, 55, alpha))
+        for i in range(410):
+            alpha = int(232 * ((1 - i / 410.0) ** 0.85))
+            gd.line([(0, i), (W, i)], fill=(20, 40, 38, alpha))
+        for i in range(280):
+            alpha = int(215 * ((i / 280.0) ** 0.9))
+            gd.line([(0, H - 280 + i), (W, H - 280 + i)], fill=(20, 40, 38, alpha))
         canvas.alpha_composite(grad)
 
         d = ImageDraw.Draw(canvas)
         y = _draw_pill(canvas, W // 2, 52, badge, fill=YELLOW, text_color=TEXT_DARK, font_size=25) + 20
         f_head = _load_font("display", 54, "Bold")
-        for ln in _wrap_text(d, headline, f_head, W - 110)[:2]:
+        for ln in _wrap_text(d, headline, f_head, W - 120)[:2]:
             tb = d.textbbox((0, 0), ln, font=f_head)
-            d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_head, fill=WHITE + (255,))
-            y += (tb[3] - tb[1]) + 10
+            lx = (W - (tb[2] - tb[0])) // 2
+            d.text((lx + 2, y + 3), ln, font=f_head, fill=(10, 22, 20, 210), stroke_width=3, stroke_fill=(10, 22, 20, 210))
+            d.text((lx, y), ln, font=f_head, fill=WHITE + (255,))
+            y += (tb[3] - tb[1]) + 12
 
         f_sub = _load_font("body", 28, "Bold")
         sy = H - (210 if cta_pill else 160)
@@ -1710,10 +1717,13 @@ def _render_lifestyle_hero(
         d.text(((W - (tb[2] - tb[0])) // 2, y), ln, font=f_ser, fill=TEXT_DARK + (255,))
         y += 62
 
-    f_sub = _load_font("body", 27, "Bold")
-    for ln in _wrap_text(d, subline, f_sub, W - 140)[:1]:
+    f_sub = _load_font("body", 26, "Bold")
+    sub_lns = _wrap_text(d, subline, f_sub, W - 140)[:2]
+    sy = (H - 220) if len(sub_lns) > 1 else (H - 188)
+    for ln in sub_lns:
         tb_s = d.textbbox((0, 0), ln, font=f_sub)
-        d.text(((W - (tb_s[2] - tb_s[0])) // 2, H - 188), ln, font=f_sub, fill=TEXT_DARK + (255,))
+        d.text(((W - (tb_s[2] - tb_s[0])) // 2, sy), ln, font=f_sub, fill=TEXT_DARK + (255,))
+        sy += 34
     if cta_pill:
         _draw_pill(canvas, W // 2, H - 120, cta_pill, fill=acc, text_color=WHITE, font_size=22, pad_x=24, pad_y=10)
     _draw_footer_brand(canvas, W, H, page_label)
@@ -2070,59 +2080,65 @@ def render_ig_carousel(
         L = abc_sample.get("letter", "E")
         word = abc_sample.get("word", "Erzieher")
         l_col = LETTER_RGB.get(L, MINT_DARK)
-        _draw_rounded_card(c2, (64, y2, W - 64, y2 + 490), radius=34, fill=WHITE)
-        f_bigL = _load_font("display", 145, "Bold")
-        d2.text((112, y2 + 24), L, font=f_bigL, fill=l_col + (255,))
-        f_wie = _load_font("display", 48, "Bold")
-        d2.text((230, y2 + 88), f"wie {word}", font=f_wie, fill=TEXT_DARK + (255,))
+        _draw_rounded_card(c2, (64, y2, W - 64, y2 + 465), radius=34, fill=WHITE)
+        f_bigL = _load_font("display", 140, "Bold")
+        d2.text((108, y2 + 20), L, font=f_bigL, fill=l_col + (255,))
+        f_wie = _load_font("display", 46, "Bold")
+        d2.text((224, y2 + 80), f"wie {word}", font=f_wie, fill=TEXT_DARK + (255,))
         has_thumb = bool(pdf_matched)
+        text_right_pad = 360 if has_thumb else 140
         if has_thumb:
-            tbox = (W - 278, y2 + 22, W - 88, y2 + 212)
+            tbox = (W - 322, y2 + 24, W - 92, y2 + 254)
             _draw_rounded_card(c2, (tbox[0] - 6, tbox[1] - 6, tbox[2] + 6, tbox[3] + 6), radius=20, fill=CREAM, outline=MINT_LIGHT, outline_w=4, shadow=False)
             _paste_photo_rounded(c2, pdf_matched, tbox, radius=16)
 
-        f_body = _load_font("body", 29, "SemiBold")
-        by = y2 + 226
-        for ln in _wrap_text(d2, abc_sample.get("text", ""), f_body, W - 210)[:4]:
-            d2.text((112, by), ln, font=f_body, fill=TEXT_DARK + (255,))
-            by += 41
+        f_body = _load_font("body", 28, "SemiBold")
+        by = y2 + 196
+        for ln in _wrap_text(d2, abc_sample.get("text", ""), f_body, W - 110 - text_right_pad)[:4]:
+            d2.text((108, by), ln, font=f_body, fill=TEXT_DARK + (255,))
+            by += 39
         if abc_sample.get("task"):
-            f_task = _load_font("body", 27, "Bold")
+            f_task = _load_font("body", 26, "Bold")
             for ln in _wrap_text(d2, f"Mitmach-Frage: {abc_sample['task']}", f_task, W - 210)[:2]:
-                d2.text((112, by + 10), ln, font=f_task, fill=l_col + (255,))
-                by += 36
+                d2.text((108, max(by + 12, y2 + 372)), ln, font=f_task, fill=l_col + (255,))
+                by += 34
     else:
-        _draw_rounded_card(c2, (64, y2, W - 64, y2 + 490), radius=34, fill=WHITE)
-        d2.text((104, y2 + 34), "52 ABC", font=_load_font("display", 104, "Bold"), fill=MINT_DARK + (255,))
-        d2.text((104, y2 + 150), "26 Buchstaben & 26 Bilder", font=_load_font("display", 34, "Bold"), fill=TEXT_DARK + (255,))
+        _draw_rounded_card(c2, (64, y2, W - 64, y2 + 465), radius=34, fill=WHITE)
+        d2.text((104, y2 + 30), "52 ABC", font=_load_font("display", 104, "Bold"), fill=MINT_DARK + (255,))
+        d2.text((104, y2 + 144), "26 Buchstaben & 26 Bilder", font=_load_font("display", 34, "Bold"), fill=TEXT_DARK + (255,))
         if pdf_gallery:
-            _paste_pdf_sample_grid(c2, pdf_gallery, (W - 298, y2 + 24, W - 94, y2 + 228), gap=8, radius=12)
-        f_body = _load_font("body", 29, "SemiBold")
+            _paste_pdf_sample_grid(c2, pdf_gallery, (W - 318, y2 + 24, W - 94, y2 + 248), gap=8, radius=12)
+        f_body = _load_font("body", 28, "SemiBold")
         gen_desc = f"Auf 52 ABC-Seiten (26 Buchstaben- & 26 Bildseiten) entdecken Kinder „{book.get('title', 'K wie Kinderbuch')}“ – mit großen Buchstaben, bunten Bildern und Mitmach-Fragen."
-        by = y2 + 248
+        by = y2 + 258
         for ln in _wrap_text(d2, gen_desc, f_body, W - 200)[:4]:
             d2.text((104, by), ln, font=f_body, fill=TEXT_DARK + (255,))
-            by += 44
+            by += 40
 
-    box3_y = y2 + 525
+    box3_y = y2 + 492
     _draw_rounded_card(
-        c2, (64, box3_y, W - 64, H - 125), radius=30,
+        c2, (64, box3_y, W - 64, H - 118), radius=30,
         fill=CREAM if mint_bg_s2 else MINT_LIGHT, shadow=False,
     )
-    f_btitle = _load_font("body", 30, "ExtraBold")
-    d2.text((104, box3_y + 34), "Immer gleicher 3-Satz-Aufbau:", font=f_btitle, fill=MINT_DARK + (255,))
-    f_bullet = _load_font("body", 27, "SemiBold")
+    f_btitle = _load_font("body", 29, "ExtraBold")
+    d2.text((104, box3_y + 28), "Immer gleicher 3-Satz-Aufbau:", font=f_btitle, fill=MINT_DARK + (255,))
+    f_bullet = _load_font("body", 27, "Bold")
+    f_num_s2 = _load_font("display", 26, "Bold")
     bullets = [
-        "1. Artikel (der/die/das) + Wort im Singular",
-        "2. Pronomen (er/sie/es) + einfache Info",
-        "3. Plural bzw. Arbeitsort + Mitmach-Frage",
+        ("1", "Artikel (der/die/das) + Wort im Singular"),
+        ("2", "Pronomen (er/sie/es) + einfache Info"),
+        ("3", "Plural bzw. Arbeitsort + Mitmach-Frage"),
     ]
-    b_y = box3_y + 92
-    for b in bullets:
-        d2.text((104, b_y), b, font=f_bullet, fill=TEXT_DARK + (255,))
-        b_y += 50
+    b_y = box3_y + 84
+    for num_s, b_txt in bullets:
+        _draw_rounded_card(c2, (96, b_y, W - 96, b_y + 68), radius=18, fill=WHITE, shadow=False)
+        d2.ellipse((114, b_y + 13, 156, b_y + 55), fill=MINT + (255,))
+        nb2 = d2.textbbox((0, 0), num_s, font=f_num_s2)
+        d2.text((135 - (nb2[2] - nb2[0]) // 2, b_y + 19), num_s, font=f_num_s2, fill=WHITE + (255,))
+        d2.text((176, b_y + 18), b_txt, font=f_bullet, fill=TEXT_DARK + (255,))
+        b_y += 82
     f_note = _load_font("body", 25, "Bold")
-    d2.text((104, b_y + 22), "So entsteht Sprachgefühl – ohne Schulgefühl.", font=f_note, fill=MINT_DARK + (255,))
+    d2.text((104, b_y + 12), "Sprachgefühl ohne Schulgefühl · Tipp: Fürs Vorlesen speichern!", font=f_note, fill=MINT_DARK + (255,))
 
     _draw_footer_brand(c2, W, H, "2 / 4  >", light_text=mint_bg_s2)
     p2 = os.path.join(out_dir, f"{prefix}_slide2.jpg")
@@ -3246,12 +3262,15 @@ def _render_book_launch_hero(
         b1, b2 = _band_badge_lines(book)
         _draw_starburst_badge(canvas, 865, 420, 76, b1, b2)
 
-        f_sub = _load_font("body", 28, "Bold")
-        for ln in _wrap_text(d, subline, f_sub, W - 160)[:1]:
+        f_sub = _load_font("body", 27, "Bold")
+        sub_lns = _wrap_text(d, subline, f_sub, W - 160)[:2]
+        sy = 1022 if len(sub_lns) > 1 else 1048
+        for ln in sub_lns:
             tb_s = d.textbbox((0, 0), ln, font=f_sub)
-            d.text(((W - (tb_s[2] - tb_s[0])) // 2, 1055), ln, font=f_sub, fill=TEXT_DARK + (255,))
+            d.text(((W - (tb_s[2] - tb_s[0])) // 2, sy), ln, font=f_sub, fill=TEXT_DARK + (255,))
+            sy += 35
         cta_t = cta_pill or ("Jetzt reinblättern >>" if page_label else "Mehr dazu in unserer Bio")
-        _draw_pill(canvas, W // 2, 1142, cta_t, fill=acc, text_color=WHITE, font_size=24)
+        _draw_pill(canvas, W // 2, max(1142, sy + 14), cta_t, fill=acc, text_color=WHITE, font_size=24)
         _draw_footer_brand(canvas, W, H, page_label)
         return canvas
 
@@ -3293,14 +3312,16 @@ def _render_book_launch_hero(
     b1, b2 = _band_badge_lines(book)
     _draw_starburst_badge(canvas, 895, 455, 78, b1, b2)
 
-    _draw_rounded_card(canvas, (76, 1045, W - 76, 1218), radius=30, fill=WHITE)
-    f_sub = _load_font("body", 28, "Bold")
-    sy = 1072
-    for ln in _wrap_text(d, subline, f_sub, W - 190)[:1]:
+    _draw_rounded_card(canvas, (76, 1028, W - 76, 1236), radius=30, fill=WHITE)
+    f_sub = _load_font("body", 26, "Bold")
+    sub_lns = _wrap_text(d, subline, f_sub, W - 190)[:2]
+    sy = 1048 if len(sub_lns) > 1 else 1068
+    for ln in sub_lns:
         tb = d.textbbox((0, 0), ln, font=f_sub)
         d.text(((W - (tb[2] - tb[0])) // 2, sy), ln, font=f_sub, fill=TEXT_DARK + (255,))
+        sy += 34
     cta_txt = cta_pill or ("Jetzt entdecken & nach rechts wischen >>" if page_label else "Alle Infos über den Link in unserer Bio")
-    _draw_pill(canvas, W // 2, 1132, cta_txt, fill=acc, text_color=WHITE, font_size=24)
+    _draw_pill(canvas, W // 2, max(1146, sy + 14), cta_txt, fill=acc, text_color=WHITE, font_size=24)
 
     _draw_footer_brand(canvas, W, H, page_label)
     return canvas
