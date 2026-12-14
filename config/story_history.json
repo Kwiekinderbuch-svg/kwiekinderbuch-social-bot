@@ -10,15 +10,17 @@
     "18015550592843748",
     "18120236369316979",
     "18053885636468104",
-    "18154086367402461"
+    "18154086367402461",
+    "18330978202174269"
   ],
-  "last_mode": "anwerben",
-  "last_layout": "story_night_read",
+  "last_mode": "mitmachen",
+  "last_layout": "story_bento",
   "used_letters": [
     "tiere:I",
-    "tiere:L"
+    "tiere:L",
+    "berufe:L"
   ],
-  "last_word": "Löwe",
+  "last_word": "Lehrer",
   "last_explain_style": "story_3satz_example",
   "last_published": {
     "story_id": "st_468104_989",
