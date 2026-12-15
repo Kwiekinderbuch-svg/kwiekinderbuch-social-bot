@@ -12,17 +12,19 @@
     "18053885636468104",
     "18154086367402461",
     "18330978202174269",
-    "18191267965422948"
+    "18191267965422948",
+    "17890306173446892"
   ],
-  "last_mode": "einblick",
-  "last_layout": "spread_open",
+  "last_mode": "anwerben",
+  "last_layout": "mint",
   "used_letters": [
     "tiere:I",
     "tiere:L",
     "berufe:L",
-    "fahrzeuge:F"
+    "fahrzeuge:F",
+    "tiere:H"
   ],
-  "last_word": "Flugzeug",
+  "last_word": "Hund",
   "last_explain_style": "story_3satz_example",
   "last_published": {
     "story_id": "st_174269_716",
