@@ -13,19 +13,21 @@
     "18154086367402461",
     "18330978202174269",
     "18191267965422948",
-    "17890306173446892"
+    "17890306173446892",
+    "17960064303075740"
   ],
-  "last_mode": "anwerben",
-  "last_layout": "mint",
+  "last_mode": "erklären",
+  "last_layout": "story_3satz_infographic",
   "used_letters": [
     "tiere:I",
     "tiere:L",
     "berufe:L",
     "fahrzeuge:F",
-    "tiere:H"
+    "tiere:H",
+    "tiere:B"
   ],
-  "last_word": "Hund",
-  "last_explain_style": "story_3satz_example",
+  "last_word": "Bär",
+  "last_explain_style": "story_3satz_infographic",
   "last_published": {
     "story_id": "st_174269_716",
     "book_key": "berufe",
