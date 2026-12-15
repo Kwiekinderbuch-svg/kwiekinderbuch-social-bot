@@ -1,0 +1,62 @@
+{
+  "draft_id": "d_20261215130456_nnxk",
+  "chat_id": "9090186025",
+  "format": "carousel",
+  "layout": "launch_night",
+  "book_key": "fahrzeuge",
+  "custom_book": "",
+  "focus": "book_launch",
+  "music": "on",
+  "file_ids": [
+    "AgACAgIAAxkBAAIBx2shOl-qxxLqlPkLfhIBGJJgYpJdAAJcKWsbh-4ISQmjvuG7fB7GAQADAgADdwADPQQ",
+    "AgACAgIAAxkBAAIByGshOl9TnqUsipj_BfaZfrG1XJFmAAJdKWsbh-4ISculbMhP9i4lAQADAgADdwADPQQ"
+  ],
+  "file_id": "AgACAgIAAxkBAAIBx2shOl-qxxLqlPkLfhIBGJJgYpJdAAJcKWsbh-4ISQmjvuG7fB7GAQADAgADdwADPQQ",
+  "user_note": "",
+  "cut_summary": "",
+  "book": {
+    "band": 3,
+    "title": "K wie Kinderbuch: Fahrzeuge – Mein erstes Fahrzeuge-ABC",
+    "short_name": "Fahrzeuge",
+    "status": "live",
+    "asin": "B0HGQF4626",
+    "amazon_url": "https://www.amazon.de/dp/B0HGQF4626",
+    "price_eur": "11,99 €",
+    "dm_keyword": "FAHRZEUGE",
+    "pinterest_board_name": "ABC Kinderbücher ab 3 Jahren – K wie Kinderbuch",
+    "pinterest_board_slug": "abc-kinderbücher-ab-3-jahren-k-wie-kinderbuch"
+  },
+  "copy": {
+    "badge": "NEUERSCHEINUNG · UNSER FAHRZEUGE-ABC",
+    "headline": "Endlich da: Unser neues Fahrzeuge-ABC!",
+    "subline": "Entdecke 52 ABC-Seiten voller spannender Fahrzeuge für kleine Weltentdecker.",
+    "ig_caption": "Endlich ist es da: Unser brandneues Fahrzeuge-ABC! 🚜🏎️ Als Ingenieure und ehemalige Kfz-Mechatroniker schlägt für das Thema Technik natürlich unser ganz eigenes Herz. Deshalb haben wir ein Buch kreiert, das kleine Fahrzeug-Fans von A bis Z begeistert! Auf insgesamt 52 ABC-Seiten – aufgeteilt in 26 Buchstabenseiten und 26 passende Bildseiten – entdecken Kinder spielerisch die Welt der Fahrzeuge. Unsere bewährte 3-Satz-Struktur gibt dabei klare Sicherheit, während liebevolle Illustrationen und eine kleine Mitmach-Frage auf jeder Seite zum gemeinsamen Überlegen und Sprechen einladen. Egal ob als wunderschöne Geschenkidee für unter den Weihnachtsbaum oder für gemütliche Vorlesestunden im Advent: Für 11,99 € holt ihr euch echten Lesespaß nach Hause. 💬 Bagger, Polizei oder Traktor – welches Fahrzeug gewinnt bei euch? Schreib’s in die Kommentare! 🔗 Den Amazon-Link zu unserem Fahrzeuge-Buch findest du in unserer Bio.\n\n#kinderbuch #fahrzeuge #abclernen #vorlesen #weihnachtsgeschenk",
+    "pin_title": "Neu erschienen: Unser erstes Fahrzeuge-ABC von K wie Kinderbuch",
+    "pin_description": "Endlich da! Entdecke unser brandneues Fahrzeuge-ABC mit 52 Seiten, klarer 3-Satz-Struktur und tollen Mitmach-Fragen. Die ideale Geschenkidee für kleine Weltentdecker!",
+    "pin_bullets": [
+      "52 ABC-Seiten",
+      "Klare 3-Satz-Struktur",
+      "Mit Mitmach-Fragen"
+    ],
+    "abc_sample": {
+      "letter": "W",
+      "word": "Wasserflugzeug",
+      "text": "Das Wasserflugzeug startet vom Wasser aus. Es hat zum Landen Schwimmer statt Räder. Wasserflugzeuge fliegen oft zu abgelegenen Orten oder Inseln ohne Landebahn.",
+      "task": "Siehst du die Schwimmer am Wasserflugzeug?",
+      "book_key": "fahrzeuge",
+      "pdf_image": "/home/runner/work/kwiekinderbuch-social-bot/kwiekinderbuch-social-bot/assets/pdf_pages/fahrzeuge/W.jpg",
+      "is_page_matched": false
+    },
+    "source": "gemini_knowledge_remix"
+  },
+  "ig_urls": [
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261215130456_nnxk/ig_slide1.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261215130456_nnxk/ig_slide2.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261215130456_nnxk/ig_slide3.jpg",
+    "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261215130456_nnxk/ig_slide4.jpg"
+  ],
+  "reel_cover_url": "",
+  "pin_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261215130456_nnxk/pinterest_pin.jpg",
+  "story_url": "https://kwiekinderbuch-svg.github.io/kwiekinderbuch-social-bot/media/d_20261215130456_nnxk/ig_story.jpg",
+  "status": "pending_approval"
+}
