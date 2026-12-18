@@ -17,10 +17,11 @@
     "17960064303075740",
     "18089929574221240",
     "17919355980343544",
-    "17921849517499660"
+    "17921849517499660",
+    "17865028305647062"
   ],
-  "last_mode": "einblick",
-  "last_layout": "warm_sun",
+  "last_mode": "anwerben",
+  "last_layout": "story_lifestyle",
   "used_letters": [
     "tiere:I",
     "tiere:L",
@@ -30,9 +31,10 @@
     "tiere:B",
     "tiere:D",
     "berufe:W",
-    "fahrzeuge:I"
+    "fahrzeuge:I",
+    "tiere:T"
   ],
-  "last_word": "ICE",
+  "last_word": "Tiger",
   "last_explain_style": "story_3satz_infographic",
   "last_published": {
     "story_id": "st_499660_115",
