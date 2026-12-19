@@ -19,10 +19,11 @@
     "17919355980343544",
     "17921849517499660",
     "17865028305647062",
-    "17955104088056420"
+    "17955104088056420",
+    "18349909987175026"
   ],
-  "last_mode": "mitmachen",
-  "last_layout": "spread_open",
+  "last_mode": "erklären",
+  "last_layout": "story_3satz_example",
   "used_letters": [
     "tiere:I",
     "tiere:L",
@@ -34,10 +35,11 @@
     "berufe:W",
     "fahrzeuge:I",
     "tiere:T",
-    "tiere:U"
+    "tiere:U",
+    "fahrzeuge:P"
   ],
-  "last_word": "Uhu",
-  "last_explain_style": "story_3satz_infographic",
+  "last_word": "Polizeiauto",
+  "last_explain_style": "story_3satz_example",
   "last_published": {
     "story_id": "st_056420_939",
     "book_key": "tiere",
